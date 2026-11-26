@@ -1,24 +1,58 @@
 <script lang="ts">
-  import { TPS } from '../kernel';
+  import { tick } from 'svelte';
+  import clockSystem from '../systems/clock';
+  import skills from '../systems/skills';
+  import weather from '../systems/weather';
   import { overlays } from '../systems/overlays';
   import { panels } from '../systems/panels';
+  import Box from './components/Box.svelte';
   import Button from './components/Button.svelte';
   import DevLog from './DevLog.svelte';
   import { MODE } from './env';
-  import { game, setAsideBrokenSave } from './game.svelte';
-  import { setTheme, theme, THEMES, type ThemeName } from './theme.svelte';
+  import { game, setAsideBrokenSave, viewOf } from './game.svelte';
+  import Header from './Header.svelte';
+  import LogRail from './LogRail.svelte';
+  import { navSections, pickPanel, sectionOf } from './nav';
+  import NavBar from './NavBar.svelte';
+  import Orrery from './Orrery.svelte';
+  import { readSky } from './sky';
+  import { setTheme, theme, THEMES, themeLabel, type ThemeName } from './theme.svelte';
+  import Ticker from './Ticker.svelte';
+  import Vitals from './Vitals.svelte';
+  import Worn from './Worn.svelte';
 
   const DEV = import.meta.env.DEV;
 
-  let activeId = $state(panels[0]?.systemId ?? '');
-  const listed = $derived(panels.filter((panel) => panel.shown?.(game.view.systems) ?? true));
-  const active = $derived(listed.find((panel) => panel.systemId === activeId) ?? listed[0]);
+  // The navigation has two levels: a tab per section, and inside the open
+  // section a tab per panel (nav.ts). `activeId` is the open panel; a section
+  // remembers the last panel opened in it.
+  let activeId = $state('');
+  let lastIn = $state<Record<string, string>>({});
+  const sections = $derived(navSections(panels, game.view.systems));
+  const active = $derived(pickPanel(sections, activeId));
+  const section = $derived(sectionOf(sections, active));
   let backupNote = $state<string | null>(null);
 
-  function gameTime(tick: number): string {
-    const seconds = Math.floor(tick / TPS);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${Math.floor(seconds / 3600)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
+  const sky = $derived(readSky(viewOf(clockSystem).totalTicks, viewOf(skills).timeSense, viewOf(weather)));
+  let orreryOpen = $state(false);
+  let clockButton = $state<HTMLButtonElement | undefined>();
+
+  function openSection(groupId: string) {
+    const target = sections.find((s) => s.group.id === groupId);
+    if (!target) return;
+    const last = lastIn[groupId];
+    activeId = target.panels.some((p) => p.systemId === last) ? last : target.panels[0].systemId;
+  }
+
+  function openPanel(groupId: string, systemId: string) {
+    activeId = systemId;
+    lastIn[groupId] = systemId;
+  }
+
+  async function closeOrrery() {
+    orreryOpen = false;
+    await tick();
+    clockButton?.focus();
   }
 
   function setAside() {
@@ -29,10 +63,85 @@
   const percent = $derived(game.catchUp ? Math.floor((game.catchUp.done / game.catchUp.total) * 100) : 0);
 </script>
 
-<div class="shell">
-  <header>
-    <h1>ksgproto28-b</h1>
-    <span class="clock" title="Game time">{gameTime(game.view.tick)}</span>
+<div class="stage">
+  <div class="area header">
+    <Header {sky} open={orreryOpen} onclock={() => (orreryOpen = !orreryOpen)} bind:button={clockButton} />
+  </div>
+
+  <div class="area nav">
+    <NavBar {sections} active={section?.group.id} onpick={openSection} />
+  </div>
+
+  <div class="area ticker">
+    <Ticker />
+  </div>
+
+  <div class="area vitals">
+    <div class="stack"><Vitals /></div>
+    <div class="stack"><Worn /></div>
+  </div>
+
+  <main class="area main">
+    <Box title={section?.group.label ?? ''} scroll data-testid="main">
+      {#snippet bar()}
+        {#if section}
+          <div class="chips" role="group" aria-label="Panels of {section.group.label}">
+            {#each section.panels as panel (panel.systemId)}
+              <button
+                type="button"
+                class="chip"
+                aria-pressed={panel.systemId === active?.systemId}
+                data-testid="panel-{panel.systemId}"
+                onclick={() => openPanel(section.group.id, panel.systemId)}
+              >
+                {panel.title}
+              </button>
+            {/each}
+          </div>
+        {/if}
+      {/snippet}
+
+      <div class="content">
+        {#if game.loadError}
+          <div class="notice danger" role="alert">
+            <p><strong>The stored save could not be loaded.</strong> {game.loadError}</p>
+            <p>
+              A new game is running. It is not being saved, so the stored save is unchanged. Storage key:
+              <code>{game.storageKey}</code>.
+            </p>
+            <Button onclick={setAside}>Keep a backup of the stored save and save the new game</Button>
+          </div>
+        {:else if game.problem}
+          <div class="notice warn" role="status">{game.problem}</div>
+        {/if}
+        {#if backupNote}
+          <div class="notice" role="status">{backupNote}</div>
+        {/if}
+
+        {#each overlays.filter((o) => o.place === 'banner') as overlay (overlay.systemId)}
+          {@const Banner = overlay.component}
+          <Banner />
+        {/each}
+
+        {#if active}
+          {@const Panel = active.component}
+          <Panel />
+        {:else}
+          <p>No system has a panel.</p>
+        {/if}
+      </div>
+    </Box>
+  </main>
+
+  <div class="area log">
+    <LogRail />
+  </div>
+
+  <footer class:dev={DEV}>
+    <span>Mode: {MODE}</span>
+    <span>
+      {#if game.loadError}Not saving{:else if game.savedAt}Saved {new Date(game.savedAt).toLocaleTimeString()}{:else}Not saved yet{/if}
+    </span>
     <span class="spacer"></span>
     {#if DEV}
       <a class="link" href="/forge/">Forge</a>
@@ -41,55 +150,10 @@
       <span>Theme</span>
       <select value={theme.current} onchange={(event) => setTheme(event.currentTarget.value as ThemeName)}>
         {#each THEMES as name (name)}
-          <option value={name}>{name}</option>
+          <option value={name}>{themeLabel(name)}</option>
         {/each}
       </select>
     </label>
-  </header>
-
-  <nav aria-label="Panels">
-    {#each listed as panel (panel.systemId)}
-      <Button pressed={panel.systemId === active?.systemId} onclick={() => (activeId = panel.systemId)}>
-        {panel.title}
-      </Button>
-    {/each}
-  </nav>
-
-  <main>
-    {#if game.loadError}
-      <div class="notice danger" role="alert">
-        <p><strong>The stored save could not be loaded.</strong> {game.loadError}</p>
-        <p>
-          A new game is running. It is not being saved, so the stored save is unchanged. Storage key:
-          <code>{game.storageKey}</code>.
-        </p>
-        <Button onclick={setAside}>Keep a backup of the stored save and save the new game</Button>
-      </div>
-    {:else if game.problem}
-      <div class="notice warn" role="status">{game.problem}</div>
-    {/if}
-    {#if backupNote}
-      <div class="notice" role="status">{backupNote}</div>
-    {/if}
-
-    {#each overlays.filter((o) => o.place === 'banner') as overlay (overlay.systemId)}
-      {@const Banner = overlay.component}
-      <Banner />
-    {/each}
-
-    {#if active}
-      {@const Panel = active.component}
-      <Panel />
-    {:else}
-      <p>No system has a panel.</p>
-    {/if}
-  </main>
-
-  <footer>
-    <span>Mode: {MODE}</span>
-    <span>
-      {#if game.loadError}Not saving{:else if game.savedAt}Saved {new Date(game.savedAt).toLocaleTimeString()}{:else}Not saved yet{/if}
-    </span>
   </footer>
 
   {#if game.catchUp}
@@ -99,6 +163,10 @@
         <progress max={game.catchUp.total} value={game.catchUp.done}></progress>
       </div>
     </div>
+  {/if}
+
+  {#if orreryOpen}
+    <Orrery {sky} onclose={closeOrrery} />
   {/if}
 
   {#each overlays.filter((o) => o.place === 'modal') as overlay (overlay.systemId)}
@@ -112,40 +180,124 @@
 </div>
 
 <style>
-  /* Desktop: header on top, navigation on the left. Phone (640px and
-     narrower): one column, navigation as a bar at the bottom. */
-  .shell {
+  /* Desktop: header, navigation and ticker across the top; the vitals, the
+     open panel and the log under them; a status line at the bottom. The page
+     does not scroll: the open panel scrolls inside its frame. Narrower than
+     1280px the log goes; phone (640px and narrower): one column, navigation as
+     a bar at the bottom. */
+  .stage {
     box-sizing: border-box;
     display: grid;
-    grid-template-columns: var(--nav-width) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-columns: 20.5rem minmax(0, 1fr) 22.5rem;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
     grid-template-areas:
-      'header header'
-      'nav main'
-      'nav footer';
-    min-height: 100vh;
-    min-height: 100dvh;
+      'header header header'
+      'nav nav nav'
+      'ticker ticker ticker'
+      'vitals main log'
+      'footer footer footer';
+    gap: var(--space-2);
+    height: 100vh;
+    height: 100dvh;
+    padding: var(--space-2);
+    overflow: hidden;
   }
 
-  header {
+  .area {
+    display: grid;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .header {
     grid-area: header;
+  }
+
+  .nav {
+    grid-area: nav;
+  }
+
+  .ticker {
+    grid-area: ticker;
+  }
+
+  /* The left column: the boxes keep their own height and the column scrolls if they do not fit. */
+  .vitals {
+    grid-area: vitals;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    overflow-y: auto;
+  }
+
+  .stack {
+    display: grid;
+    flex: none;
+  }
+
+  main {
+    grid-area: main;
+  }
+
+  .log {
+    grid-area: log;
+  }
+
+  .content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
+  .chip {
+    height: 1.25rem;
+    padding: 0 var(--space-2);
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--color-text-dim);
+    font-family: var(--font-ui);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+  }
+
+  .chip:hover {
+    color: var(--color-text);
+  }
+
+  .chip[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    background: var(--pressed-fill);
+    color: var(--pressed-ink);
+  }
+
+  .chip:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+
+  footer {
+    grid-area: footer;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-4);
-    border-bottom: var(--border);
-    background: var(--color-surface);
-  }
-
-  h1 {
-    margin: 0;
-    font-size: var(--text-lg);
-  }
-
-  .clock {
-    font-family: var(--font-mono);
+    gap: var(--space-1) var(--space-5);
     color: var(--color-text-dim);
+    font-size: var(--text-sm);
+  }
+
+  /* The dev log button sits in the bottom right corner of the page. */
+  footer.dev {
+    padding-right: 9rem;
   }
 
   .spacer {
@@ -160,48 +312,16 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    font-size: var(--text-sm);
-    color: var(--color-text-dim);
   }
 
   select {
-    min-height: var(--tap);
+    min-height: 1.5rem;
     padding: 0 var(--space-2);
     border: var(--border);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
     font: inherit;
-  }
-
-  nav {
-    grid-area: nav;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-3);
-    border-right: var(--border);
-    background: var(--color-surface);
-  }
-
-  main {
-    grid-area: main;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    min-width: 0;
-    padding: var(--space-4);
-  }
-
-  footer {
-    grid-area: footer;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-5);
-    padding: var(--space-2) var(--space-4);
-    border-top: var(--border);
-    color: var(--color-text-dim);
-    font-size: var(--text-sm);
   }
 
   .notice {
@@ -254,34 +374,40 @@
     width: 100%;
   }
 
+  @media (max-width: 1279px) {
+    .stage {
+      grid-template-columns: 20.5rem minmax(0, 1fr);
+      grid-template-areas:
+        'header header'
+        'nav nav'
+        'ticker ticker'
+        'vitals main'
+        'footer footer';
+    }
+
+    .log {
+      display: none;
+    }
+  }
+
   @media (max-width: 640px) {
-    .shell {
+    .stage {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto minmax(0, 1fr) auto auto;
+      grid-template-rows: auto auto minmax(0, 1fr) auto auto;
       grid-template-areas:
         'header'
+        'ticker'
         'main'
         'footer'
         'nav';
     }
 
-    nav {
-      position: sticky;
-      bottom: 0;
-      flex-direction: row;
-      overflow-x: auto;
-      padding: var(--space-2);
-      padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
-      border-right: none;
-      border-top: var(--border);
+    .vitals {
+      display: none;
     }
 
-    header {
-      padding: var(--space-2) var(--space-3);
-    }
-
-    main {
-      padding: var(--space-3);
+    .chip {
+      height: var(--tap);
     }
   }
 </style>
