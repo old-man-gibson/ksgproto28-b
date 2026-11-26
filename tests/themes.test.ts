@@ -69,6 +69,8 @@ function contrast(a: string, b: string): number {
 
 const MIN = 4.5;
 const SURFACES = ['--color-bg', '--color-surface', '--color-surface-raised', '--frame-fill', '--chrome-fill'];
+/** The log's kind colours (src/ui/logKinds.ts): text on the log's surfaces. */
+const LOG_TOKENS = ['combat', 'danger', 'loot', 'skill', 'achievement', 'fusion', 'quest', 'travel', 'explore', 'plain'].map((k) => `--log-${k}`);
 
 describe.each(THEME_NAMES)('theme %s: text contrast', (theme) => {
   const v = (name: string) => value(theme, name);
@@ -83,6 +85,12 @@ describe.each(THEME_NAMES)('theme %s: text contrast', (theme) => {
 
   it.each(['--color-bg', '--color-surface', '--frame-fill', '--chrome-fill'])('accent text on %s is at least 4.5:1', (surface) => {
     expect(contrast(v('--color-accent'), v(surface))).toBeGreaterThanOrEqual(MIN);
+  });
+
+  it.each(LOG_TOKENS)('log text %s is at least 4.5:1 on every surface', (token) => {
+    for (const surface of SURFACES) {
+      expect(contrast(v(token), v(surface)), `${token} on ${surface}`).toBeGreaterThanOrEqual(MIN);
+    }
   });
 
   it('the ink on the accent fill, on the pressed fill and on the title bar is at least 4.5:1', () => {

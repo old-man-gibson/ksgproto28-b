@@ -70,9 +70,12 @@ Contrast of the text tokens, Iron Threshold:
 
 `src/ui/App.svelte` is a grid: header, section tabs, ticker, then three
 columns (left rail, open panel, log) and a status line. The page does not
-scroll; the open panel scrolls inside its frame. Below 1280px the log goes;
-at 640px and below it is one column with the tabs as a bottom bar (not
-rechecked on this branch).
+scroll; the open panel scrolls inside its frame. Below 1280px the log column
+goes and the folded log row stands in for it; at 640px and below it is one
+column with the tabs as a bottom bar (not rechecked; UI decision D3). The
+player may fold the log (the old Fold button): the panel takes the column and
+the log is one row under it, with the full log in a drawer; Dock puts it
+back. The choice is stored per build mode (`logPlace.svelte.ts`).
 
 | Component | Shows |
 |---|---|
@@ -80,11 +83,15 @@ rechecked on this branch).
 | `NavBar.svelte` | one tab per section |
 | `Ticker.svelte` | activity; fight or pool state; next open quest objective |
 | `Vitals.svelte` | level, XP, the five pools, the six attributes |
-| `Worn.svelte` | the worn pieces, 3 x 3 |
-| `LogRail.svelte` | the newest 40 lines of the activity log, newest first, no times |
+| `Worn.svelte` | the worn pieces, 3 x 3, with the icon of each piece or the slot's ghost |
+| `LogRail.svelte` | the log column: every kept line (`LOG_MAX`), newest first, no times; Fold |
+| `LogList.svelte` | the lines: colour and glyph by kind (`logKinds.ts`, `--log-*` tokens), the cut labels of a folded line in a tip |
+| `LogTicker.svelte` | the folded log: the newest line and the Log button |
+| `LogDrawer.svelte` | the full log over the panel, from the Log button; Dock, Close |
 | `Orrery.svelte` | the three-moons orrery, opened from the clock button |
 | `components/Frame.svelte`, `Box.svelte` | the frame; a frame with a title bar |
 | `components/Icon.svelte`, `MoonDisc.svelte` | stroke icons (`icons.ts`); a moon at a phase |
+| `icons/ArtIcon.svelte`, `icons/GlyphText.svelte` | a def's pixel icon or its emoji; a string with the glyph table's emoji drawn (`docs/SETUP.md`, licensed art) |
 
 Layout rule: every box has a fixed size. Text that outgrows its box is cut
 with an ellipsis. No test covers this. It was checked at 1440 x 900 by

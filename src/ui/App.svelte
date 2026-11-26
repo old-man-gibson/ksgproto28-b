@@ -12,7 +12,10 @@
   import { MODE } from './env';
   import { game, setAsideBrokenSave, viewOf } from './game.svelte';
   import Header from './Header.svelte';
+  import LogDrawer from './LogDrawer.svelte';
+  import { logPlace } from './logPlace.svelte';
   import LogRail from './LogRail.svelte';
+  import LogTicker from './LogTicker.svelte';
   import { navSections, pickPanel, sectionOf } from './nav';
   import NavBar from './NavBar.svelte';
   import Orrery from './Orrery.svelte';
@@ -74,7 +77,7 @@
   const percent = $derived(game.catchUp ? Math.floor((game.catchUp.done / game.catchUp.total) * 100) : 0);
 </script>
 
-<div class="stage">
+<div class="stage" class:folded={logPlace.folded}>
   <div class="area header">
     <Header {sky} open={orreryOpen} onclock={() => (orreryOpen = !orreryOpen)} bind:button={clockButton} />
   </div>
@@ -142,11 +145,20 @@
         {/if}
       </div>
     </Box>
+    <!-- The folded log: shown while the player folded it, and on a window too narrow for the log column. -->
+    <div class="logrow">
+      <LogTicker />
+    </div>
+    {#if logPlace.drawer}
+      <LogDrawer />
+    {/if}
   </main>
 
-  <div class="area log">
-    <LogRail />
-  </div>
+  {#if !logPlace.folded}
+    <div class="area log">
+      <LogRail />
+    </div>
+  {/if}
 
   <footer class:dev={DEV}>
     <span>Mode: {MODE}</span>
@@ -249,10 +261,51 @@
 
   main {
     grid-area: main;
+    position: relative;
+    grid-template-rows: minmax(0, 1fr);
   }
 
   .log {
     grid-area: log;
+  }
+
+  .logrow {
+    display: none;
+  }
+
+  /* The log folded (a player choice, never per tick): the panel takes the
+     log's column and the log is one row under it. */
+  @media (min-width: 641px) {
+    .stage.folded {
+      grid-template-columns: 20.5rem minmax(0, 1fr);
+      grid-template-areas:
+        'header header'
+        'nav nav'
+        'ticker ticker'
+        'vitals main'
+        'footer footer';
+    }
+
+    .stage.folded main {
+      grid-template-rows: minmax(0, 1fr) auto;
+      gap: var(--space-2);
+    }
+
+    .stage.folded .logrow {
+      display: grid;
+    }
+  }
+
+  /* No log column: the folded row stands in for it. */
+  @media (min-width: 641px) and (max-width: 1279px) {
+    main {
+      grid-template-rows: minmax(0, 1fr) auto;
+      gap: var(--space-2);
+    }
+
+    .logrow {
+      display: grid;
+    }
   }
 
   .content {

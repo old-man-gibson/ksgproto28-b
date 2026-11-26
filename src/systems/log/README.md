@@ -48,6 +48,13 @@ holds the two templates this system uses.
 - `log/feed-settle`: no floating run of that group is open.
 - `log/transcript-close`: no transcript is open.
 
+## Shown
+
+The shell shows the log in every build (UI port U0): the log column
+(`src/ui/LogRail.svelte`), the folded row and the drawer
+(`LogTicker.svelte`, `LogDrawer.svelte`), lines coloured and marked by kind
+(`src/ui/logKinds.ts`). See `docs/IRON.md`.
+
 ## Left behind
 
 - Lines are stored during offline catch-up. The old build counted them and did
@@ -56,4 +63,3 @@ holds the two templates this system uses.
   the system that fires it.
 - The old test that every template has a call site and every call site
   supplies its placeholders (`tests/logtext.test.ts`).
-- A log panel.

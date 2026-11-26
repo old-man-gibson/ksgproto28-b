@@ -51,6 +51,18 @@
   --moon-lit: var(--color-text);
   --moon-dark: var(--color-bg);
 
+  /* Log lines by kind (src/ui/logKinds.ts). The old build's dark values. */
+  --log-combat: #e0a1a1;
+  --log-danger: #ff7070;
+  --log-loot: #e8b84b;
+  --log-skill: #b58fe0;
+  --log-achievement: #ffd700;
+  --log-fusion: #ff9d3c;
+  --log-quest: #e0cd7d;
+  --log-travel: #7db4e0;
+  --log-explore: #7de0c3;
+  --log-plain: #9aa4ad;
+
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -104,6 +116,17 @@
   --shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
   --moon-lit: var(--color-surface);
   --moon-dark: var(--color-text);
+  /* The old build's light (castle) log values. */
+  --log-combat: #884338;
+  --log-danger: #a8220e;
+  --log-loot: #774f00;
+  --log-skill: #6e3fa5;
+  --log-achievement: #675500;
+  --log-fusion: #983800;
+  --log-quest: #505d10;
+  --log-travel: #255893;
+  --log-explore: #0e6252;
+  --log-plain: #4d4b43;
   color-scheme: light;
 }
 
@@ -123,6 +146,17 @@
   --shadow: 0 4px 16px rgba(46, 38, 24, 0.2);
   --moon-lit: var(--color-surface);
   --moon-dark: var(--color-text);
+  /* The old build's light (castle) log values. */
+  --log-combat: #884338;
+  --log-danger: #a8220e;
+  --log-loot: #774f00;
+  --log-skill: #6e3fa5;
+  --log-achievement: #675500;
+  --log-fusion: #983800;
+  --log-quest: #505d10;
+  --log-travel: #255893;
+  --log-explore: #0e6252;
+  --log-plain: #4d4b43;
   color-scheme: light;
 }
 
@@ -155,6 +189,17 @@
   --pool-spirit: #a884f3;
   --pool-focus: #f79617;
   --pool-xp: #fbb954;
+
+  --log-combat: #fdcbb0;
+  --log-danger: #fca790;
+  --log-loot: #f9c22b;
+  --log-skill: #eaaded;
+  --log-achievement: #fbff86;
+  --log-fusion: #f79617;
+  --log-quest: #cddf6c;
+  --log-travel: #8fd3ff;
+  --log-explore: #8ff8e2;
+  --log-plain: #b2ba90;
 
   --chrome-fill: #3e3546;
   --frame-fill: #3e3546;

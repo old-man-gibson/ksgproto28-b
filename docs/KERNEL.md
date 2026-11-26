@@ -535,7 +535,9 @@ An answer returns copies, never a reference into its slice.
 - The log keeps the newest 50 entries. It is not saved.
 - The published view carries the log. `src/ui/DevLog.svelte` lists it, with
   recent events. `App.svelte` mounts it only when `import.meta.env.DEV` is
-  true.
+  true. The player's activity log is another thing: the `log` system's view,
+  shown in every build (`LogRail.svelte`, `LogTicker.svelte`,
+  `LogDrawer.svelte`; `docs/IRON.md`).
 
 ## 11. Shell UI
 
