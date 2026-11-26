@@ -96,62 +96,65 @@
   </div>
 
   <main class="area main">
-    <Box title={section?.group.label ?? ''} scroll data-testid="main">
-      {#snippet bar()}
-        {#if section}
-          <div class="chips" role="group" aria-label="Panels of {section.group.label}">
-            {#each section.panels as panel (panel.systemId)}
-              <button
-                type="button"
-                class="chip"
-                aria-pressed={panel.systemId === active?.systemId}
-                data-testid="panel-{panel.systemId}"
-                onclick={() => openPanel(section.group.id, panel.systemId)}
-              >
-                {panel.title}
-              </button>
-            {/each}
-          </div>
-        {/if}
-      {/snippet}
+    <!-- The panel, and the log drawer over its right side. The folded log row stays outside, uncovered. -->
+    <div class="panelwrap">
+      <Box title={section?.group.label ?? ''} scroll data-testid="main">
+        {#snippet bar()}
+          {#if section}
+            <div class="chips" role="group" aria-label="Panels of {section.group.label}">
+              {#each section.panels as panel (panel.systemId)}
+                <button
+                  type="button"
+                  class="chip"
+                  aria-pressed={panel.systemId === active?.systemId}
+                  data-testid="panel-{panel.systemId}"
+                  onclick={() => openPanel(section.group.id, panel.systemId)}
+                >
+                  {panel.title}
+                </button>
+              {/each}
+            </div>
+          {/if}
+        {/snippet}
 
-      <div class="content">
-        {#if game.loadError}
-          <div class="notice danger" role="alert">
-            <p><strong>The stored save could not be loaded.</strong> {game.loadError}</p>
-            <p>
-              A new game is running. It is not being saved, so the stored save is unchanged. Storage key:
-              <code>{game.storageKey}</code>.
-            </p>
-            <Button onclick={setAside}>Keep a backup of the stored save and save the new game</Button>
-          </div>
-        {:else if game.problem}
-          <div class="notice warn" role="status">{game.problem}</div>
-        {/if}
-        {#if backupNote}
-          <div class="notice" role="status">{backupNote}</div>
-        {/if}
+        <div class="content">
+          {#if game.loadError}
+            <div class="notice danger" role="alert">
+              <p><strong>The stored save could not be loaded.</strong> {game.loadError}</p>
+              <p>
+                A new game is running. It is not being saved, so the stored save is unchanged. Storage key:
+                <code>{game.storageKey}</code>.
+              </p>
+              <Button onclick={setAside}>Keep a backup of the stored save and save the new game</Button>
+            </div>
+          {:else if game.problem}
+            <div class="notice warn" role="status">{game.problem}</div>
+          {/if}
+          {#if backupNote}
+            <div class="notice" role="status">{backupNote}</div>
+          {/if}
 
-        {#each overlays.filter((o) => o.place === 'banner') as overlay (overlay.systemId)}
-          {@const Banner = overlay.component}
-          <Banner />
-        {/each}
+          {#each overlays.filter((o) => o.place === 'banner') as overlay (overlay.systemId)}
+            {@const Banner = overlay.component}
+            <Banner />
+          {/each}
 
-        {#if active}
-          {@const Panel = active.component}
-          <Panel />
-        {:else}
-          <p>No system has a panel.</p>
-        {/if}
-      </div>
-    </Box>
+          {#if active}
+            {@const Panel = active.component}
+            <Panel />
+          {:else}
+            <p>No system has a panel.</p>
+          {/if}
+        </div>
+      </Box>
+      {#if logPlace.drawer}
+        <LogDrawer />
+      {/if}
+    </div>
     <!-- The folded log: shown while the player folded it, and on a window too narrow for the log column. -->
     <div class="logrow">
       <LogTicker />
     </div>
-    {#if logPlace.drawer}
-      <LogDrawer />
-    {/if}
   </main>
 
   {#if !logPlace.folded}
@@ -261,8 +264,14 @@
 
   main {
     grid-area: main;
-    position: relative;
     grid-template-rows: minmax(0, 1fr);
+  }
+
+  .panelwrap {
+    position: relative;
+    display: grid;
+    min-width: 0;
+    min-height: 0;
   }
 
   .log {
