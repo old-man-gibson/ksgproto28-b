@@ -27,6 +27,7 @@ import counters, {
   counterValue,
   type Condition,
   type ConditionReader,
+  type CountersState,
 } from '../counters';
 import { fillText, logLine, textSchema, type TextRecord } from '../log';
 import { practicePayout } from '../practice';
@@ -315,12 +316,14 @@ type ReadCtx = DerivedReads & { read<T>(system: SystemDef<T, any>): DeepReadonly
  * systems that own them state those facts from a modifier source.
  */
 export function conditionReader(ctx: ReadCtx): ConditionReader {
-  const state = ctx.read(system);
-  const counts = ctx.read(counters);
+  // Each slice is read on the first condition that needs it: a view that
+  // tests counters only does not depend on the skills slice (kernel decision 38).
+  let state: DeepReadonly<SkillsState> | undefined;
+  let counts: DeepReadonly<CountersState> | undefined;
   return {
-    skillLevel: (id) => skillLevel(state, id),
+    skillLevel: (id) => skillLevel((state ??= ctx.read(system)), id),
     attr: (id) => attrValue(ctx, id as AttributeId),
-    counter: (key) => counterValue(counts, key),
+    counter: (key) => counterValue((counts ??= ctx.read(counters)), key),
     hasTag: (tag) => hasWieldTag(ctx, tag),
     questDone: (id) => factValue(ctx, `quest:${id}`) > 0,
     boonRank: (id) => factValue(ctx, `boon:${id}`),
