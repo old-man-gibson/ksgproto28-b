@@ -3,8 +3,8 @@
  * weather as the player can read them. A pure function of published views, so
  * a test runs it without a browser.
  *
- * The date, the hour and the moons are gated by Chronosense (`skills`
- * `timeSense`; docs of the clock system). This reads the same gate: a level
+ * The date, the hour and the moons are gated by Chronosense (`timeSenseAt`
+ * of `skills`; docs of the clock system). This reads the same gate: a level
  * that does not read a thing gets no value for it, and the orbit angles and
  * the moonlight numbers wait for the date level, where the day of each cycle
  * is read too. The weather outside is not gated.

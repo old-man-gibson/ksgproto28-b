@@ -206,7 +206,9 @@ export function spawnLevels(monsterId: string, ctx?: ReadCtx): [number, number] 
   let lo = Infinity;
   let hi = -Infinity;
   const playerLevel = ctx ? levelOf(ctx.read(levels)) : 1;
-  const asCombat = ctx ? ({ skip: () => {}, ...ctx, read: ctx.read } as unknown as Ctx<CombatState>) : null;
+  // The reads stay on the prototype: a spread would read every getter of the
+  // context, the tick included, and tie the published view to every tick (kernel decision 38).
+  const asCombat = ctx ? (Object.assign(Object.create(ctx), { skip: () => {} }) as Ctx<CombatState>) : null;
   for (const { spot, line } of sitesOf(monsterId)) {
     const at = (rolled: number): number => {
       if (!ctx || !asCombat) return rolled;

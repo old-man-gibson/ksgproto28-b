@@ -76,9 +76,14 @@ The context (`ctx`) given to `tick`, command handlers and event handlers:
 - A command is `{ type, payload }`. `defineCommand<P>('counter/buy')` gives a
   typed builder. A handler returns `OK` or `skipped(reason)`.
 - The UI never holds the state. It holds `kernel.view()`: a new object per
-  call, built from each system's `view`. The shell stores it in a `$state.raw`
-  field and replaces it after each batch of ticks and each command. In dev the
-  view is deep-frozen.
+  call, built from each system's `view`. A system's entry is the object of
+  the call before while nothing its view read has changed (decision 38). The
+  shell stores it in a `$state.raw` field and replaces it after each batch of
+  ticks and each command. In dev the view is deep-frozen.
+- A view reads through its context only: its slice, `read`, the derived
+  reads, `tick` and `content`. Nothing else may change what it returns.
+  `kernel.staleViews()` lists the systems whose kept view differs from a new
+  build; tests call it as they call `staleStats()`.
 - `src/ui/game.svelte.ts` is the only file that owns a kernel in the page.
   Panels call `send(command)` and `viewOf(system)`.
 
@@ -876,3 +881,66 @@ point. Each took the simpler option.
     alternating rounds, processor time: docs/CONTENT.md section 16.
     `tests/runner.test.ts` (the toy holder), `tests/training.test.ts`,
     `tests/facetAbilities.test.ts` (the evolution's hold).
+
+38. **Kept views (UI step port U0, the user's decision D6 of `docs/UI.md`).**
+    `kernel.view()` called every system's `view` on each call, and the page
+    calls it after every frame that ran a tick, about ten times a second. The
+    profile of `docs/PERFORMANCE.md` section 3.4 put most of the time in a
+    few views (bestiary, world, skills, log, ladder) that were rebuilt
+    whether anything they read had changed or not. The change
+    (`src/kernel/views.ts`): the kernel keeps each system's last view with a
+    record of what the build read through its context, and hands the same
+    object out again while every read gives what it gave the build. The
+    reads: a slice (own, or through `read`) is compared by its JSON text,
+    taken again only for a slice whose context handed out its state since
+    the last compare (the `state` getter marks it; every write goes through
+    that context, section 3); a player stat read with `derived` by value; a
+    stat read from `stats()` by value, or by presence for `has`, or the
+    table by identity when the view iterates it; `resolved` and `modifiers`
+    by identity (the derived cache keeps the object while its inputs are
+    unchanged, decision 32); a read of `tick` ties the view to that tick; a
+    read of another entity's values builds the view on every call (a check
+    must not make a record for a monster that is gone). A load, a reset and
+    a new run forget every kept view. `kernel.staleViews()` builds every
+    view the cache would hand out and lists those that differ;
+    `tests/views.test.ts` checks the rules with toy systems and runs the
+    four speed states in live play with the check between views.
+    Three views read more than they publish and were changed so that a
+    per-tick slice no longer rebuilds them: the bestiary's `spawnLevels`
+    spread its context, which read the `tick` getter (now `Object.create`);
+    the world view read the combat slice for `inForcedFight` (dropped; the
+    Location panel and the ticker read the combat view's `forced`, the same
+    value); the skills view read the clock for the Chronosense reading (it
+    publishes the level `chronosense`; the UI calls `timeSenseAt` with the
+    clock view's `totalTicks`). Still built on every tick: the views that
+    read the tick or a slice that changes on most ticks (clock, combat,
+    resources, statuses): clock, combat, resources, statuses, styles, meals,
+    alchemy (flask cooldown), cooking and martial (whether a fight is open),
+    mutagens, spellcraft, knockout, festival, weather (the clock).
+    A side effect: a kept view is the same object, so a Svelte `$derived`
+    of `viewOf(system)` does not change and the components under it do not
+    update.
+    Cost, `scripts/view-cost.ts` (John, seed 42, through floor 17; the save
+    at the close of floors 1, 6, 7, 16 and 17 loaded; 100 ticks with a view
+    each, then 300 timed; median of 3 rounds), microseconds per view, two
+    alternating rounds against the commit before the change, same hour,
+    machine load about 50%:
+
+    | State | Before | After |
+    |---|---|---|
+    | Floor 1 hunting | 2,758 and 2,880 | 304 and 252 |
+    | Floor 6 hunting | 5,233 and 4,275 | 1,911 and 1,574 |
+    | Floor 7 hunting | 5,333 and 4,441 | 975 and 840 |
+    | Floor 16 closed, standing on floor 17 | 5,535 and 5,311 | 1,385 and 1,226 |
+    | Floor 17 closed | 5,550 and 5,578 | 1,965 and 1,734 |
+
+    Catch-up builds no view; the one store the `state` getter adds is in
+    every handler's path. Floor 6 speed state, one fresh process per run
+    (`tests/speedRun.ts`), run time over the yardstick, three alternating
+    pairs against the kernel before the change: before 66.6, 53.5, 61.4;
+    after 62.0, 61.8, 62.5. Alternatives: (a) build only the views the page
+    reads (lazy getters on the published object): a published view would
+    then be built from the state at the time of the read, not of the
+    publish; (b) a `viewKey` each system declares: a missing input is a
+    stale view with no check; (c) publish fewer times a second: the bars
+    would move in steps.

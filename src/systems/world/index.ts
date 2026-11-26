@@ -197,7 +197,6 @@ export interface WorldView {
   activity: { id: string; name: string; kind: string; progress: number } | null;
   activities: ActivityView[];
   explore: { progress: number; gate: string | null } | null;
-  inForcedFight: boolean;
   /** The areas of the region the character is in, with every spot the map shows. */
   map: { region: string; areas: { id: string; name: string; spots: MapSpotView[] }[]; exits: MapExitView[] };
   /** The ladder rides open from here, by landing spot. */
@@ -514,7 +513,8 @@ const world = defineSystem<WorldState, WorldView>({
       explore: here.exploreTicks
         ? { progress: exploreProgress(state, here), gate: blockingGate(ctx, state, here)?.desc ?? (blockingGate(ctx, state, here) ? 'Requirement not met.' : null) }
         : null,
-      inForcedFight: inForcedFight(ctx.read(combat)),
+      // A forced fight is the combat view's `forced`. The world view does not
+      // read the combat slice, which changes on every tick of a fight (kernel decision 38).
       rideVerdicts: rideVerdictsOf(ctx),
       map: {
         region: region.name,

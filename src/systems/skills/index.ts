@@ -18,7 +18,7 @@ import {
   type RecordOf,
   type SystemDef,
 } from '../../kernel';
-import clock, { CHRONOSENSE_ID, clockOf, describeMoons, describeTimeSense, MOON_ICONS, totalTicksOf } from '../clock';
+import { CHRONOSENSE_ID, clockOf, describeMoons, describeTimeSense, MOON_ICONS } from '../clock';
 import counters, {
   bumpCounter,
   conditionSchema,
@@ -557,14 +557,19 @@ export interface SkillsView {
   categories: { id: string; name: string; icon: string; nodes: SkillNodeView[] }[];
   /** Number of held skills. */
   held: number;
-  /** Null while Chronosense is not held: the player cannot read the clock. */
-  timeSense: TimeSenseView | null;
+  /**
+   * The Chronosense level, 0 while the sense is not held. The reading itself
+   * is `timeSenseAt(chronosense, totalTicks)` with the clock view's ticks: the
+   * skills view does not read the clock, which changes on every tick (kernel
+   * decision 38).
+   */
+  chronosense: number;
 }
 
-function timeSenseView(ctx: ReadCtx): TimeSenseView | null {
-  const level = skillLevel(ctx.read(system), CHRONOSENSE_ID);
+/** The clock as Chronosense reads it at `level`, or null while the sense is not held: the player cannot read the clock. */
+export function timeSenseAt(level: number, totalTicks: number): TimeSenseView | null {
   if (level < 1) return null;
-  const now = clockOf(totalTicksOf(ctx.read(clock)));
+  const now = clockOf(totalTicks);
   const moons = describeMoons(now, level);
   return {
     level,
@@ -703,7 +708,7 @@ const system: SystemDef<SkillsState, SkillsView> = defineSystem<SkillsState, Ski
       nodes: nodes.map((node) => nodeView(ctx, node)),
     })),
     held: Object.keys(ctx.state.skills).length,
-    timeSense: timeSenseView(ctx),
+    chronosense: skillLevel(ctx.state, CHRONOSENSE_ID),
   }),
 });
 

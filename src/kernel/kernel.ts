@@ -9,6 +9,7 @@ import { cloneJson, deepFreeze, isRecord, type DeepReadonly, type Json } from '.
 import { KERNEL_SLICE_VERSION, kernelMigrations } from './migrations';
 import { createRng, normalizeSeed } from './rng';
 import { checkEnvelope, migrateEntry, SAVE_FORMAT, type SaveEnvelope } from './save';
+import { ViewCache } from './views';
 import type {
   AnySystem,
   Command,
@@ -40,7 +41,11 @@ export interface SkipEntry {
   readonly reason: string;
 }
 
-/** What the UI reads. Rebuilt on every `view()` call; never the live state. */
+/**
+ * What the UI reads; never the live state. A new object on every `view()`
+ * call. A system's entry is the object of the call before when nothing it
+ * read has changed (decision 38).
+ */
 export interface PublishedView {
   readonly tick: number;
   readonly systems: Readonly<Record<string, unknown>>;
@@ -95,6 +100,11 @@ export interface Kernel {
    * entity. Empty when sound.
    */
   staleStats(): string[];
+  /**
+   * Systems whose kept view (decision 38), as `view()` would hand it out now,
+   * differs from a view built now. Empty when sound.
+   */
+  staleViews(): string[];
   /** A deep copy of the state. For tests and tools. */
   snapshot(): KernelState;
   skips(): readonly SkipEntry[];
@@ -217,13 +227,31 @@ export function createKernel(options: KernelOptions): Kernel {
   /** Some holder said its hold changed since the last settle. */
   let holdsDirty = false;
 
+  // The kept views (decision 38). Every write to a slice goes through its
+  // system's context, so the context marks the slice touched when it hands
+  // the slice out.
+  const views = new ViewCache(
+    systems,
+    {
+      slice: (i) => state.slices[systems[i].id],
+      tick: () => state.kernel.tick,
+      derived,
+      content,
+      read,
+    },
+    options.freezeViews === true,
+  );
+  const touched = views.touched;
+
   // One context per system, built once. The getters read the current state
   // object, so a context stays valid after `load` replaces the state.
   const contexts = new Map<string, Ctx<any>>();
-  for (const system of systems) {
+  for (let index = 0; index < systems.length; index++) {
+    const system = systems[index];
     const id = system.id;
     contexts.set(id, {
       get state() {
+        touched[index] = 1;
         return state.slices[id];
       },
       get tick() {
@@ -265,6 +293,7 @@ export function createKernel(options: KernelOptions): Kernel {
       state = { kernel: state.kernel, slices };
       queue.length = 0;
       derived.touchAll();
+      views.clear();
       const previous = <T>(system: SystemDef<T, any>): DeepReadonly<T> => {
         if (!(system.id in before)) throw new Error(`system "${system.id}" is not part of this kernel`);
         return before[system.id] as DeepReadonly<T>;
@@ -447,6 +476,7 @@ export function createKernel(options: KernelOptions): Kernel {
     queue.length = 0;
     runEnding = false;
     derived.touchAll();
+    views.clear();
     // Another state: every play hold is asked again.
     settleHolds(true);
   }
@@ -486,24 +516,15 @@ export function createKernel(options: KernelOptions): Kernel {
     },
 
     view() {
-      const views: Record<string, unknown> = {};
-      for (const system of systems) {
-        if (!system.view) continue;
-        views[system.id] = system.view({
-          state: state.slices[system.id] as DeepReadonly<unknown>,
-          tick: state.kernel.tick,
-          content,
-          ...reads,
-          read,
-        });
-      }
-      const view: PublishedView = { tick: state.kernel.tick, systems: views, skips: [...skipLog] };
+      const view: PublishedView = { tick: state.kernel.tick, systems: views.views(), skips: [...skipLog] };
+      // A kept system view is frozen once, when built; deepFreeze stops at a frozen object.
       return options.freezeViews ? deepFreeze(view) : view;
     },
 
     ...reads,
     entities: () => derived.entityIds(),
     staleStats: () => derived.findStale(),
+    staleViews: () => views.stale(),
     snapshot: () => cloneJson(state),
     skips: () => [...skipLog],
 

@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { TPS } from '../kernel';
   import clockSystem from '../systems/clock';
-  import skills from '../systems/skills';
+  import skills, { timeSenseAt } from '../systems/skills';
   import weather from '../systems/weather';
   import { overlays } from '../systems/overlays';
   import { panels } from '../systems/panels';
@@ -41,7 +41,10 @@
   const section = $derived(sectionOf(sections, active));
   let backupNote = $state<string | null>(null);
 
-  const sky = $derived(readSky(viewOf(clockSystem).totalTicks, viewOf(skills).timeSense, viewOf(weather)));
+  const sky = $derived.by(() => {
+    const ticks = viewOf(clockSystem).totalTicks;
+    return readSky(ticks, timeSenseAt(viewOf(skills).chronosense, ticks), viewOf(weather));
+  });
   let orreryOpen = $state(false);
   let clockButton = $state<HTMLButtonElement | undefined>();
 

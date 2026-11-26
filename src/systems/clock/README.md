@@ -43,8 +43,9 @@ player can read.
 | `timePenaltyMult(level)` | x0.99 per level from 21, x0.97 on a decade, a further x0.95 at 50, 75 and 100. Read by nothing, as in the old build. |
 
 The trainer runs in the tick of `weather` (this system imports no other
-system, and `skills` imports `log`, which imports this one). The view
-`timeSense` of `skills` carries the reading; the Character panel shows it
+system, and `skills` imports `log`, which imports this one). The reading
+is `timeSenseAt` of `skills` (the Chronosense level of the skills view and
+`totalTicks` of this view); the Character panel shows it
 (`skills/TimeSenseReadout.svelte`) in place of the date and time this
 panel showed before the sense was ported. The old build never showed the
 calendar except through the sense.

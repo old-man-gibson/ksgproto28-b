@@ -21,7 +21,7 @@
       ? 'Knocked out. Resting.'
       : w.travel
         ? `Travelling to ${w.travel.endName}`
-        : w.inForcedFight
+        : c.forced
           ? 'Forced fight'
           : c.inFight
             ? `Fighting at ${c.site?.name ?? 'the site'}`

@@ -318,6 +318,10 @@ nearly all in `spawnLevels` (:187) and the combat `dynamicLevelBonus`
 (`src/systems/ladder/index.ts:558`) 8%. Every view is rebuilt whether its
 slice changed or not.
 
+Since UI port U0 (2026-11-26) the kernel keeps a view while nothing it read
+has changed (`docs/KERNEL.md` decision 38): 0.25 to 2.0 ms per view where it
+was 2.8 to 5.6 ms in the same hour, `scripts/view-cost.ts`.
+
 ## 4. The old "3 to 5 s" note
 
 - In this repository it first appears in `docs/SPINE.md` in commit `7b59ba1`

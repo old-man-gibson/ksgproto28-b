@@ -13,7 +13,9 @@
  * New here: a save past the first day without the sense manifests it on the
  * next tick, a game minute or not (the old trainer checked every tick; the
  * new one reads the skills slice on such a tick until the sense is held);
- * the view's `timeSense` and the readout the Character panel mounts.
+ * the view's `chronosense` level read with `timeSenseAt` and the clock
+ * view's ticks, as the Character panel and the header read it, and the
+ * readout the Character panel mounts.
  */
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
@@ -27,12 +29,14 @@ import {
   SENSE_LEVELS,
   TICKS_PER_DAY,
   timePenaltyMult,
+  type ClockView,
 } from '../src/systems/clock';
 import {
   grantSkillXp,
   raiseSkillCap,
   skillCap,
   SKILLS,
+  timeSenseAt,
   type SkillsState,
   type SkillState,
   type SkillsView,
@@ -183,7 +187,10 @@ describe('the ceiling at 20', () => {
 });
 
 describe('the time sense in the view and the Character panel (new here)', () => {
-  const view = (kernel: Kernel) => (kernel.view().systems.skills as SkillsView).timeSense;
+  const view = (kernel: Kernel) => {
+    const v = kernel.view().systems;
+    return timeSenseAt((v.skills as SkillsView).chronosense, (v.clock as ClockView).totalTicks);
+  };
 
   it('the view carries nothing before the sense, then what its level reads', () => {
     expect(view(world(at(12, 9, 23)))).toBeNull();

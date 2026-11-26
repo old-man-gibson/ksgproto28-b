@@ -2,9 +2,10 @@
   import Button from '../../ui/components/Button.svelte';
   import type { DeepReadonly } from '../../kernel';
   import { send, viewOf } from '../../ui/game.svelte';
+  import clock from '../clock';
   import levels from '../levels';
   import resources, { setExerting } from '../resources';
-  import skills, { type SkillNodeView } from '../skills';
+  import skills, { timeSenseAt, type SkillNodeView } from '../skills';
   import TimeSenseReadout from '../skills/TimeSenseReadout.svelte';
   import StatusList from '../statuses/StatusList.svelte';
   import superattrs from '../superattrs';
@@ -59,7 +60,7 @@
     <div class="bar" role="presentation">
       <div class="fill xp" style:width="{share(level.levelXp, level.xpToNext)}%"></div>
     </div>
-    <TimeSenseReadout sense={tree.timeSense} />
+    <TimeSenseReadout sense={timeSenseAt(tree.chronosense, viewOf(clock).totalTicks)} />
   </div>
 
   <h2>Pools</h2>

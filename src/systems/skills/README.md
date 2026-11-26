@@ -116,10 +116,14 @@ curve inline.
   action of their own. The trainers are in `weather` (its tick and its
   exposure minute) and `world` (an arrival by travel); this system only
   answers their `skills/check-discovery` and `skills/grant-xp`.
-- The view gains `timeSense`: null while Chronosense is not held, else the
-  level, the reading of `describeTimeSense` and one line per moon of
-  `describeMoons` (with the phase glyph). `TimeSenseReadout.svelte` renders
-  it; the Character panel mounts it.
+- The view gains `chronosense`, the level (0 while the sense is not held).
+  `timeSenseAt(level, totalTicks)` gives the reading: null while the sense
+  is not held, else the level, the reading of `describeTimeSense` and one
+  line per moon of `describeMoons` (with the phase glyph). The Character
+  panel and the shell header call it with the clock view's `totalTicks`;
+  the view itself does not read the clock, which changes on every tick
+  (kernel decision 38). `TimeSenseReadout.svelte` renders the reading; the
+  Character panel mounts it.
 
 ## Differences from the old build
 

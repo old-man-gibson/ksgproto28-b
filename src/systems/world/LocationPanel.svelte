@@ -2,6 +2,7 @@
   import type { DeepReadonly } from '../../kernel';
   import Button from '../../ui/components/Button.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
+  import combat from '../combat';
   import knockout, { stayHere } from '../knockout';
   import ladder from '../ladder';
   import CloneActivities from '../facet/CloneActivities.svelte';
@@ -19,6 +20,7 @@
   const view = $derived(viewOf(world));
   const rungs = $derived(viewOf(ladder).towers);
   const ko = $derived(viewOf(knockout));
+  const forcedFight = $derived(viewOf(combat).forced);
 
   let picked = $state<string | null>(null);
   let lastReason = $state<string | null>(null);
@@ -39,7 +41,7 @@
         ? 'Knocked out. Resting until recovered.'
         : view.travel
           ? `Travelling to ${view.travel.endName}: ${view.travel.secondsLeft} s, ${view.travel.legsLeft} ${view.travel.legsLeft === 1 ? 'leg' : 'legs'} left.`
-          : view.inForcedFight
+          : forcedFight
             ? 'Forced fight. Travel and activities are refused until it ends.'
             : view.activity
               ? `Activity: ${view.activity.name}.`
@@ -183,7 +185,7 @@
         {#each view.map.exits as e (`${e.from}|${e.to}`)}
           <Button
             variant="primary"
-            disabled={!!view.travel || view.recovering || view.inForcedFight}
+            disabled={!!view.travel || view.recovering || forcedFight}
             title={`Travel toward ${e.region}, by the road from ${e.fromName}`}
             onclick={() => run(send(travelTo({ to: e.to })))}
           >
