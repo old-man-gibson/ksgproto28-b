@@ -52,7 +52,7 @@
       : ko.pending.phase === 'hold'
         ? `Knockout return: waiting ${ko.pending.minutesLeft ?? 0} min, then ${ko.pending.target ?? 'nothing'}.`
         : ko.pending.phase === 'fallback'
-          ? `Knockout return: hunting ${ko.pending.fallback ?? ''} (${ko.pending.wins} wins), then ${ko.pending.target ?? 'nothing'}.`
+          ? `Knockout return: hunting ${ko.pending.fallback ?? ''} (${ko.pending.wins} ${ko.pending.wins === 1 ? 'win' : 'wins'}), then ${ko.pending.target ?? 'nothing'}.`
           : `Knockout return: going back to ${ko.pending.target ?? ''}.`,
   );
 

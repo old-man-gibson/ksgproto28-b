@@ -623,12 +623,14 @@ const ladder = defineSystem<LadderState, LadderView>({
     // Names of spots and monsters come from the content index: this folder imports neither registry.
     const nameOf = (registryName: string, id: string): string =>
       (ctx.content.get<{ id: string; name: string }>(registryName, id) as { name?: string } | undefined)?.name ?? id;
-    const subject = (key: string): string => {
+    // `count` picks the singular for 1: "1 win at", "1 goblin kill".
+    const subject = (key: string, count = 0): string => {
       const part = key.split(':');
+      const kills = count === 1 ? 'kill' : 'kills';
       if (key === 'gold:earned') return 'gold earned';
-      if (part[0] === 'kills' && part[1] === 'tag') return `${part[2]} kills`;
-      if (part[0] === 'kills') return `${nameOf('monsters', part[1])} kills`;
-      if (part[0] === 'fights') return `wins at ${nameOf('spots', part[1])}`;
+      if (part[0] === 'kills' && part[1] === 'tag') return `${part[2]} ${kills}`;
+      if (part[0] === 'kills') return `${nameOf('monsters', part[1])} ${kills}`;
+      if (part[0] === 'fights') return `${count === 1 ? 'win' : 'wins'} at ${nameOf('spots', part[1])}`;
       if (part[0] === 'slain') return `${nameOf('monsters', part[2])} slain at ${nameOf('spots', part[1])}`;
       if (part[0] === 'boss') return `keeper of ${nameOf('spots', part[1])} slain`;
       return key;
@@ -663,7 +665,7 @@ const ladder = defineSystem<LadderState, LadderView>({
         if (stamp) return { text: stamp, current, needed: cond.value, met };
         if (cond.key.startsWith('band:pos:'))
           return { text: `${cond.value}+ ${otherFloorsOf(cond.key)} cleared`, current, needed: cond.value, met };
-        return { text: `${cond.value.toLocaleString('en-US')} ${subject(cond.key)}`, current, needed: cond.value, met };
+        return { text: `${cond.value.toLocaleString('en-US')} ${subject(cond.key, cond.value)}`, current, needed: cond.value, met };
       }
       const text =
         cond.type === 'skill'
