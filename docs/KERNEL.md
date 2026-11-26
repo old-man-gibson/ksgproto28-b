@@ -936,11 +936,18 @@ point. Each took the simpler option.
     | Floor 16 closed, standing on floor 17 | 5,535 and 5,311 | 1,385 and 1,226 |
     | Floor 17 closed | 5,550 and 5,578 | 1,965 and 1,734 |
 
-    Catch-up builds no view; the one store the `state` getter adds is in
-    every handler's path. Floor 6 speed state, one fresh process per run
-    (`tests/speedRun.ts`), run time over the yardstick, three alternating
-    pairs against the kernel before the change: before 66.6, 53.5, 61.4;
-    after 62.0, 61.8, 62.5. Alternatives: (a) build only the views the page
+    Catch-up builds no view. A kernel created with `catchingUp` keeps the
+    context objects as they were before this decision (the `state` getter
+    does not mark) and its cache keeps nothing: every view it is asked for
+    is built. A live kernel redefines the `state` getter of each context to
+    mark. Floor 6 speed state, one fresh process per run
+    (`tests/speedRun.ts`), run time over the yardstick, four rounds of three
+    kernels: before this decision 55.1, 57.6, 61.0, 59.1 (mean 58.2); the
+    getter marking in every kernel, the context built from a spread 59.5,
+    60.3, 59.5, 57.8 (59.3); as built 54.7, 60.3, 55.1, 60.1 (57.5). The
+    `speed` project in two alternating pairs had read floor 6 at 82 and 84%
+    of its limit with the marking getter against 80 and 77% before.
+    Alternatives: (a) build only the views the page
     reads (lazy getters on the published object): a published view would
     then be built from the state at the time of the read, not of the
     publish; (b) a `viewKey` each system declares: a missing input is a
