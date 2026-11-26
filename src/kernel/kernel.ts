@@ -229,7 +229,8 @@ export function createKernel(options: KernelOptions): Kernel {
 
   // The kept views (decision 38). Every write to a slice goes through its
   // system's context, so the context marks the slice touched when it hands
-  // the slice out.
+  // the slice out. A catch-up kernel publishes no view: its contexts do not
+  // mark, and its cache keeps nothing and builds every view it is asked for.
   const views = new ViewCache(
     systems,
     {
@@ -240,6 +241,7 @@ export function createKernel(options: KernelOptions): Kernel {
       read,
     },
     options.freezeViews === true,
+    !catchingUp,
   );
   const touched = views.touched;
 
@@ -249,14 +251,7 @@ export function createKernel(options: KernelOptions): Kernel {
   for (let index = 0; index < systems.length; index++) {
     const system = systems[index];
     const id = system.id;
-    contexts.set(id, {
-      get state() {
-        touched[index] = 1;
-        return state.slices[id];
-      },
-      get tick() {
-        return state.kernel.tick;
-      },
+    const members: Omit<Ctx<any>, 'state' | 'tick'> = {
       catchingUp,
       rng,
       content,
@@ -278,7 +273,30 @@ export function createKernel(options: KernelOptions): Kernel {
         h.dirty = true;
         holdsDirty = true;
       },
-    });
+    };
+    contexts.set(
+      id,
+      catchingUp
+        ? {
+            get state() {
+              return state.slices[id];
+            },
+            get tick() {
+              return state.kernel.tick;
+            },
+            ...members,
+          }
+        : {
+            get state() {
+              touched[index] = 1;
+              return state.slices[id];
+            },
+            get tick() {
+              return state.kernel.tick;
+            },
+            ...members,
+          },
+    );
   }
 
   // A new run (decision 30). Asked for with `ctx.endRun()`, done after the

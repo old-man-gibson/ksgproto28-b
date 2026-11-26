@@ -126,6 +126,8 @@ export class ViewCache {
     private readonly systems: readonly AnySystem[],
     private readonly source: ViewSource,
     private readonly freeze: boolean,
+    /** False: keep nothing, build every view (a kernel whose contexts do not mark `touched`). */
+    private readonly keep = true,
   ) {
     const n = systems.length;
     systems.forEach((s, i) => this.indexOf.set(s.id, i));
@@ -151,7 +153,7 @@ export class ViewCache {
       const system = this.systems[i];
       if (!system.view) continue;
       let k = this.kept[i];
-      if (k === null || !this.current(k)) k = this.kept[i] = this.build(i);
+      if (k === null || !this.keep || !this.current(k)) k = this.kept[i] = this.build(i);
       out[system.id] = k.out;
     }
     return out;
@@ -162,6 +164,7 @@ export class ViewCache {
    * a view built now. Empty when sound. Changes nothing the cache hands out.
    */
   stale(): string[] {
+    if (!this.keep) return [];
     this.call++;
     const stale: string[] = [];
     for (let i = 0; i < this.systems.length; i++) {

@@ -185,6 +185,17 @@ describe('kept views (kernel decision 38)', () => {
     expect(k.view().systems.a).toBe(first.systems.a);
   });
 
+  it('a catch-up kernel keeps no view: its contexts do not mark slices, so it builds every view', () => {
+    builds = {};
+    const k = createKernel({ systems: [a, b], seed: 1, catchingUp: true });
+    const first = k.view().systems;
+    expect(k.view().systems.a).not.toBe(first.a);
+    expect(builds.a).toBe(2);
+    k.dispatch(bump({ by: 4 }));
+    expect(k.view().systems.b).toEqual({ fromA: 4 });
+    expect(k.staleViews()).toEqual([]);
+  });
+
   it('finds a kept view that differs from a new build', () => {
     // A system that writes its slice outside its context breaks the rule the cache rests on.
     const sneaky = { n: 0 };
