@@ -6,8 +6,9 @@ dist/
 .scratch-*/
 
 # This repository is PUBLIC. No third-party pixels go in git, bought or free.
-# Rule: every third-party art file lives under src/assets/licensed/, one
-# folder per source (aekashics/, mattz-art/, clockwork-raven/, idylwild/).
+# Rule: every third-party art file lives under src/assets/licensed/, in the
+# old build's layout: enemies/, packs/<source>/, tilemaps/<pack>/, iron-r64/
+# (docs/SETUP.md).
 # Git holds manifests and tile indexes only (names and paths, no pixels).
 # A checkout without the folder must still run: emoji for icons, the node
 # diagram for maps, no portrait for monsters.

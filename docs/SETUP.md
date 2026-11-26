@@ -14,8 +14,24 @@ git; without them the game runs with fallbacks.
 
 ## Licensed art (optional)
 
-`src/assets/licensed/`, one folder per source. Not in git (`.gitignore`).
-Without it: emoji icons, the node diagram for maps, no portraits.
+`src/assets/licensed/`. Not in git (`.gitignore`). Without it: emoji icons,
+the node diagram for maps, no portraits. `src/ui/licensed.ts` is the loader;
+the folders keep the old build's `src/assets/` paths, so the old icon manifest
+and tile sheet paths hold as they are:
+
+| Folder | Holds | Named by |
+|---|---|---|
+| `enemies/` | battler portraits | a monster's `art` (`monsters.json`) |
+| `packs/<source>/` | icon files | `src/ui/icons/manifest.json` |
+| `tilemaps/<pack>/` | tile sheets of the drawn maps | the map files (UI port U1) |
+| `iron-r64/` | the Iron Threshold frame, ground, fonts | `src/ui/art.ts` |
+
+Every file in these folders is a build input. Copy only the files the game
+names, from the old build's main checkout (`D:\ksgproto28\src\assets\`, its
+`docs/ENGINEERING.md` section 5). Copy; do not link: Vite resolves a junction
+to its real path and refuses or misses the files. `tests/licensedArt.test.ts`
+checks every named file when the folder is there. A dev server reads the
+globs at start: restart it after adding files.
 
 The Iron Threshold theme reads `src/assets/licensed/iron-r64/` (frame, ground
 texture, four fonts; `docs/IRON.md`). Without the folder the theme uses a plain
