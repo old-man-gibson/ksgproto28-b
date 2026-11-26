@@ -100,6 +100,15 @@
     white-space: nowrap;
   }
 
+  /* The XP figures take the rest of the row and sit at its right edge: the box keeps its size whatever the numbers read. */
+  .level > .num {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-align: right;
+    text-overflow: ellipsis;
+  }
+
   .rows,
   .attrs {
     margin: 0;

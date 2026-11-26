@@ -315,6 +315,13 @@
     max-width: 60%;
   }
 
+  /* The HP number takes a fixed share of the row, so the bar beside it keeps
+     its width whatever the number reads (a number cut at the edge is clipped). */
+  .enemy .bar-row .num {
+    flex: 0 0 55%;
+    max-width: none;
+  }
+
   .enemy .bar-row {
     flex: none;
   }
