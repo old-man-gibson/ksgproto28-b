@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { TPS } from '../kernel';
   import clockSystem from '../systems/clock';
   import skills from '../systems/skills';
   import weather from '../systems/weather';
@@ -22,6 +23,13 @@
   import Worn from './Worn.svelte';
 
   const DEV = import.meta.env.DEV;
+
+  /** Ticks since the new game, as h:mm:ss. The old header showed it as "Game time". */
+  function gameTime(tick: number): string {
+    const seconds = Math.floor(tick / TPS);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${Math.floor(seconds / 3600)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
+  }
 
   // The navigation has two levels: a tab per section, and inside the open
   // section a tab per panel (nav.ts). `activeId` is the open panel; a section
@@ -139,9 +147,10 @@
 
   <footer class:dev={DEV}>
     <span>Mode: {MODE}</span>
-    <span>
+    <span class="saved">
       {#if game.loadError}Not saving{:else if game.savedAt}Saved {new Date(game.savedAt).toLocaleTimeString()}{:else}Not saved yet{/if}
     </span>
+    <span class="run">Run time <span class="num">{gameTime(game.view.tick)}</span></span>
     <span class="spacer"></span>
     {#if DEV}
       <a class="link" href="/forge/">Forge</a>
@@ -298,6 +307,19 @@
   /* The dev log button sits in the bottom right corner of the page. */
   footer.dev {
     padding-right: 9rem;
+  }
+
+  /* The time of the last save and the run time change as the game runs: boxes of fixed width, so the footer does not move. */
+  .saved {
+    display: inline-block;
+    min-width: 15ch;
+  }
+
+  .run .num {
+    display: inline-block;
+    min-width: 7ch;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
 
   .spacer {

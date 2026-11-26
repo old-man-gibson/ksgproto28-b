@@ -1,0 +1,148 @@
+# Iron Threshold
+
+A theme and a shell layout. Built from the "Iron Threshold x Resurrect 64"
+design pack as a trial on branch `ui-iron-r64`. The layout applies to every
+theme; the Iron Threshold theme adds the colours, the frame art, the ground
+texture and the fonts.
+
+## Third-party files
+
+Six files, not in git, in `src/assets/licensed/iron-r64/` (`.gitignore` covers
+`src/assets/licensed/`):
+
+| File | Use |
+|---|---|
+| `frame-r64.png` | 64 x 64 9-slice frame, slice 16 |
+| `stone-r64.png` | 64 x 64 tile, the ground behind the panels |
+| `IBMPlexSans.ttf` | body font (variable, weight 100 to 700) |
+| `Oswald.ttf` | numerals (variable, 200 to 700) |
+| `PixelifySans.ttf` | titles, tabs, buttons (variable, 400 to 700) |
+| `PressStart2P.ttf` | the name in the header (one weight) |
+
+They come from the `assets/` and `fonts/` folders of the design pack. The
+pack's portraits, item icons, moon sprites and orrery disc are not used.
+
+`src/ui/art.ts` finds them with `import.meta.glob`, which is empty when the
+folder is absent. It sets `--iron-frame-image`, `--iron-frame-width` and
+`--iron-ground-image` on `<html>` and registers the font faces, only when the
+theme is Iron Threshold. A checkout without the files builds and runs; the
+theme then uses a 3px border in `--color-border`, the flat ground colour and
+the system fonts.
+
+The frame is drawn at 16px, 1:1 (whole-number scale). It takes 9px of layout:
+`border-width` is 9px and `border-image-width` is 16px, so the inner 7px of
+the art, which is the panel fill colour, lies under the content.
+
+## Tokens
+
+`src/ui/tokens.css`. Every colour of the `iron` block is a Resurrect 64
+swatch; `tests/themes.test.ts` checks that, and checks 4.5:1 for body and
+muted text on every surface of every theme.
+
+New tokens, defined for all themes:
+
+- `--pool-hp`, `--pool-stamina`, `--pool-mana`, `--pool-spirit`,
+  `--pool-focus`, `--pool-xp`: bar fills. Read by the Character panel and the
+  Vitals box.
+- `--chrome-fill`, `--frame-fill`, `--frame-width`, `--frame-image`,
+  `--frame-image-width`, `--title-fill`, `--title-ink`: frames and title bars.
+- `--ground-image`, `--ground-size`, `--image-rendering`: the ground.
+- `--font-ui`, `--font-display`, `--font-brand`, `--brand-size`,
+  `--brand-weight`: type roles. `--font-mono` is the numeral font.
+- `--pressed-fill`, `--pressed-ink`: a pressed button or the open tab.
+- `--moon-lit`, `--moon-dark`: the two parts of a moon disc.
+- `--radius-round`: the radius of dots that are round by shape.
+
+Contrast of the text tokens, Iron Threshold:
+
+| Text | on `--color-bg` / `--color-surface` | on `--color-surface-raised` | on `--frame-fill` / `--chrome-fill` |
+|---|---|---|---|
+| `--color-text` `#fdcbb0` | 10.35 | 7.10 | 7.96 |
+| `--color-text-dim` `#b2ba90` | 7.45 | 5.10 | 5.72 |
+| `--color-accent` `#fbb954` | 8.78 | 6.02 | 6.75 |
+| `--color-ok` `#91db69` | 9.05 | 6.20 | 6.96 |
+| `--color-warn` `#f9c22b` | 9.22 | 6.32 | 7.09 |
+| `--color-danger` `#fca790` | 7.99 | 5.47 | 6.14 |
+
+`#ab947a` (tan) is 4.02:1 on the panel fill and is not used for text.
+
+## Shell
+
+`src/ui/App.svelte` is a grid: header, section tabs, ticker, then three
+columns (left rail, open panel, log) and a status line. The page does not
+scroll; the open panel scrolls inside its frame. Below 1280px the log goes;
+at 640px and below it is one column with the tabs as a bottom bar (not
+rechecked on this branch).
+
+| Component | Shows |
+|---|---|
+| `Header.svelte` | place, clock button, weather, gold |
+| `NavBar.svelte` | one tab per section |
+| `Ticker.svelte` | activity; fight or pool state; next open quest objective |
+| `Vitals.svelte` | level, XP, the five pools, the six attributes |
+| `Worn.svelte` | the worn pieces, 3 x 3 |
+| `LogRail.svelte` | the newest 40 lines of the activity log, newest first, no times |
+| `Orrery.svelte` | the three-moons orrery, opened from the clock button |
+| `components/Frame.svelte`, `Box.svelte` | the frame; a frame with a title bar |
+| `components/Icon.svelte`, `MoonDisc.svelte` | stroke icons (`icons.ts`); a moon at a phase |
+
+Layout rule: every box has a fixed size. Text that outgrows its box is cut
+with an ellipsis. No test covers this. It was checked at 1440 x 900 by
+sampling the boxes of a running fight every 200 ms for 5 seconds: none moved.
+
+## Navigation
+
+Two levels: a tab per section in the nav bar, and in the open section a tab
+per panel in the title bar of the open panel. `PanelDef.group`
+(`src/ui/panel.ts`) names the section; no group means "More".
+`src/ui/nav.ts` holds the section list (`NAV_GROUPS`) and the pure function
+that builds the sections from the panel list and the published view
+(`tests/nav.test.ts`).
+
+To add a panel: set `group` in its `panel.ts`. To add a section: add the id
+to `PanelGroup` and an entry to `NAV_GROUPS`. A section takes any number of
+panels; the tabs of the nav bar share the width, so more sections shrink
+them and never add a row.
+
+Sections now: World (Location, Shop), Combat (Combat, Martial), Character
+(Character, Chromosome, Ability), Magic (Arcane, Divine, Psionic, Wuxin),
+Craft (Alchemy, Kitchen, Anvil, Runes), Gear (Equipment, Inventory,
+Provisions), Records (Quests, Titles, Achievements, Bestiary, Prestige), More
+(Counter). Ability and Wuxin are listed only while their `shown` says so.
+
+## Clock and orrery
+
+`src/ui/sky.ts` (`readSky`, tested in `tests/sky.test.ts`) turns the
+published views into what the header clock and the orrery show. It follows
+the Chronosense levels the Character panel already uses; the date, the hour
+and the moons are not shown ahead of them.
+
+| Chronosense level | Header clock and orrery |
+|---|---|
+| none | "Time unknown"; weather outside only |
+| 1 | part of the day |
+| 4 (`SENSE_LEVELS.season`) | season; the three moons at the named phase |
+| 8 | "about HH:00" |
+| 16 (`SENSE_LEVELS.date`) | full date; exact orbit angles; day of each cycle; moonlight above the clouds and at the ground |
+| 25 | HH:MM |
+
+Data used: `clock` view (`totalTicks`), `skills` view (`timeSense`),
+`weather` view (`kind`, `temp`), `clockOf`, `moonlight` and `moonlightThrough`
+from the clock and weather systems.
+
+Not in the published view, so not shown: the weather forecast beyond
+`forecast.now`, the moon lore names (the content has Large, Middle and Small
+only), and any rate of gold or kills per minute.
+
+## Not built
+
+- Pause, 1x and +1s controls: the rebuild has no pause; adding one changes
+  the game loop (`game.svelte.ts`) and the offline catch-up.
+- Gold per minute and kills per minute tiles: no rate is published; a rate
+  computed in the UI from gold deltas would count spending.
+- The pack's per-screen layouts (hunt, equipment, skills and so on): the 24
+  panels keep their own content and are composed through the rails and the
+  title-bar tabs instead.
+- Pixelify Sans headings inside panels: panel headings use the body font.
+  Each panel styles its own `h2` and `h3`; adding `font-family:
+  var(--font-display)` is one line per panel.

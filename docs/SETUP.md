@@ -17,6 +17,10 @@ git; without them the game runs with fallbacks.
 `src/assets/licensed/`, one folder per source. Not in git (`.gitignore`).
 Without it: emoji icons, the node diagram for maps, no portraits.
 
+The Iron Threshold theme reads `src/assets/licensed/iron-r64/` (frame, ground
+texture, four fonts; `docs/IRON.md`). Without the folder the theme uses a plain
+border, a flat ground and the system fonts.
+
 ## The Facet core (optional)
 
 Facet abilities (`src/systems/facet`) run on the FACET core: the files

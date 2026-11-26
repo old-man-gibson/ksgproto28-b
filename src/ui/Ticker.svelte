@@ -54,7 +54,7 @@
   });
 </script>
 
-<Frame tag="div" fill="chrome" aria-label="Now" data-testid="ticker">
+<Frame tag="div" fill="chrome" role="group" aria-label="Now" data-testid="ticker">
   <div class="inner">
     <span class="cell">{activity}</span>
     <span class="cell num">{status}</span>
