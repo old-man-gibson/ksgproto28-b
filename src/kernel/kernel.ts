@@ -251,7 +251,13 @@ export function createKernel(options: KernelOptions): Kernel {
   for (let index = 0; index < systems.length; index++) {
     const system = systems[index];
     const id = system.id;
-    const members: Omit<Ctx<any>, 'state' | 'tick'> = {
+    const ctx: Ctx<any> = {
+      get state() {
+        return state.slices[id];
+      },
+      get tick() {
+        return state.kernel.tick;
+      },
       catchingUp,
       rng,
       content,
@@ -274,29 +280,19 @@ export function createKernel(options: KernelOptions): Kernel {
         holdsDirty = true;
       },
     };
-    contexts.set(
-      id,
-      catchingUp
-        ? {
-            get state() {
-              return state.slices[id];
-            },
-            get tick() {
-              return state.kernel.tick;
-            },
-            ...members,
-          }
-        : {
-            get state() {
-              touched[index] = 1;
-              return state.slices[id];
-            },
-            get tick() {
-              return state.kernel.tick;
-            },
-            ...members,
-          },
-    );
+    // A live kernel's context marks its slice touched when it hands it out.
+    // A catch-up kernel keeps the plain getter: it publishes no view.
+    if (!catchingUp) {
+      Object.defineProperty(ctx, 'state', {
+        get() {
+          touched[index] = 1;
+          return state.slices[id];
+        },
+        enumerable: true,
+        configurable: true,
+      });
+    }
+    contexts.set(id, ctx);
   }
 
   // A new run (decision 30). Asked for with `ctx.endRun()`, done after the
