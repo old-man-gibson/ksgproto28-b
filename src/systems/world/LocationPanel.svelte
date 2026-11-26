@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { DeepReadonly } from '../../kernel';
   import Button from '../../ui/components/Button.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
   import combat from '../combat';
@@ -9,9 +8,8 @@
   import FestivalPanel from '../festival/FestivalPanel.svelte';
   import SeaPanel from '../sea/SeaPanel.svelte';
   import SkyPanel from '../weather/SkyPanel.svelte';
-  import world, { cancelPlan, climb, climbHub, goAndDoCommand, selectActivity, setIntent, travelTo, type MapSpotView as SpotView } from './index';
-
-  type MapSpotView = DeepReadonly<SpotView>;
+  import MapCard from '../atlas/MapCard.svelte';
+  import world, { cancelPlan, climb, climbHub, getSpot, selectActivity, setIntent, spotActivities } from './index';
 
   // The Location panel. Layout rule: nothing here changes size or position
   // with per-tick or per-fight state. The place line, the status line and the
@@ -22,17 +20,17 @@
   const ko = $derived(viewOf(knockout));
   const forcedFight = $derived(viewOf(combat).forced);
 
-  let picked = $state<string | null>(null);
   let lastReason = $state<string | null>(null);
 
-  const spotsShown = $derived(view.map.areas.flatMap((a) => a.spots));
-  const pickedSpot = $derived<MapSpotView | null>(spotsShown.find((s) => s.id === picked) ?? null);
+  /** Where the journey under way ends, and what can be set to start there on arrival (old destination preview). */
+  const end = $derived(view.chart.journey ? (view.chart.journey.plan.at(-1) ?? view.chart.journey.to) : null);
+  const endKnown = $derived(!!end && !!view.chart.spots[end]?.known);
+  const endActivities = $derived(end && endKnown ? spotActivities(getSpot(end)) : []);
 
   function run(result: { ok: boolean; reason?: string }) {
     lastReason = result.ok ? null : (result.reason ?? 'refused');
   }
 
-  const seconds = (ticks: number) => `${Math.max(1, Math.round(ticks / 10))} s`;
 
   const status = $derived(
     lastReason
@@ -64,7 +62,6 @@
     view.travel ? 'Leg' : view.activity && view.activity.progress > 0 ? 'Cycle' : view.explore ? `Explored${view.explore.gate ? ' (stalled)' : ''}` : 'Idle',
   );
 
-  const badge = (s: MapSpotView) => (s.here ? 'Here' : !s.known ? 'Unknown' : s.cleared ? 'Cleared' : s.forced ? 'Forced fight' : '');
   const statusWord = { cleared: 'Cleared', open: 'Open', gated: 'Gated', sealed: 'Sealed' } as const;
 </script>
 
@@ -87,6 +84,8 @@
     </div>
   </div>
 
+  <MapCard />
+
   <h2>Activities</h2>
   <div class="card">
     <p class="desc">{view.spot.desc}</p>
@@ -103,7 +102,20 @@
         </Button>
       {/each}
       {#if view.travel}
-        <span class="dim">On the road. Pick a spot on the map to set what the journey is for.</span>
+        {#if endKnown && end}
+          <span class="dim">On arrival at {getSpot(end).name}:</span>
+          {#each endActivities as a (a.id)}
+            <Button
+              pressed={view.travel.intent === a.id}
+              onclick={() => run(send(setIntent({ activity: view.travel?.intent === a.id ? null : a.id })))}
+            >
+              {a.icon} {a.name}
+            </Button>
+          {/each}
+          {#if endActivities.length === 0}<span class="dim">nothing to start there.</span>{/if}
+        {:else}
+          <span class="dim">On the road to an unknown place.</span>
+        {/if}
       {:else if view.activities.length === 0}
         <span class="dim">No activity here.</span>
       {/if}
@@ -114,87 +126,6 @@
   <SeaPanel />
   <FestivalPanel />
   <SkyPanel />
-
-  <h2>Map: {view.map.region}</h2>
-  <div class="card picked" data-testid="location-picked">
-    {#if pickedSpot}
-      <p class="place">
-        <span class="icon" aria-hidden="true">{pickedSpot.icon}</span>
-        <strong>{pickedSpot.name}</strong>
-        <span class="dim">
-          {pickedSpot.here ? 'You are here.' : pickedSpot.ticks === null ? 'No known route.' : `Route: ${seconds(pickedSpot.ticks)} at base speed, ${pickedSpot.legs} ${pickedSpot.legs === 1 ? 'leg' : 'legs'}.`}
-          {pickedSpot.forced ? ' Arriving starts a fight that cannot be fled.' : ''}
-        </span>
-      </p>
-      <p class="desc">{pickedSpot.desc || 'Not discovered. One road leads there.'}</p>
-      <div class="acts">
-        <Button
-          variant="primary"
-          disabled={pickedSpot.here || pickedSpot.ticks === null || !!view.travel || view.recovering}
-          onclick={() => run(send(travelTo({ to: pickedSpot.id })))}
-        >
-          Go
-        </Button>
-        {#each pickedSpot.activities as a (a.id)}
-          <Button
-            disabled={(pickedSpot.ticks === null && !pickedSpot.here) || view.recovering}
-            title={a.kind}
-            onclick={() =>
-              run(
-                view.travel
-                  ? send(setIntent({ activity: a.id }))
-                  : send(goAndDoCommand({ spot: pickedSpot.id, activity: a.id })),
-              )}
-          >
-            {pickedSpot.here ? '' : 'Go and '}{a.icon} {a.name}{pickedSpot.resumes === a.id ? ' (resumes)' : ''}
-          </Button>
-        {/each}
-      </div>
-    {:else}
-      <p class="dim">Pick a spot below. Its card opens here with "Go" and one button per activity.</p>
-    {/if}
-  </div>
-
-  {#each view.map.areas as area (area.id)}
-    <div class="card">
-      <h3>{area.name}</h3>
-      <div class="grid">
-        {#each area.spots as s (s.id)}
-          <button
-            type="button"
-            class="spot"
-            class:here={s.here}
-            class:unknown={!s.known}
-            class:forced={s.forced}
-            aria-pressed={picked === s.id}
-            data-testid={`spot-${s.id}`}
-            onclick={() => (picked = picked === s.id ? null : s.id)}
-          >
-            <span class="spotname">{s.icon} {s.name}</span>
-            <span class="tag">{badge(s)}</span>
-          </button>
-        {/each}
-      </div>
-    </div>
-  {/each}
-
-  {#if view.map.exits.length > 0}
-    <div class="card" data-testid="location-exits">
-      <h3>Exits</h3>
-      <div class="acts">
-        {#each view.map.exits as e (`${e.from}|${e.to}`)}
-          <Button
-            variant="primary"
-            disabled={!!view.travel || view.recovering || forcedFight}
-            title={`Travel toward ${e.region}, by the road from ${e.fromName}`}
-            onclick={() => run(send(travelTo({ to: e.to })))}
-          >
-            → {e.region}
-          </Button>
-        {/each}
-      </div>
-    </div>
-  {/if}
 
   {#each rungs as tower (tower.id)}
     <h2>{tower.icon} {tower.name}</h2>
@@ -290,11 +221,6 @@
     font-size: var(--text-lg);
   }
 
-  h3 {
-    margin: 0 0 var(--space-2);
-    font-size: var(--text-md);
-  }
-
   .card {
     padding: var(--space-3);
     border: var(--border);
@@ -386,67 +312,6 @@
     line-height: 1.25rem;
   }
 
-  /* The card of the picked spot keeps a height, picked or not. */
-  .picked {
-    min-height: 12rem;
-  }
-
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-    gap: var(--space-2);
-  }
-
-  .spot {
-    display: flex;
-    flex-direction: column;
-    box-sizing: border-box;
-    min-height: var(--tap);
-    padding: var(--space-2);
-    border: var(--border);
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .spot[aria-pressed='true'] {
-    border-color: var(--color-accent);
-    outline: 2px solid var(--color-accent);
-  }
-
-  .spot.here {
-    border-color: var(--color-ok);
-  }
-
-  .spot.unknown {
-    color: var(--color-text-dim);
-  }
-
-  .spotname {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* The badge line is always there, empty or not. */
-  .tag {
-    height: 1rem;
-    color: var(--color-text-dim);
-    font-size: var(--text-sm);
-    line-height: 1rem;
-  }
-
-  .spot.forced .tag {
-    color: var(--color-danger);
-  }
-
-  .spot.here .tag {
-    color: var(--color-ok);
-  }
-
   .rungs {
     display: flex;
     flex-direction: column;
@@ -491,9 +356,4 @@
     color: var(--color-text-dim);
   }
 
-  @media (max-width: 640px) {
-    .grid {
-      grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
-    }
-  }
 </style>

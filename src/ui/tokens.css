@@ -51,6 +51,24 @@
   --moon-lit: var(--color-text);
   --moon-dark: var(--color-bg);
 
+  /* The drawn map (src/systems/atlas). The ground under a diagram, a road,
+     the rings of the place underfoot, and the district tints, taken in the
+     order a region lists its areas and drawn as a faint wash. Warm and
+     neutral roles alternate so neighbouring districts differ in more than a
+     shade. */
+  --map-ground: var(--color-bg);
+  --map-road: var(--color-text-dim);
+  --map-here: var(--color-ok);
+  --district-a: var(--color-accent);
+  --district-b: var(--color-text-dim);
+  --district-c: var(--color-warn);
+  --district-d: var(--color-border);
+  --district-e: var(--color-danger);
+  --district-f: var(--color-text);
+  --district-g: var(--pool-spirit);
+  --district-h: var(--color-surface-raised);
+  --district-i: var(--pool-xp);
+
   /* Log lines by kind (src/ui/logKinds.ts). The old build's dark values. */
   --log-combat: #e0a1a1;
   --log-danger: #ff7070;

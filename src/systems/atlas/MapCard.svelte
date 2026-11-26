@@ -1,0 +1,780 @@
+<script lang="ts">
+  import { untrack, type Snippet } from 'svelte';
+  import { tileSheetPresent } from '../../ui/licensed';
+  import { portal } from '../../ui/portal';
+  import { send, viewOf } from '../../ui/game.svelte';
+  import clock from '../clock';
+  import combat from '../combat';
+  import ladder, { FLOOR_BY_AREA } from '../ladder';
+  import weather, { openSkyRegion } from '../weather';
+  import world, {
+    AREAS,
+    cancelPlan,
+    goAndDoCommand,
+    REGIONS,
+    selectActivity,
+    setIntent,
+    spotActivities,
+    SPOTS,
+    travelTo,
+  } from '../world';
+  import { DEFAULT_W, PLAN_HEIGHT } from './geom';
+  import atlas, { condsText, nightAt } from './index';
+  import MapPlan from './MapPlan.svelte';
+  import { buildPlan, buildRouteDraw, planThreats, shownFeatures, stableThreats, type RouteLeg } from './plan';
+  import {
+    journeySpots,
+    legTime,
+    nextTrail,
+    NO_ROUTE_LINE,
+    noRouteSummary,
+    placeName,
+    routeLegs,
+    routeSummary,
+    ticksToTime,
+    type RouteLine,
+  } from './route';
+  import { CARD_W, cardTab, placeCard, selectionStep, type Box, type CardFocus, type SelectEvent } from './select';
+  import { defaultStackArea, DETAIL_GAP, DETAIL_H, stackAreas, towerOfRegion } from './stops';
+  import TileMap from './TileMap.svelte';
+  import { sheetPath, TILEMAPS } from './tilemaps';
+
+  /**
+   * The map: the one travel control. Region tabs, the route line, the drawn
+   * plan, the click card and the journey line. A click on a pin opens its card;
+   * a second click on the same pin walks there; nothing opens on hover. Every
+   * box has a fixed height: a route appearing, a walk starting or ending, a
+   * fight and a ride move nothing. Port of the old `ui/MapCard.svelte`.
+   *
+   * `section` draws the tower section beside the plan and `detail` the stop's
+   * detail under it, in a tower region (`stackTower`).
+   */
+  let {
+    section,
+    detail,
+    shownStop = $bindable(null),
+  }: {
+    section?: Snippet<[{ height: number; pick: (key: string, areaId: string | null) => void; shown: string | null }]>;
+    detail?: Snippet<[{ shown: string | null }]>;
+    shownStop?: string | null;
+  } = $props();
+
+  const view = $derived(viewOf(world));
+  const chart = $derived(view.chart);
+  const atlasView = $derived(viewOf(atlas));
+  const forced = $derived(viewOf(combat).forced);
+  const rungs = $derived(viewOf(ladder).towers.flatMap((t) => t.rungs));
+
+  /** Where the journey under way ends, or null standing. */
+  const endId = $derived(chart.journey ? (chart.journey.plan.at(-1) ?? chart.journey.to) : null);
+  /** What the map is about: the end of the journey while walking (once known), else the spot underfoot. */
+  const focusId = $derived(endId && chart.spots[endId]?.known ? endId : view.spot.id);
+  const regionOfSpot = (id: string): string => AREAS[SPOTS[id].areaId].regionId;
+
+  let mapOpen = $state(true);
+  let regionOverride = $state<string | null>(null);
+  const currentRegion = $derived(regionOfSpot(focusId));
+  const shownRegion = $derived(regionOverride ?? currentRegion);
+  /** The region of the tower whose ladder answers where the player stands: its tab shows before any floor of it is found. */
+  const ladderRegion = $derived(view.tower ? (towerOfRegion(regionOfSpot(view.spot.id))?.id ? regionOfSpot(view.spot.id) : null) : null);
+  const regionList = $derived.by(() => {
+    const found = new Set(Object.values(chart.spots).filter((s) => s.known).map((s) => regionOfSpot(s.id)));
+    const towerRegions = new Set<string>();
+    if (view.tower) for (const r of Object.values(REGIONS)) if (towerOfRegion(r.id)?.id === view.tower) towerRegions.add(r.id);
+    return Object.values(REGIONS).filter(
+      (r) => r.id === shownRegion || r.id === currentRegion || r.id === ladderRegion || towerRegions.has(r.id) || found.has(r.id),
+    );
+  });
+
+  // A tower's region is a stack: its floors are drawn one at a time.
+  let areaOverride = $state<string | null>(null);
+  let picked = $state<string | null>(null);
+  const stackTower = $derived(towerOfRegion(shownRegion));
+  const stack = $derived(stackAreas(shownRegion));
+  const shownArea = $derived.by((): string | null => {
+    if (!stack.length) return null;
+    if (areaOverride && stack.includes(areaOverride)) return areaOverride;
+    return defaultStackArea(
+      shownRegion,
+      SPOTS[focusId].areaId,
+      (area) => Object.values(chart.spots).some((s) => s.known && SPOTS[s.id].areaId === area),
+      (floorId) => rungs.find((r) => r.id === floorId)?.status === 'open',
+    );
+  });
+  $effect(() => {
+    shownStop = picked ?? (shownArea ? (FLOOR_BY_AREA.get(shownArea)?.bandId !== undefined ? FLOOR_BY_AREA.get(shownArea)!.id : stopOfHubArea(shownArea)) : null);
+  });
+
+  function stopOfHubArea(areaId: string): string | null {
+    const hub = rungs.find((r) => r.hub && SPOTS[r.hub.spot]?.areaId === areaId)?.hub;
+    return hub ? `band:${hub.band}` : null;
+  }
+
+  /** What the title line calls the plan on show: a floor with no place found by its number only. */
+  const areaTitle = $derived.by(() => {
+    if (!shownArea) return '';
+    const floor = FLOOR_BY_AREA.get(shownArea);
+    const found = Object.values(chart.spots).some((s) => s.known && SPOTS[s.id].areaId === shownArea);
+    if (floor && floor.bandId !== undefined && !found) return `Floor ${floor.index}`;
+    return AREAS[shownArea].name;
+  });
+
+  /** A row of the tower section was picked: show that stop's plan and terms. It never rides. */
+  function pickStop(key: string, areaId: string | null) {
+    picked = key;
+    if (!areaId) return;
+    regionOverride = AREAS[areaId].regionId === currentRegion ? null : AREAS[areaId].regionId;
+    areaOverride = areaId;
+  }
+
+  // Arriving on another stop shows its plan again.
+  $effect(() => {
+    void view.spot.id;
+    untrack(() => {
+      areaOverride = null;
+      picked = null;
+    });
+  });
+  // Setting out, retargeting or arriving puts the map back on the focus.
+  $effect(() => {
+    void endId;
+    untrack(() => {
+      regionOverride = null;
+      areaOverride = null;
+    });
+  });
+
+  // ---------- Tiles ----------
+
+  const tilemap = $derived(TILEMAPS[shownRegion] ?? null);
+  let drawFailed = $state<Record<string, boolean>>({});
+  /** The sheets are known at once (the licensed folder's glob); the draw confirms. */
+  const sheetsThere = (region: string): boolean =>
+    (TILEMAPS[region]?.tilesets ?? []).some((t) => {
+      const path = sheetPath(t.key);
+      return path !== null && tileSheetPresent(path);
+    });
+  const tiled = $derived(!!tilemap && !(drawFailed[shownRegion] ?? !sheetsThere(shownRegion)));
+
+  // ---------- The plan ----------
+
+  let wrapW = $state(0);
+  const width = $derived(wrapW || DEFAULT_W);
+
+  /** Level ranges follow the hour and the sky: worked out on every view, kept while they read the same. */
+  let threatCache: ReadonlyMap<string, string> = new Map();
+  const threats = $derived.by(() => {
+    const skies = viewOf(weather).skies;
+    const skyOf = (id: string): string | null => {
+      const region = openSkyRegion(id);
+      return region ? (skies[region] ?? null) : null;
+    };
+    threatCache = stableThreats(threatCache, planThreats(chart, atlasView.levels, shownRegion, nightAt(viewOf(clock).totalTicks), skyOf));
+    return threatCache;
+  });
+
+  /** A region with no tower section draws its plan as tall as a tower region's plan and detail, so a ride moves nothing below. */
+  const planHeight = $derived(!stackTower && !tiled ? PLAN_HEIGHT + DETAIL_H + DETAIL_GAP : PLAN_HEIGHT);
+
+  const plan = $derived(
+    buildPlan(
+      { chart, features: atlasView.features, threats, here: view.spot.id },
+      { region: shownRegion, area: shownArea, width, height: planHeight, tiled, focus: focusId, target: null },
+    ),
+  );
+
+  /** Walking, knocked out or in a forced fight: no walk starts. */
+  const stuck = $derived(!!chart.journey || view.recovering || forced);
+
+  /** The reason the last command was refused, shown on the journey line until the next command. */
+  let refused = $state<string | null>(null);
+  function run(command: Parameters<typeof send>[0]): boolean {
+    const result = send(command);
+    refused = result.ok ? null : (result.reason ?? 'refused');
+    return result.ok;
+  }
+
+  function walkTo(id: string) {
+    if (id === view.spot.id && !chart.journey) return;
+    run(travelTo({ to: id }));
+  }
+
+  // ---------- The click card ----------
+
+  let selected = $state<string | null>(null);
+  let cardX = $state(0);
+  let cardY = $state(0);
+  let cardEl = $state<HTMLElement | null>(null);
+  let anchor: Element | null = null;
+
+  function apply(ev: SelectEvent) {
+    const next = selectionStep(selected, ev);
+    selected = next.selected;
+    if (!next.selected) anchor = null;
+    if (next.walk) walkTo(next.walk);
+  }
+
+  function exitBoxes(): Box[] {
+    return [...document.querySelectorAll('svg.plan text.exit')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left - 4, top: r.top - 4, right: r.right + 4, bottom: r.bottom + 4 };
+    });
+  }
+
+  function stand(pin: Element, cardH: number, exits: Box[] = exitBoxes()) {
+    const at = placeCard(pin.getBoundingClientRect(), { w: window.innerWidth, h: window.innerHeight }, { w: CARD_W, h: cardH }, exits);
+    cardX = at.x;
+    cardY = at.y;
+  }
+
+  function pick(id: string, pin: Element) {
+    anchor = pin;
+    apply({ type: 'pin', id, here: id === view.spot.id && !chart.journey });
+    if (selected) stand(pin, 360);
+  }
+
+  function cardControls(): HTMLElement[] {
+    return cardEl ? [...cardEl.querySelectorAll<HTMLElement>('button:not([disabled])')] : [];
+  }
+
+  // Escape closes the card; Tab moves between the pin and the card; a click outside the card and the pins closes it.
+  $effect(() => {
+    if (!selected) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        const pin = anchor as HTMLElement | SVGElement | null;
+        const inCard = !!cardEl && cardEl.contains(document.activeElement);
+        apply({ type: 'escape' });
+        if (inCard) pin?.focus();
+        return;
+      }
+      if (ev.key !== 'Tab') return;
+      const controls = cardControls();
+      const active = document.activeElement;
+      const at: CardFocus = active === anchor ? 'pin' : controls.indexOf(active as HTMLElement);
+      if (at === -1) return;
+      const to = cardTab(at, controls.length, ev.shiftKey);
+      if (to === null) return;
+      ev.preventDefault();
+      (to === 'pin' ? (anchor as HTMLElement | SVGElement | null) : controls[to])?.focus();
+    };
+    const onClick = (ev: MouseEvent) => {
+      const inside = ev.composedPath().some((n) => n instanceof Element && n.matches('.map-card, g.node'));
+      if (!inside) apply({ type: 'outside' });
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('click', onClick);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('click', onClick);
+    };
+  });
+
+  // The card stays beside its pin, one frame at a time while open. A pin that
+  // is gone, covered or out of reach of a click closes it.
+  $effect(() => {
+    if (!selected) return;
+    let frame = 0;
+    let last = '';
+    const follow = () => {
+      frame = requestAnimationFrame(follow);
+      const pin = anchor;
+      if (!pin || !pin.isConnected) return apply({ type: 'view' });
+      const r = pin.getBoundingClientRect();
+      const h = cardEl?.offsetHeight ?? 360;
+      const exits = exitBoxes();
+      const key = [r.left, r.top, r.right, r.bottom, window.innerWidth, window.innerHeight, h, ...exits.map((b) => [b.left, b.top])].join();
+      if (key === last) return;
+      last = key;
+      const dot = pin.querySelector('.dot')?.getBoundingClientRect() ?? r;
+      const hit = document.elementFromPoint(dot.left + dot.width / 2, dot.top + dot.height / 2);
+      if (hit?.closest('g.node') !== pin) return apply({ type: 'view' });
+      stand(pin, h, exits);
+    };
+    frame = requestAnimationFrame(follow);
+    return () => cancelAnimationFrame(frame);
+  });
+
+  // Switching region or floor, or folding the map, closes the card; so does the pin leaving the map.
+  $effect(() => {
+    void shownRegion;
+    void shownArea;
+    void mapOpen;
+    untrack(() => apply({ type: 'view' }));
+  });
+  $effect(() => {
+    const ids = new Set(plan.nodes.map((n) => n.id));
+    untrack(() => apply({ type: 'present', ids }));
+  });
+
+  function cardWalk(id: string) {
+    walkTo(id);
+    apply({ type: 'done' });
+  }
+
+  const hidden = $derived(new Set(atlasView.hiddenRecipes));
+
+  const card = $derived.by(() => {
+    if (!selected || !chart.spots[selected]) return null;
+    const spot = SPOTS[selected];
+    const at = chart.spots[selected];
+    const here = spot.id === view.spot.id && !chart.journey;
+    const features = at.known ? shownFeatures({ chart, features: atlasView.features, here: view.spot.id }, spot.id) : [];
+    const listed = new Set(features.map((f) => f.activity).filter(Boolean));
+    return {
+      spot,
+      known: at.known,
+      here,
+      journeyEnds: endId === spot.id,
+      route: at.route,
+      noExit: at.noExit,
+      shut: at.shut,
+      features,
+      activities: at.known
+        ? spotActivities(spot).filter((a) => !listed.has(a.id) && !(a.kind === 'craft' && a.recipe && hidden.has(a.recipe)))
+        : [],
+    };
+  });
+
+  // ---------- The route line ----------
+
+  let trail = $state<string[]>([]);
+  $effect(() => {
+    const travel = chart.journey ? { from: chart.journey.from, to: chart.journey.to } : null;
+    const before = untrack(() => trail);
+    const next = nextTrail(before, travel);
+    if (next !== before) trail = next;
+  });
+
+  const journey = $derived.by(() => {
+    const j = chart.journey;
+    if (!j) return null;
+    const travel = { from: j.from, to: j.to };
+    const spots = journeySpots(trail, travel, j.plan);
+    return { legs: routeLegs(spots[0], spots.slice(1), chart.speed), current: nextTrail(trail, travel).length - 2 };
+  });
+
+  const preview = $derived.by((): RouteLeg[] | null => {
+    if (journey || !card || card.here || !card.route?.legs.length) return null;
+    return card.route.legs.map((l) => ({ from: l.from, to: l.to, ticks: l.ticks, ride: l.ride }));
+  });
+
+  /** A ride the ladder refuses: the floor's terms, as the ladder words them, for a floor it names. */
+  function refusal(toId: string): string | null {
+    const floor = FLOOR_BY_AREA.get(SPOTS[toId]?.areaId ?? '');
+    const rung = floor ? rungs.find((r) => r.id === floor.id) : undefined;
+    if (!rung || !rung.reached || (rung.landing && chart.routable.includes(rung.landing))) return null;
+    if (rung.status === 'open' || rung.status === 'cleared') return null;
+    const terms = rung.status === 'sealed' ? ['The way up is not cleared.'] : rung.gate.filter((t) => !t.met).map((t) => t.text);
+    return terms.length ? `Floor ${rung.index}: ${terms.join(' ')}` : null;
+  }
+
+  const routeLine = $derived.by((): RouteLine => {
+    if (journey) return routeSummary(chart, 'Journey', journey.legs);
+    if (!card || card.here) return NO_ROUTE_LINE;
+    if (preview) return routeSummary(chart, 'Route', preview);
+    return noRouteSummary(chart, card.spot.id, card.shut ? condsText(card.shut.conds) : null, refusal);
+  });
+
+  const routeDraw = $derived.by(() => {
+    if (journey && chart.journey) {
+      const j = chart.journey;
+      return buildRouteDraw(plan, journey.legs, legTime, { current: journey.current, fraction: j.total > 0 ? 1 - j.ticksLeft / j.total : 0 });
+    }
+    return preview ? buildRouteDraw(plan, preview, legTime, null) : null;
+  });
+
+  function goDo(spotId: string, activity: string) {
+    if (endId === spotId) {
+      run(setIntent({ activity: view.travel?.intent === activity ? null : activity }));
+      return;
+    }
+    if (run(goAndDoCommand({ spot: spotId, activity }))) apply({ type: 'done' });
+  }
+
+  /** The roads out of here, for the folded map. */
+  const roadsOut = $derived(
+    chart.roads
+      .flatMap((r) => (r.a === view.spot.id ? [r.b] : r.b === view.spot.id && !r.oneWay ? [r.a] : []))
+      .concat(chart.exits.filter((e) => e.from === view.spot.id).map((e) => e.to)),
+  );
+
+  const stuckReason = $derived(chart.journey ? 'On the road.' : view.recovering ? 'Knocked out.' : forced ? 'In a fight with no way out.' : null);
+</script>
+
+<div class="mapcard" data-testid="map">
+  <div class="topline">
+    <button type="button" class="toggle" aria-expanded={mapOpen} onclick={() => (mapOpen = !mapOpen)}>
+      {mapOpen ? '▾' : '▸'} Map: {REGIONS[shownRegion].name}{areaTitle && areaTitle !== REGIONS[shownRegion].name ? `: ${areaTitle}` : ''}
+    </button>
+    {#if mapOpen}
+      <div class="regions" role="group" aria-label="Regions">
+        {#each regionList as region (region.id)}
+          <button
+            type="button"
+            class="tab"
+            aria-pressed={shownRegion === region.id}
+            data-testid={`map-region-${region.id}`}
+            onclick={() => (regionOverride = region.id === currentRegion ? null : region.id)}
+          >
+            {region.name}
+          </button>
+        {/each}
+      </div>
+    {/if}
+  </div>
+
+  {#if mapOpen}
+    <div class="stackpane" class:with-section={!!stackTower && !!section}>
+      <!-- One line, always there, so a route appearing never moves the map. -->
+      <div class="route-line" role="status" data-testid="map-route">
+        {#if routeLine.head}<span class="route-head">{routeLine.head}</span> {routeLine.rest}{:else}&nbsp;{/if}
+      </div>
+      <div class="map-wrap" class:tiled bind:clientWidth={wrapW} style:height="{plan.frame.h + 2}px">
+        {#if tilemap}
+          {#key shownRegion}
+            {@const region = shownRegion}
+            <TileMap map={tilemap} onfallback={() => (drawFailed[region] = true)} onready={() => (drawFailed[region] = false)} />
+          {/key}
+        {/if}
+        <MapPlan {plan} route={routeDraw} {stuck} {selected} onpick={pick} onexit={walkTo} />
+        {#if stackTower && plan.nodes.length === 0}
+          <div class="map-empty">Nothing on this floor is on the map yet.</div>
+        {/if}
+      </div>
+      {#if stackTower && section}
+        <div class="section-cell">{@render section({ height: plan.frame.h + 2, pick: pickStop, shown: shownStop })}</div>
+      {/if}
+    </div>
+    {#if stackTower && detail}
+      {@render detail({ shown: shownStop })}
+    {/if}
+  {:else}
+    <!-- Folded map: the roads out of here stay one click away. -->
+    <div class="roads">
+      {#each roadsOut as to (to)}
+        {@const at = chart.spots[to]}
+        <button type="button" class="small" disabled={stuck || !at?.route} onclick={() => walkTo(to)}>
+          {at?.known ? `${SPOTS[to].icon} ${SPOTS[to].name}` : '❓ Unknown place'}{at?.route ? ` · ${ticksToTime(at.route.ticks)}` : ''}{at?.route?.oneWay
+            ? ' ⤵'
+            : ''}{at?.noExit ? ' ⚔️' : ''}{at?.shut ? ' 🔒' : ''}
+        </button>
+      {/each}
+    </div>
+  {/if}
+
+  <!-- The journey line is always there, empty while standing, so a walk starting or ending moves nothing below. -->
+  <div class="journey" data-testid="map-journey">
+    {#if chart.journey}
+      <span class="j-now">🥾 En route to {placeName(chart, chart.journey.to)}: {ticksToTime(chart.journey.ticksLeft)}</span>
+      {#if chart.journey.plan.length > 0}
+        <span class="dim">then {chart.journey.plan.length} more {chart.journey.plan.length > 1 ? 'legs' : 'leg'} to {placeName(chart, chart.journey.plan.at(-1)!)}</span>
+        <button type="button" class="small" onclick={() => run(cancelPlan())}>Cancel journey</button>
+      {/if}
+    {:else if refused}
+      <span class="dim">Not done: {refused}.</span>
+    {:else}
+      &nbsp;
+    {/if}
+  </div>
+</div>
+
+{#if card}
+  {@const c = card}
+  {@const r = c.route}
+  <div
+    class="map-card"
+    use:portal
+    style:left="{cardX}px"
+    style:top="{cardY}px"
+    style:width="{CARD_W}px"
+    role="dialog"
+    aria-label="{c.known ? c.spot.name : 'Unknown place'} details"
+    tabindex="-1"
+    data-testid="map-card"
+    bind:this={cardEl}
+  >
+    <div class="card-head">
+      <b>{c.known ? `${c.spot.icon} ${c.spot.name}` : '❓ Unknown place'}</b>
+      {#if !c.known}<span class="dim">{REGIONS[regionOfSpot(c.spot.id)].name}</span>{/if}
+    </div>
+
+    {#if c.here}
+      <div class="dim">You are here.</div>
+    {:else}
+      <div>
+        {#if r && r.legs.length}
+          {r.legs.length === 1 ? (r.label ?? 'Next door') : `${r.legs.length} legs`} · {ticksToTime(r.ticks)}
+        {:else}
+          <span class="dim">{stuckReason && chart.journey ? 'On the road: the route is drawn on arrival.' : `No open route from here${c.shut ? ` · ${ticksToTime(c.shut.ticks)}` : ''}`}</span>
+        {/if}
+      </div>
+      {#if r?.oneWay}<div class="warn">⤵ One-way: no coming back this way</div>{/if}
+      {#if c.noExit}<div class="danger">⚔️ No retreat: arriving starts a fight you win or are carried off from</div>{/if}
+      {#if c.shut}<div class="dim">🔒 Shut: {condsText(c.shut.conds)}</div>{/if}
+      {#if !c.journeyEnds}
+        <button type="button" class="small walk" disabled={stuck || !r?.legs.length} onclick={() => cardWalk(c.spot.id)}>🥾 Walk here</button>
+      {:else}
+        <div class="dim">Your journey ends here.</div>
+      {/if}
+    {/if}
+
+    {#if c.features.length}
+      <div class="section">Here</div>
+      {#each c.features as f (f.key)}
+        <div class="row">
+          <span>{f.icon} {f.label}</span>
+          {#if f.activity}
+            {@render actButton(c.spot.id, f.activity, c.here, c.journeyEnds, !!r?.legs.length)}
+          {:else if !c.here && !c.journeyEnds}
+            <button type="button" class="small" disabled={stuck || !r?.legs.length} onclick={() => cardWalk(c.spot.id)}>Go</button>
+          {/if}
+        </div>
+      {/each}
+    {/if}
+
+    {#if c.activities.length}
+      <div class="section">Activities</div>
+      {#each c.activities as act (act.id)}
+        <div class="row">
+          <span>{act.icon} {act.name}</span>
+          {@render actButton(c.spot.id, act.id, c.here, c.journeyEnds, !!r?.legs.length)}
+        </div>
+      {/each}
+    {/if}
+  </div>
+{/if}
+
+{#snippet actButton(spotId: string, activity: string, here: boolean, ends: boolean, routed: boolean)}
+  {#if here}
+    <button
+      type="button"
+      class="small"
+      aria-pressed={view.activity?.id === activity}
+      disabled={view.recovering || forced}
+      onclick={() => run(selectActivity({ activity: view.activity?.id === activity ? null : activity }))}
+    >
+      {view.activity?.id === activity ? 'Stop' : 'Start'}
+    </button>
+  {:else if ends}
+    <button type="button" class="small" aria-pressed={view.travel?.intent === activity} onclick={() => goDo(spotId, activity)}>
+      On arrival
+    </button>
+  {:else}
+    <button type="button" class="small" disabled={stuck || !routed} onclick={() => goDo(spotId, activity)}>Go & start</button>
+  {/if}
+{/snippet}
+
+<style>
+  .mapcard {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .topline {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 1.75rem;
+    overflow: hidden;
+  }
+
+  .toggle {
+    flex: none;
+    max-width: 22rem;
+    overflow: hidden;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .regions {
+    display: flex;
+    flex: 1;
+    gap: var(--space-1);
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .tab,
+  .small {
+    box-sizing: border-box;
+    height: 1.625rem;
+    padding: 0 var(--space-2);
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .tab {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tab[aria-pressed='true'],
+  .small[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    background: var(--pressed-fill);
+    color: var(--pressed-ink);
+  }
+
+  .small:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  /* The route line and the plan, and in a tower region the section beside the plan: one grid in both cases. */
+  .stackpane {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stackpane.with-section {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    column-gap: var(--space-2);
+  }
+
+  .stackpane.with-section > .route-line {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .stackpane.with-section > .map-wrap {
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
+  }
+
+  .stackpane.with-section > .section-cell {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+    min-width: 0;
+  }
+
+  /* One fixed height, whether it holds a route or nothing. A long route is cut; the whole of it is read out to a screen reader. */
+  .route-line {
+    height: 22px;
+    overflow: hidden;
+    font-size: var(--text-sm);
+    line-height: 22px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .route-head {
+    color: var(--color-accent);
+  }
+
+  .map-wrap {
+    position: relative;
+    box-sizing: border-box;
+    overflow: hidden;
+    border: var(--border);
+    background: var(--map-ground);
+  }
+
+  .map-wrap.tiled {
+    width: min(100%, 562px);
+  }
+
+  .map-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 var(--space-4);
+    color: var(--color-text-dim);
+    font-size: var(--text-sm);
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .roads {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
+  .journey {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 1.75rem;
+    overflow: hidden;
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+
+  .j-now {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .dim {
+    color: var(--color-text-dim);
+  }
+
+  .map-card {
+    position: fixed;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    box-sizing: border-box;
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    box-shadow: var(--shadow);
+    color: var(--color-text);
+    font-size: var(--text-sm);
+  }
+
+  .card-head {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .section {
+    margin-top: var(--space-1);
+    color: var(--color-text-dim);
+    font-size: var(--text-sm);
+    text-transform: uppercase;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .walk {
+    align-self: flex-start;
+  }
+
+  .warn {
+    color: var(--color-warn);
+  }
+
+  .danger {
+    color: var(--color-danger);
+  }
+</style>

@@ -74,6 +74,15 @@ export async function tileSheetUrl(path: string, files: Record<string, () => Pro
   return load ? load() : null;
 }
 
+/**
+ * Whether a tile sheet is on disk, by its path under `src/assets/licensed/`.
+ * Known at once, before any sheet loads: the map lays out a drawn region as a
+ * picture only when its sheets are there.
+ */
+export function tileSheetPresent(path: string, files: Record<string, () => Promise<string>> = SHEETS): boolean {
+  return ROOT + path in files;
+}
+
 /** What the folder holds, for the dev log and the tests. */
 export function licensedArtFound(): { enemies: number; icons: number; sheets: number } {
   return { enemies: ENEMY_BY_FILE.size, icons: Object.keys(PACKS).length, sheets: Object.keys(SHEETS).length };
