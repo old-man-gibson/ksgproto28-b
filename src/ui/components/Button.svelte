@@ -29,6 +29,7 @@
     background: var(--color-surface-raised);
     color: var(--color-text);
     font: inherit;
+    font-family: var(--font-ui);
     cursor: pointer;
   }
 
@@ -40,6 +41,8 @@
 
   button[aria-pressed='true'] {
     border-color: var(--color-accent);
+    background: var(--pressed-fill);
+    color: var(--pressed-ink);
     box-shadow: inset 0 0 0 1px var(--color-accent);
   }
 

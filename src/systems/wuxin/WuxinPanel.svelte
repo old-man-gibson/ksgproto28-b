@@ -715,7 +715,7 @@
   kbd {
     padding: 0 var(--space-1);
     border: var(--border);
-    border-radius: 3px;
+    border-radius: calc(var(--radius) / 2);
     background: var(--color-surface-raised);
     font-size: 0.7rem;
   }
@@ -760,7 +760,7 @@
     display: inline-block;
     padding: 0.05rem var(--space-2);
     border: var(--border);
-    border-radius: 10px;
+    border-radius: calc(var(--radius) * 5 / 3);
     background: var(--color-surface-raised);
     font-size: 0.72rem;
   }

@@ -304,7 +304,7 @@
     width: 0.6rem;
     height: 0.6rem;
     margin-right: var(--space-2);
-    border-radius: 50%;
+    border-radius: var(--radius-round);
   }
 
   .edge {

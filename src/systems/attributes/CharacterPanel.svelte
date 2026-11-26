@@ -217,25 +217,29 @@
     height: 100%;
   }
 
+  /* The pool colours are theme tokens (tokens.css, --pool-*). */
   .fill {
-    background: var(--color-accent);
+    background: var(--pool-mana);
   }
 
   .fill.hp {
-    background: var(--color-danger);
+    background: var(--pool-hp);
   }
 
   .fill.stamina {
-    background: var(--color-ok);
+    background: var(--pool-stamina);
   }
 
   .fill.spirit {
-    background: var(--color-warn);
+    background: var(--pool-spirit);
   }
 
-  .fill.focus,
+  .fill.focus {
+    background: var(--pool-focus);
+  }
+
   .fill.xp {
-    background: var(--color-text-dim);
+    background: var(--pool-xp);
   }
 
   .mark {

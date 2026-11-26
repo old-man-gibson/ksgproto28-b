@@ -371,7 +371,7 @@
     flex: none;
     width: 0.6rem;
     height: 0.6rem;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
   }
 
   .quantities {

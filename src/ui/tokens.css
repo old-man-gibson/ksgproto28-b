@@ -3,8 +3,16 @@
  * and body and nothing else; a test enforces that. Every other style lives in
  * a component's own <style> block and reads these tokens.
  *
- * A theme is a set of colour tokens. The default theme is on :root; the
- * others override it through the data-theme attribute on <html>.
+ * A theme is a set of tokens. The default theme is on :root; the others
+ * override it through the data-theme attribute on <html>.
+ *
+ * Token groups:
+ * - colour roles (--color-*): what text, surfaces, borders and states look like.
+ * - pool colours (--pool-*): the fills of the five pools and the XP bar.
+ * - chrome (--chrome-*, --frame-*, --title-*, --ground-*): the shell's frames,
+ *   title bars and ground. A theme with frame art sets --frame-image; without
+ *   it the frame is a plain border of --frame-width.
+ * - type (--font-*, --text-*) and spacing (--space-*).
  */
 :root {
   --color-bg: #14161a;
@@ -20,6 +28,29 @@
   --color-danger: #eb5757;
   --color-overlay: rgba(0, 0, 0, 0.6);
 
+  --pool-hp: var(--color-danger);
+  --pool-stamina: var(--color-ok);
+  --pool-mana: var(--color-accent);
+  --pool-spirit: var(--color-warn);
+  --pool-focus: var(--color-text-dim);
+  --pool-xp: var(--color-text-dim);
+
+  --chrome-fill: var(--color-surface);
+  --frame-fill: var(--color-bg);
+  --frame-width: 1px;
+  --frame-image: none;
+  --frame-image-width: 1px;
+  --title-fill: var(--color-surface-raised);
+  --title-ink: var(--color-text);
+  --ground-image: none;
+  --ground-size: 64px;
+  --pressed-fill: var(--color-surface-raised);
+  --pressed-ink: var(--color-text);
+  --image-rendering: auto;
+  /* The lit and the dark part of a moon disc. */
+  --moon-lit: var(--color-text);
+  --moon-dark: var(--color-bg);
+
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -28,11 +59,21 @@
   --space-6: 2rem;
 
   --radius: 6px;
+  /* Dots and discs that are round by shape. Themes without rounded corners square them. */
+  --radius-round: 50%;
   --border: 1px solid var(--color-border);
   --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 
   --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  /* Buttons, tabs and the shell's labels. */
+  --font-ui: var(--font-body);
+  /* Titles of the shell. */
+  --font-display: var(--font-body);
+  /* The name in the header. */
+  --font-brand: var(--font-display);
+  --brand-size: var(--text-lg);
+  --brand-weight: 700;
   --text-sm: 0.8125rem;
   --text-md: 1rem;
   --text-lg: 1.25rem;
@@ -61,6 +102,8 @@
   --color-danger: #c62828;
   --color-overlay: rgba(20, 22, 26, 0.45);
   --shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  --moon-lit: var(--color-surface);
+  --moon-dark: var(--color-text);
   color-scheme: light;
 }
 
@@ -78,7 +121,80 @@
   --color-danger: #9c2b1b;
   --color-overlay: rgba(46, 38, 24, 0.45);
   --shadow: 0 4px 16px rgba(46, 38, 24, 0.2);
+  --moon-lit: var(--color-surface);
+  --moon-dark: var(--color-text);
   color-scheme: light;
+}
+
+/*
+ * Iron Threshold. Every colour is a Resurrect 64 swatch (a test checks it).
+ * The frame art, the ground texture and the four fonts come from
+ * src/assets/licensed/iron-r64/, which git ignores (docs/IRON.md). The loader
+ * (src/ui/art.ts) sets --iron-frame-image, --iron-frame-width,
+ * --iron-ground-image and the font faces only when the files exist. Without
+ * them the frame is a 3px border in --color-border, the ground is the plain
+ * --color-bg and the fonts are the system stacks.
+ */
+:root[data-theme='iron'] {
+  --color-bg: #2e222f;
+  --color-surface: #2e222f;
+  --color-surface-raised: #4c3e24;
+  --color-border: #625565;
+  --color-text: #fdcbb0;
+  --color-text-dim: #b2ba90;
+  --color-accent: #fbb954;
+  --color-accent-text: #3e3546;
+  --color-ok: #91db69;
+  --color-warn: #f9c22b;
+  --color-danger: #fca790;
+  --color-overlay: rgba(46, 34, 47, 0.62);
+
+  --pool-hp: #e83b3b;
+  --pool-stamina: #1ebc73;
+  --pool-mana: #4d9be6;
+  --pool-spirit: #a884f3;
+  --pool-focus: #f79617;
+  --pool-xp: #fbb954;
+
+  --chrome-fill: #3e3546;
+  --frame-fill: #3e3546;
+  --frame-width: var(--iron-frame-width, 3px);
+  --frame-image: var(--iron-frame-image, none);
+  --frame-image-width: 16px;
+  --title-fill: #4c3e24;
+  --title-ink: #f9c22b;
+  --ground-image: var(--iron-ground-image, none);
+  --pressed-fill: #fbb954;
+  --pressed-ink: #3e3546;
+  --image-rendering: pixelated;
+
+  --radius: 0;
+  --radius-round: 0;
+  --shadow: none;
+
+  --font-body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Oswald', 'Arial Narrow', 'Segoe UI', sans-serif;
+  --font-ui: 'Pixelify Sans', 'IBM Plex Sans', system-ui, sans-serif;
+  --font-display: 'Pixelify Sans', 'IBM Plex Sans', system-ui, sans-serif;
+  --font-brand: 'Press Start 2P', 'Pixelify Sans', system-ui, sans-serif;
+  --brand-size: 0.625rem;
+  --brand-weight: 400;
+  --text-sm: 0.75rem;
+  --text-md: 0.875rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.75rem;
+  --tap: 2rem;
+}
+
+@media (max-width: 640px) {
+  /* A finger needs the full tap size, and the small type is too small to read on a phone. */
+  :root[data-theme='iron'] {
+    --text-sm: 0.8125rem;
+    --text-md: 1rem;
+    --text-lg: 1.25rem;
+    --text-xl: 2rem;
+    --tap: 2.75rem;
+  }
 }
 
 html {
@@ -87,7 +203,10 @@ html {
 
 body {
   margin: 0;
-  background: var(--color-bg);
+  background-color: var(--color-bg);
+  background-image: var(--ground-image);
+  background-size: var(--ground-size);
+  image-rendering: var(--image-rendering);
   color: var(--color-text);
   font-family: var(--font-body);
   font-size: var(--text-md);
