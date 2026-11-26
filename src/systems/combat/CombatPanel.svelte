@@ -16,13 +16,15 @@
   const hp = $derived(pools.pools.find((p) => p.id === 'hp')!);
   const stamina = $derived(pools.pools.find((p) => p.id === 'stamina')!);
 
-  // Dev encounter: until the world port sends a site, the panel builds one
-  // from a monster and a level picked here.
+  // Dev encounter: a dev build only. The panel builds a site from a monster
+  // and a level picked here. A production build has no picker; hunts start
+  // from the world's spots.
+  const DEV = import.meta.env.DEV;
   let monsterId = $state('forest_rat');
   let level = $state(1);
   let lastReason = $state<string | null>(null);
 
-  const monsters = [...MONSTER_LIST].sort((a, b) => a.name.localeCompare(b.name));
+  const monsters = DEV ? [...MONSTER_LIST].sort((a, b) => a.name.localeCompare(b.name)) : [];
 
   function start() {
     const def = MONSTER_LIST.find((m) => m.id === monsterId);
@@ -69,20 +71,24 @@
 
 <section class="panel" aria-label="Combat">
   <div class="card controls">
-    <label class="field">
-      <span class="dim">Monster</span>
-      <select bind:value={monsterId} data-testid="combat-monster">
-        {#each monsters as m (m.id)}
-          <option value={m.id}>{m.name} ({m.tier})</option>
-        {/each}
-      </select>
-    </label>
-    <label class="field narrow">
-      <span class="dim">Level</span>
-      <input type="number" min="1" max="99" bind:value={level} data-testid="combat-level" />
-    </label>
+    {#if DEV}
+      <label class="field">
+        <span class="dim">Monster (dev build)</span>
+        <select bind:value={monsterId} data-testid="combat-monster">
+          {#each monsters as m (m.id)}
+            <option value={m.id}>{m.name} ({m.tier})</option>
+          {/each}
+        </select>
+      </label>
+      <label class="field narrow">
+        <span class="dim">Level</span>
+        <input type="number" min="1" max="99" bind:value={level} data-testid="combat-level" />
+      </label>
+    {/if}
     <div class="buttons">
-      <Button variant="primary" onclick={start}>Start</Button>
+      {#if DEV}
+        <Button variant="primary" onclick={start}>Start</Button>
+      {/if}
       <Button onclick={stop}>Abandon</Button>
     </div>
   </div>
