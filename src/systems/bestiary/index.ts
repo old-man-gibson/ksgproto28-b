@@ -341,8 +341,8 @@ export interface EntryView {
 }
 
 export interface BestiaryView {
+  /** Recorded species. No count of the species not met is published (docs/UI.md, decision D5). */
   known: number;
-  total: number;
   insight: number;
   habitatNeeded: number;
   /** Discovered species only. */
@@ -396,7 +396,6 @@ const system = defineSystem<BestiaryState, BestiaryView>({
     }
     return {
       known: progress.known,
-      total: progress.total,
       insight: bestiaryInsight(ctx),
       habitatNeeded: habitatNeeded(ctx),
       entries,

@@ -72,9 +72,11 @@ Sent: `bestiary/entry { monster }`, `bestiary/fact { monster, fact }`,
 
 ## View
 
-`known`, `total`, `insight`, `habitatNeeded`, and per discovered species
+`known`, `insight`, `habitatNeeded`, and per discovered species
 `kills`, `facts`, `haunts` (spot name, count, confirmed) and `levels`, the
-live level range (`spawnLevels` with the reads). The panel builds the
+live level range (`spawnLevels` with the reads). No count of the species not
+met is published: the old "N creatures still unrecorded" line and the
+"of N" total are not ported (docs/UI.md, decision D5). The panel builds the
 averaged profile (`monsterProfile`) for the selected entry only, from
 `levels`; the view does not carry it because the view is rebuilt every frame.
 

@@ -165,7 +165,7 @@
 <section class="panel" aria-label="Bestiary">
   <h2>
     Bestiary
-    <span class="dim num">Recorded: {view.known} of {view.total}</span>
+    <span class="dim num">Recorded: {view.known}</span>
   </h2>
   <p class="dim line">
     Insight: {pct(view.insight)} per kill at difficulty 1 (Hunting, Intelligence, Wisdom). Habitat: {view.habitatNeeded} sightings.
@@ -221,9 +221,6 @@
           {/if}
         </div>
       {/each}
-      {#if !filtering && view.total > view.known}
-        <p class="dim">Unrecorded: {view.total - view.known} species.</p>
-      {/if}
     </div>
 
     <div class="detail">

@@ -361,4 +361,11 @@ describe('the view', () => {
     expect(view.known).toBe(1);
     expect(view.habitatNeeded).toBe(habitatNeeded(reads(g)));
   });
+
+  it('publishes no count of the species not met (docs/UI.md, decision D5)', () => {
+    const g = newGame(9);
+    kill(g, 'forest_rat', 1);
+    const view = g.view().systems[bestiary.id] as BestiaryView;
+    expect(Object.keys(view).sort()).toEqual(['entries', 'habitatNeeded', 'insight', 'known']);
+  });
 });
