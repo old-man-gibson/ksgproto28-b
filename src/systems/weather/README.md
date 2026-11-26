@@ -338,3 +338,11 @@ forge does not call it (as for the ward, sea and festival lints).
 ### Left behind
 
 - The forge validator calls no sky lint (as before).
+
+## UI port U1
+
+- `openSkyRegion(spotId)`: the region whose sky is over a place, or null
+  under a roof. Content only.
+- The view's `skies`: the sky kind over each region that has a place with a
+  `sky` encounter line. The map's level badge reads it; the view reads the
+  clock already.

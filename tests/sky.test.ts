@@ -25,6 +25,7 @@ const sky = (kind: WeatherView['kind'], temp: number | null = -4): WeatherView =
   temp: kind === null ? null : temp,
   darkness: 0,
   forecast: null,
+  skies: {},
 });
 
 const NOW = START_TICKS + 5 * TICKS_PER_DAY + 7 * 600; // day 6, 09:00 + 7 hours of ticks later

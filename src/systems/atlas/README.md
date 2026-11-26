@@ -1,0 +1,53 @@
+# atlas
+
+What the drawn map says about each place that does not depend on where the
+character stands. UI step port U1. No slice (`{}`), no commands, no tick.
+
+Port of the per-place half of the old `ui/lib/navigation.ts` (`spotFeatures`,
+`spotThreat`, `visibleBenches`, `benchLabel`) and `condText` / `condsText` of
+the old `ui/lib/format.ts`. The old functions read `GameState`; here they read
+through a view context, and the view publishes what the map draws.
+
+## View
+
+| Field | Holds |
+|---|---|
+| `features` | By spot id: the features standing at the place, in chip order: quests ready to turn in, new quests, shops, benches, rests. Every spot, known or not: the map draws a known place's only. |
+| `levels` | By spot id: the level lines a fight there can draw now (`threatLines`), each with its `daypart` and `sky`. |
+| `hiddenRecipes` | Recipe ids of craft activities that are secret and not unlocked. The click card leaves them out (old `recipeHidden`). |
+
+The view reads no slice of `world` and not the clock (kernel decision 38): a
+walk, an activity cycle and a fight tick do not build it again. A kill, a quest
+step or a stat change does.
+
+- The turn-in chip: the old `canTurnIn` also needed the player at the giver,
+  so `features` lists a complete quest at its giver's place and the map draws
+  the `turnin` feature on the place underfoot only.
+- The haven: the old rest label "(your haven)" reads the world slice's
+  havens. The world view publishes them (`chart.havens`); the map adds the
+  words.
+- The clock and the sky: a `daypart` line and a `sky` line follow the hour and
+  the weather. `threatText(lines, night, sky)` takes both. The map reads the
+  hour from the clock view (`nightAt`) and the sky kind over a place from the
+  weather view (`skies`).
+
+## Functions
+
+- `spotFeatures(ctx, spot)`, `visibleBenches(ctx, spot)`, `benchLabel(id)`.
+- `threatLines(ctx, spot)`: the lines of `eligibleEncounters` without the clock
+  and the sky. Ambush windows and veiled species are left out; a slain `once`
+  line is gone; a gated line waits. Empty when the fight budget is spent. The
+  level: the line's rise, the band's step, then the band's dynamic levels
+  (never on a `once` line).
+- `threatText(lines, night, sky)`: "L7-9", "L8" or null.
+- `spotThreat(ctx, spot)`: the old `spotThreat`, the clock and the sky read.
+- `nightAt(totalTicks)`: the night hours of `daypart` lines.
+- `condText(cond)`, `condsText(conds)`: a road's terms in words. A boss latch
+  reads "defeat the keeper of <place>".
+
+## Bench shutters
+
+`visibleBenches` hides a bench while its old alpha shutter is shut: the
+mutagen bench needs the mutagen slice's `unlocked` and `flag:unlock_genes`;
+the runecarving table `flag:unlock_runecarving`; the prep and assembly
+side-benches `flag:unlock_prep`.

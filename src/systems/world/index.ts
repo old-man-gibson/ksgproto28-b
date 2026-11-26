@@ -16,7 +16,7 @@ import {
   type DeepReadonly,
 } from '../../kernel';
 import combat, { enemyKilled, inForcedFight, TOLL_GOLEM } from '../combat';
-import counters, { conditionsMet, counterValue, setCounter } from '../counters';
+import counters, { conditionsMet, counterValue, setCounter, type Condition } from '../counters';
 import { floorClearedEvent, FLOORS } from '../ladder';
 import { textSchema } from '../log';
 import { conditionReader } from '../skills';
@@ -55,6 +55,7 @@ import {
   hasKeyItem,
   hopEdge,
   journeyEnd,
+  OFFICE_ROOMS,
   placeAt,
   playerCommand,
   recover,
@@ -190,6 +191,73 @@ export interface MapExitView {
   region: string;
 }
 
+/** One hop of a route: a road, or a ladder ride between two stops of a tower. The old `RouteLeg`. */
+export interface ChartLegView {
+  from: string;
+  to: string;
+  /** Ticks at the current travel speed, as the walk charges them. */
+  ticks: number;
+  ride: boolean;
+}
+
+/** The route from where the character stands to a place. The old `routeInfo`. */
+export interface ChartRouteView {
+  /** The hops; empty for the place underfoot. */
+  legs: ChartLegView[];
+  /** Ticks at the current travel speed, rides included. */
+  ticks: number;
+  /** The road's or the ride's label, when the place is one hop away. */
+  label: string | null;
+  /** A road on the route has no road back. */
+  oneWay: boolean;
+}
+
+/** A place on the drawn map: every discovered spot, and every place one visible road past known ground. */
+export interface ChartSpotView {
+  id: string;
+  known: boolean;
+  /** The route from where the character stands. Null: no open route, or on the road. */
+  route: ChartRouteView | null;
+  /** Arriving starts a fight with no way out: the place, or the last road of the route (old `routeInfo.noExit`). */
+  noExit: boolean;
+  /** The place itself forces its fight and is not cleared (the crossed swords on the pin). */
+  menace: boolean;
+  /** The road from here to the place is shut: its terms and its time. */
+  shut: { conds: Condition[]; ticks: number } | null;
+}
+
+/** A visible road between two places of one region, both on the map. One per pair. */
+export interface ChartRoadView {
+  /** The known end it was found from. */
+  a: string;
+  b: string;
+  /** No visible road back from `b` to `a`. */
+  oneWay: boolean;
+  /** Arriving at `b` by it starts a fight with no way out. */
+  intoB: boolean;
+  /** Arriving at `a` by the road back starts a fight with no way out. */
+  intoA: boolean;
+  /** Shut in one direction: the terms of that direction. */
+  shut: Condition[] | null;
+}
+
+/** What the drawn map needs from the world: every region's places, roads and exits. */
+export interface ChartView {
+  /** Every discovered spot and every place one visible road past known ground, by id. */
+  spots: Record<string, ChartSpotView>;
+  roads: ChartRoadView[];
+  /** Every visible road from a known spot into another region. */
+  exits: (MapExitView & { regionId: string })[];
+  /** The havens the retreat may take: the rest labels say "(your haven)". */
+  havens: string[];
+  /** Stop spots the router may ride to (old `routableStops`). */
+  routable: string[];
+  /** The travel speed: journey legs are priced with it. */
+  speed: number;
+  /** The journey under way: the leg's ends, its ticks, and the hops still planned. */
+  journey: { from: string; to: string; ticksLeft: number; total: number; plan: string[] } | null;
+}
+
 export interface WorldView {
   spot: { id: string; name: string; icon: string; desc: string; area: string; region: string };
   recovering: boolean;
@@ -210,6 +278,8 @@ export interface WorldView {
    */
   rideVerdicts: Record<string, { kind: 'forfeit' | 'refuse' | 'enter'; msg: string }>;
   discoveredCount: number;
+  /** The drawn map (UI port U1). */
+  chart: ChartView;
 }
 
 /** The registered rule's verdicts on the rides from where the character stands (old `ladderView` `rideAction`). */
@@ -226,13 +296,30 @@ function rideVerdictsOf(ctx: Reads): WorldView['rideVerdicts'] {
 const UNKNOWN = 'Unknown place';
 const UNKNOWN_PLACE = 'an undiscovered place';
 
-/** Distances from one spot to every spot a journey could end at, with the rule of `findPath`. */
-function reach(ctx: Reads, state: DeepReadonly<WorldState>, from: string): Map<string, { ticks: number; legs: number }> {
+/** A spot a journey can end at: base ticks, legs, the spot the last leg leaves from, and that leg's edge. */
+interface Reached {
+  ticks: number;
+  legs: number;
+  prev: string;
+  edge: Edge | null;
+}
+
+/**
+ * Distances from one spot to every spot a journey could end at, with the rule
+ * of `findPath`. Each entry keeps the spot its last leg leaves from; `pathTo`
+ * walks them back.
+ */
+function reach(
+  ctx: Reads,
+  state: DeepReadonly<WorldState>,
+  from: string,
+  roadsOf: (spot: string) => Edge[],
+): { final: Map<string, Reached>; through: Map<string, Reached>; stops: ReturnType<typeof routableStops> } {
   const r = conditionReader(ctx);
   const known = new Set(state.discovered);
   // `through`: reached with no forced last step, so the route may go on.
-  const through = new Map<string, { ticks: number; legs: number }>([[from, { ticks: 0, legs: 0 }]]);
-  const final = new Map<string, { ticks: number; legs: number }>();
+  const through = new Map<string, Reached>([[from, { ticks: 0, legs: 0, prev: from, edge: null }]]);
+  const final = new Map<string, Reached>();
   const queue = new Set<string>([from]);
   const stops = routableStops(ctx, state);
   while (queue.size > 0) {
@@ -247,11 +334,11 @@ function reach(ctx: Reads, state: DeepReadonly<WorldState>, from: string): Map<s
     }
     queue.delete(current);
     const at = through.get(current)!;
-    const roads = visibleEdges(ctx, state, current);
+    const roads = roadsOf(current);
     const edges: Edge[] = [...roads, ...rideEdges(ctx, state, current, stops).filter((ride) => !roads.some((e) => e.to === ride.to))];
     for (const edge of edges) {
       if (edge.requires && !conditionsMet(r, edge.requires)) continue;
-      const next = { ticks: at.ticks + edge.ticks, legs: at.legs + 1 };
+      const next = { ticks: at.ticks + edge.ticks, legs: at.legs + 1, prev: current, edge };
       const dest = SPOTS[edge.to];
       const ends = !known.has(edge.to) || ((edge.forced || dest?.forced) && !(dest && spotCleared(ctx, dest)));
       if (next.ticks < (final.get(edge.to)?.ticks ?? Infinity)) final.set(edge.to, next);
@@ -261,7 +348,16 @@ function reach(ctx: Reads, state: DeepReadonly<WorldState>, from: string): Map<s
       }
     }
   }
-  return final;
+  return { final, through, stops };
+}
+
+/** The legs of the route `reach` found to a spot, last first, each with its edge; null with none. */
+function legsTo(found: ReturnType<typeof reach>, from: string, to: string): Reached[] | null {
+  const end = found.final.get(to);
+  if (!end) return null;
+  const legs = [end];
+  for (let at = end.prev; at !== from; at = found.through.get(at)!.prev) legs.push(found.through.get(at)!);
+  return legs;
 }
 
 /**
@@ -291,6 +387,119 @@ function activityViews(ctx: Reads, spotId: string): ActivityView[] {
     });
   }
   return out;
+}
+
+/** Base ticks at the travel speed, as `startTravel` charges a leg. */
+const atSpeed = (ticks: number, speed: number): number => Math.max(1, Math.round(ticks / speed));
+
+/**
+ * The drawn map's places, roads and exits in every region (old `mapNodes`,
+ * the road pass of `buildPlan`, `routeInfo`). The roads between the rooms of
+ * floor 1's office are not drawn: the office directory stands for them.
+ */
+function chartOf(
+  ctx: Reads,
+  state: DeepReadonly<WorldState>,
+  found: ReturnType<typeof reach> | null,
+  speed: number,
+  roadsOf: (spot: string) => Edge[],
+): ChartView {
+  const r = conditionReader(ctx);
+  const known = new Set(state.discovered);
+  const regionOf = (id: string): string => AREAS[SPOTS[id].areaId].regionId;
+  const shut = (e: Edge | undefined): Condition[] | null =>
+    e?.requires && !conditionsMet(r, e.requires) ? (e.requires as Condition[]) : null;
+  const forcedInto = (dest: string, edgeForced: boolean | undefined): boolean =>
+    !!(edgeForced || SPOTS[dest].forced) && !spotCleared(ctx, SPOTS[dest]);
+
+  // Places: the discovered, and the ghosts one visible road past them.
+  const charted = new Set<string>();
+  for (const id of state.discovered) {
+    if (!SPOTS[id]) continue;
+    charted.add(id);
+    for (const e of roadsOf(id)) charted.add(e.to);
+  }
+
+  const roads: ChartRoadView[] = [];
+  const exits: ChartView['exits'] = [];
+  const seen = new Set<string>();
+  for (const id of state.discovered) {
+    if (!SPOTS[id]) continue;
+    for (const e of roadsOf(id)) {
+      if (OFFICE_ROOMS.includes(id) && OFFICE_ROOMS.includes(e.to)) continue;
+      const to = regionOf(e.to);
+      if (to !== regionOf(id)) {
+        exits.push({ from: id, fromName: SPOTS[id].name, to: e.to, region: REGIONS[to].name, regionId: to });
+        continue;
+      }
+      const key = id < e.to ? `${id}|${e.to}` : `${e.to}|${id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const back = known.has(e.to) ? roadsOf(e.to).find((x) => x.to === id) : undefined;
+      roads.push({
+        a: id,
+        b: e.to,
+        oneWay: !back,
+        intoB: forcedInto(e.to, e.forced),
+        intoA: forcedInto(id, back?.forced),
+        shut: shut(e) ?? shut(back),
+      });
+    }
+  }
+
+  const from = state.spot;
+  const direct = new Map(roadsOf(from).map((e) => [e.to, e]));
+  const spots: Record<string, ChartSpotView> = {};
+  for (const id of charted) {
+    const def = SPOTS[id];
+    const cleared = spotCleared(ctx, def);
+    const back = !found ? null : id === from ? [] : legsTo(found, from, id);
+    let route: ChartRouteView | null = null;
+    let lastForced = false;
+    if (back) {
+      const legs: ChartLegView[] = [];
+      let oneWay = false;
+      for (let i = back.length - 1; i >= 0; i--) {
+        const edge = back[i].edge!;
+        const ride = edge.ride === true;
+        legs.push({ from: edge.from, to: edge.to, ticks: atSpeed(edge.ticks, speed), ride });
+        if (!ride && !edgesFrom(edge.to).some((e) => e.to === edge.from)) oneWay = true;
+      }
+      const last = back[0]?.edge ?? null;
+      lastForced = !!last?.forced;
+      route = {
+        legs,
+        ticks: legs.reduce((sum, l) => sum + l.ticks, 0),
+        label: legs.length === 1 ? (last?.label ?? null) : null,
+        oneWay,
+      };
+    } else if (direct.has(id)) {
+      lastForced = !!direct.get(id)!.forced;
+    }
+    const road = direct.get(id);
+    const terms = shut(road);
+    spots[id] = {
+      id,
+      known: known.has(id),
+      route,
+      noExit: id !== from && (lastForced || !!def.forced) && !cleared,
+      menace: !!def.forced && !cleared,
+      shut: terms && road ? { conds: terms, ticks: atSpeed(road.ticks, speed) } : null,
+    };
+  }
+
+  const havens = [state.safeSpots.nearest, state.safeSpots.unconditional].filter((h): h is string => !!h);
+  return {
+    spots,
+    roads,
+    exits,
+    havens,
+    routable: (found?.stops ?? routableStops(ctx, state)).map((stop) => stop.spot),
+    speed,
+    journey: state.travel
+      ? { from: state.travel.from, to: state.travel.to, ticksLeft: state.travel.ticksLeft, total: state.travel.total, plan: [...state.travelPlan] }
+      : null,
+  };
 }
 
 // ---- the declaration ----
@@ -449,7 +658,15 @@ const world = defineSystem<WorldState, WorldView>({
     const act = currentActivity(state);
     const cost = act ? activityCost(act, stats) : 0;
     const known = new Set(state.discovered);
-    const routes = state.travel || state.recovering ? new Map<string, { ticks: number; legs: number }>() : reach(ctx, state, state.spot);
+    // The visible roads of a spot, asked once per build by the router, the chart and the exits.
+    const roadMemo = new Map<string, Edge[]>();
+    const roadsOf = (id: string): Edge[] => {
+      let edges = roadMemo.get(id);
+      if (!edges) roadMemo.set(id, (edges = visibleEdges(ctx, state, id)));
+      return edges;
+    };
+    const found = state.travel ? null : reach(ctx, state, state.spot, roadsOf);
+    const routes = state.recovering || !found ? new Map<string, Reached>() : found.final;
 
     // The map shows discovered spots, and unknown places one visible road past known ground.
     // A visible road into another region is an exit, not a spot of this map.
@@ -460,7 +677,7 @@ const world = defineSystem<WorldState, WorldView>({
     for (const id of state.discovered) {
       if (AREAS[SPOTS[id]?.areaId]?.regionId !== region.id) continue;
       shown.add(id);
-      for (const edge of visibleEdges(ctx, state, id)) {
+      for (const edge of roadsOf(id)) {
         const to = REGIONS[AREAS[SPOTS[edge.to].areaId].regionId];
         if (to.id === region.id) shown.add(edge.to);
         else exits.push({ from: id, fromName: SPOTS[id].name, to: edge.to, region: to.name });
@@ -495,6 +712,7 @@ const world = defineSystem<WorldState, WorldView>({
       : 0;
 
     return {
+      chart: chartOf(ctx, state, found, stats.travelSpeed, roadsOf),
       spot: { id: here.id, name: here.name, icon: here.icon, desc: here.desc, area: area.name, region: region.name },
       recovering: state.recovering,
       travel: state.travel

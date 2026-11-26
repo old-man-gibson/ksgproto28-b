@@ -177,3 +177,9 @@ None: this system has no command and no request.
   shows it, and nothing rides past it (`tests/ladderEnd.test.ts`).
 - The floor rules (spine, no skip, wing depth, wing loop, clear table) and
   the explore rule pass on floors 18 to 20 (`tests/worldContent.test.ts`).
+
+## UI port U1
+
+- `RungView.reached` (`floorReached`) and `HubView.known` (`bandKnown`): the
+  map's route line prints a refused ride's terms only for a floor the ladder
+  names.

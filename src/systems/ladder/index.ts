@@ -563,6 +563,8 @@ export interface HubView {
   name: string;
   icon: string;
   status: Exclude<RungStatus, 'cleared'>;
+  /** The band is shown in full on the ladder (`bandKnown`). */
+  known: boolean;
   /** The gate of the band. */
   gate: TermView[];
 }
@@ -575,6 +577,8 @@ export interface RungView {
   status: RungStatus;
   /** Shut whatever its status: a lost festival attempt (`registerFloorShut`). No ride goes there. */
   shut: boolean;
+  /** The ladder names the floor: reached this run or in a run that ended in a prestige (`floorReached`). */
+  reached: boolean;
   landing: string | null;
   /** The gate of the band and of the floor. Empty for a floor with none. */
   gate: TermView[];
@@ -695,6 +699,7 @@ const ladder = defineSystem<LadderState, LadderView>({
         name: spot?.name ?? band.hub,
         icon: spot?.icon ?? '',
         status: hubStatus(r, band),
+        known: bandKnown(r, band),
         gate: (band.gate ?? []).map(term),
       };
     };
@@ -716,6 +721,7 @@ const ladder = defineSystem<LadderState, LadderView>({
             band: BANDS[floor.bandId!]?.name ?? '',
             status: rungStatus(r, floor),
             shut: floorShut(r, floor),
+            reached: floorReached(r, floor),
             landing: floor.landing ?? null,
             gate: [...(BANDS[floor.bandId!]?.gate ?? []), ...(floor.gate ?? [])].map(term),
             clear: (floor.clear ?? []).map(term),

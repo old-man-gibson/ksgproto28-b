@@ -25,7 +25,7 @@ import counters, { counterValue, raiseCounter } from '../counters';
 import { fillText, logLine, textSchema, type TextRecord } from '../log';
 import skills, { checkDiscovery, grantSkillXp, skillLevel } from '../skills';
 import statuses, { applyStatuses, hasStatus, heldOf, HELD_SOURCE } from '../statuses';
-import world, { arrived, cycleDone, placeTags, skyRegionOf, SPOTS, type RegionDef } from '../world';
+import world, { arrived, cycleDone, placeTags, REGIONS, skyRegionOf, SPOTS, type RegionDef } from '../world';
 import weatherTextData from './content/weather_text.json';
 import {
   CALM_SEEN_KEY,
@@ -176,6 +176,27 @@ export function skyDarkness(hour: number, lit: number): number {
 function placeAt(spotId: string) {
   return { spot: SPOTS[spotId], region: skyRegionOf(spotId), tags: placeTags(spotId) };
 }
+
+/**
+ * The region whose sky is over a spot, or null where there is no open sky (a
+ * sheltered region, an `indoor` place). Content only: the rule of
+ * `openSkyKind` without the clock. The map reads a place's sky kind as the
+ * view's `skies` entry of this region (UI port U1).
+ */
+export function openSkyRegion(spotId: string): string | null {
+  const { region, tags } = placeAt(spotId);
+  return region && !region.sheltered && !tags.has('indoor') ? region.id : null;
+}
+
+/** The regions over a place with a `sky` encounter line: the regions the view's `skies` covers. Built once. */
+const SKY_LINE_REGIONS: readonly string[] = [
+  ...new Set(
+    Object.values(SPOTS)
+      .filter((spot) => spot.encounters?.some((e) => e.sky))
+      .map((spot) => openSkyRegion(spot.id))
+      .filter((id): id is string => id !== null),
+  ),
+];
 
 function kindOver(seed: number | null, region: RegionDef | undefined, totalTicks: number): WeatherKind | null {
   if (seed === null || !region) return null;
@@ -453,6 +474,11 @@ export interface WeatherView {
   darkness: number;
   /** What Weathersense reads; null below level 1. */
   forecast: ForecastView | null;
+  /**
+   * The sky kind over each region that has a place with a `sky` encounter
+   * line, by region id (`openSkyRegion`). The map's level badge reads it.
+   */
+  skies: Record<string, WeatherKind | null>;
 }
 
 /**
@@ -533,7 +559,8 @@ const weather = defineSystem<WeatherState, WeatherView>({
     const { region, tags } = placeAt(ctx.read(world).spot);
     const seed = ctx.state.seed;
     const open = region && !region.sheltered && !tags.has('indoor');
-    const sample = open && seed !== null ? weatherAt(seed, region, totalTicksOf(ctx.read(clock))) : null;
+    const ticks = totalTicksOf(ctx.read(clock));
+    const sample = open && seed !== null ? weatherAt(seed, region, ticks) : null;
     return {
       kind: sample?.kind ?? null,
       icon: sample ? WEATHER_ICONS[sample.kind] : null,
@@ -541,6 +568,7 @@ const weather = defineSystem<WeatherState, WeatherView>({
       temp: sample ? Math.round(sample.temp) : null,
       darkness: ctx.state.darkness,
       forecast: forecastView(ctx),
+      skies: Object.fromEntries(SKY_LINE_REGIONS.map((id) => [id, kindOver(seed, REGIONS[id], ticks)])),
     };
   },
 });

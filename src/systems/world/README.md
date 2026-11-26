@@ -364,3 +364,23 @@ cold and lightning are set in `spellcraft` (`cast.ts`).
   (old `LocationPanel.svelte`). The clones work in `facet`'s tick with the
   activity rules of this system (`activityFillRate`, `activityCost`,
   `activityOutputMult`, `activityXpTags`, `floorOfSpot`).
+
+## UI port U1
+
+- The view's `chart` (`ChartView`): what the drawn map reads from the world,
+  in every region. `spots`: every discovered spot and every place one
+  visible road past known ground, each with its route from where the
+  character stands (`legs` priced at the travel speed, `label`, `oneWay`;
+  null on the road), `noExit` (old `routeInfo.noExit`), `menace` and the
+  terms of a shut road from here (`shut`). `roads`: one per pair of charted
+  spots of one region, with `oneWay`, `intoA` / `intoB` (a fight with no way
+  out) and the terms of a shut direction; the roads between the rooms of
+  floor 1's office are left out, as the old plan did. `exits`, `havens`,
+  `routable` (old `routableStops`), `speed`, and `journey` (the leg under
+  way and the hops planned).
+- `reach` keeps the edge of each leg, so a route is read back without asking
+  the router again, and the view asks `visibleEdges` once per spot and build.
+- The Location panel's spot list, picked card and exits card are gone: the
+  map (`atlas/MapCard.svelte`) is the travel control. While walking, the
+  activities card lists the destination's activities as arrival toggles (old
+  destination preview).
