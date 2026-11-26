@@ -7,6 +7,7 @@ import WuxinPanel from './WuxinPanel.svelte';
 // Provisions (-6.9), before Quests (-6).
 const panel: PanelDef = {
   systemId: 'wuxin',
+  group: 'magic',
   title: 'Wuxin',
   component: WuxinPanel,
   order: -6.5,
