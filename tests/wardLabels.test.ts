@@ -12,13 +12,13 @@
  * - A fight count reads in the view's frame, "4 wins at <spot>", where the
  *   old `condText` said "win 4 fights at <spot>". The ward position terms
  *   read the same.
- * - The boss latch case: `it.todo`. Floor 17 came with step 4 port C6, but
- *   the case reads a road's terms on the map, which this build does not
- *   print (the UI step).
+ * - The boss latch case reads `condText` and `condsText` of the atlas system
+ *   (UI port U1), the words the map prints for a shut road.
  */
 import { describe, expect, it } from 'vitest';
 import type { Kernel } from '../src/kernel';
 import type { Condition } from '../src/systems/counters';
+import { condsText, condText } from '../src/systems/atlas';
 import { FLOORS, type LadderView, type TermView } from '../src/systems/ladder';
 import { SPOTS } from '../src/systems/world';
 import { makeGame } from './helpers';
@@ -67,10 +67,21 @@ describe('ward terms in words', () => {
     }
   });
 
-  // Floor 17 is here since step 4 port C6: its descent (Malgeri Peak to the
-  // Mountain Base) is the one road shut by a boss latch. The old case read
-  // the road's terms as the map's barrier and the go button printed them
-  // (`routeInfo.shut`, the map plan); this build's map says "No known route."
-  // and prints no road terms. The UI step.
-  it.todo('a boss latch reads as the keeper to defeat, on every road that is shut by one (UI step: the map prints no road terms, old `routeInfo.shut`)');
+  // Floor 17's descent (Malgeri Peak to the Mountain Base) is the road shut
+  // by a boss latch. The map's barrier and the click card print the road's
+  // terms with the atlas system's `condsText` (UI port U1).
+  it('a boss latch reads as the keeper to defeat, on every road that is shut by one', () => {
+    expect(condText({ type: 'stat', key: 'boss:f17_peak', value: 1 })).toBe(`defeat the keeper of ${SPOTS.f17_peak.name}`);
+    let shut = 0;
+    for (const spot of Object.values(SPOTS)) {
+      for (const conn of spot.connections ?? []) {
+        const bosses = (conn.requires ?? []).filter((c) => c.type === 'stat' && c.key.startsWith('boss:'));
+        if (bosses.length === 0) continue;
+        shut++;
+        expect(condsText(conn.requires), `${spot.id} to ${conn.to}`).not.toContain('boss:');
+      }
+    }
+    // The Malgeri road from the peak to the base is one.
+    expect(shut).toBeGreaterThan(0);
+  });
 });

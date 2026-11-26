@@ -43,7 +43,8 @@ import npcs, { DIALOGUE_LINE_TICKS, loreIssues, npcDialogue, NPC_LIST, NPCS, tal
 import PeopleList from '../src/systems/npcs/PeopleList.svelte';
 import { QUESTS } from '../src/systems/quests';
 import { conditionReader, SKILLS } from '../src/systems/skills';
-import { CALM_SEEN_KEY, calmSpell, SKY_TABLES, skyKindAt, weatherAt, worldSeedOf } from '../src/systems/weather';
+import { nightAt, spotThreat, threatText, type AtlasView } from '../src/systems/atlas';
+import { CALM_SEEN_KEY, calmSpell, openSkyRegion, SKY_TABLES, skyKindAt, weatherAt, worldSeedOf, type WeatherView } from '../src/systems/weather';
 import type { SmithingView } from '../src/systems/smithing';
 import { ADJACENCY, AREAS, edgesFrom, REGIONS, skyRegionOf, spotActivities, spotCleared, SPOTS, type SpotDef } from '../src/systems/world';
 import { emit, makeGame, patch, reads, slice } from './helpers';
@@ -522,8 +523,30 @@ describe('the veil on the calm monsters', () => {
 });
 
 describe('the map badge', () => {
-  it.todo('names the plain levels before the first calm, even under a calm sky (UI step: the map has no level badge, old `spotThreat`)');
-  it.todo('adds the calm levels only after the flag, under a calm sky (UI step: the map has no level badge, old `spotThreat`)');
+  // The old cases read `spotThreat(state, RIDGE)`; here the atlas system's
+  // `spotThreat` with the reads, and the badge as the map composes it from
+  // the published views (the atlas's level lines, the clock's hour and the
+  // weather's sky over the place).
+  const RIDGE = SPOTS.f17_east_ridge;
+  const badge = (k: Kernel): string | null => {
+    const views = k.view().systems as { atlas: AtlasView; clock: { totalTicks: number }; weather: WeatherView };
+    const region = openSkyRegion(RIDGE.id);
+    return threatText(views.atlas.levels[RIDGE.id] ?? [], nightAt(views.clock.totalTicks), region ? (views.weather.skies[region] ?? null) : null);
+  };
+
+  it('names the plain levels before the first calm, even under a calm sky', () => {
+    const k = gameAt(RIDGE.id, CALM_TICK);
+    expect(skyKindAt(reads(k), RIDGE.id)).toBe('calm');
+    expect(spotThreat(reads(k), RIDGE)).toBe('L41-42');
+    expect(badge(k)).toBe('L41-42');
+  });
+
+  it('adds the calm levels only after the flag, under a calm sky', () => {
+    const k = gameAt(RIDGE.id, CALM_TICK);
+    setStat(k, CALM_SEEN_KEY, 1);
+    expect(spotThreat(reads(k), RIDGE)).toBe('L41-48');
+    expect(badge(k)).toBe('L41-48');
+  });
 });
 
 /**
