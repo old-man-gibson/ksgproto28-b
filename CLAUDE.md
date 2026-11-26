@@ -3,7 +3,8 @@
 Rebuild of the idle RPG in `D:\ksgproto28`. Svelte 5, TypeScript, Vite,
 vitest. Read `docs/REBUILD.md` (the plan and the user's decisions) and
 `docs/KERNEL.md` (the contract and the "how to add a system" checklist)
-before changing anything.
+before changing anything. UI work also reads `docs/UI.md` (the UI step's
+decisions and ports).
 
 ## Hard rules
 
@@ -60,6 +61,8 @@ before changing anything.
 - `src/ui/tokens.css` is the only stylesheet. Every other style is
   component-scoped. No `:global`.
 - Check every panel in a browser at desktop width and at phone width.
+  During the UI step, ports U0 to U9 skip the phone width check
+  (`docs/UI.md`, decision D3).
 
 ## Writing rule
 

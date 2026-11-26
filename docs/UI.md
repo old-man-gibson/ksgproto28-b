@@ -1,0 +1,192 @@
+# UI step
+
+The port of the old build's UI (`D:\ksgproto28\src\ui`, about 43,500 lines)
+onto the rebuild's kernel and systems. Planned 2026-11-26 after step 4
+(`docs/CONTENT.md` section 16). The decisions below were marked by the user on
+2026-11-26 on the decision page "Rebuild UI Step". Music (step 5) stays on
+hold and is not part of this step.
+
+## 1. Decisions
+
+| Id | Question | Mark | Effect |
+|---|---|---|---|
+| D1 | Iron Threshold layout as the base for every theme | Approve | Branch `ui-iron-r64` is rebased and becomes U0's base. Every later port builds inside it. The layout applies to all themes; Iron Threshold stays one theme. |
+| D2 | Strict port for the UI | Approve | The old UI is the specification for what the player can see and do: every readout, control and dialog. Placement and look may change to fit the shell. Game rules do not change. |
+| D3 | Phone: a basic check per port, the phone shell last | Hold | Phone is left out of the ports. U0 to U9 make no phone changes and take no 375 px screenshots. U10 is still on the list (marked Approve) and is confirmed with the user before it starts. |
+| D4 | Port all 11 old themes | Reject | U9 ports gothic only, beside Iron Threshold. The other ten old themes are not ported. |
+| D5 | Keep the Bestiary's unrecorded counter | Reject | The counter is removed in U0. No readout counts what the player has not met. |
+| D6 | Cut the view cost in U0 | Approve | U0 measures `kernel.view()` and cuts it, in its own commit with a `docs/KERNEL.md` decision. |
+| D7 | Old proposal B1 (return report) in U3 | Hold | U3 ports the old offline summary. B1 is a later change after parity. |
+
+The rule in `CLAUDE.md` to check every panel at phone width is suspended for
+U0 to U9 by D3. `docs/REBUILD.md` section 3 ("Themes and the phone layout
+exist from the first panel") is likewise deferred to U10.
+
+## 2. Ports
+
+Each port is its own session in `D:\ksgproto28-b` on its own branch. The
+order is fixed; U11 may move earlier if a port needs its state seeding for
+screenshots.
+
+### U0 Shell, shared parts, defects
+
+- The shell per D1: rebase `ui-iron-r64` (four commits on `a096cbe`:
+  theme, navigation sections, shell, `docs/IRON.md`) onto this plan.
+- Shared parts the old UI had and the rebuild lacks: tip (opens on click),
+  modal, icon set, folded description, grade ledger.
+- A log players see. A production build shows no log now: `DevLog` is
+  mounted only under `{#if DEV}` (`src/ui/App.svelte:109-111`).
+- Art loader for battlers, item icons and tile sheets under
+  `src/assets/licensed/`. A checkout without that folder still runs.
+- Defects:
+  - The Combat panel's dev encounter picker ships in production
+    (`src/systems/combat/CombatPanel.svelte:19-36`, `74-82`).
+  - "1 wins": `src/systems/ladder/index.ts:631`,
+    `src/systems/world/LocationPanel.svelte:55`.
+  - The Bestiary unrecorded counter is removed (D5):
+    `src/systems/bestiary/BestiaryPanel.svelte:224-225`, numbers from
+    `src/systems/bestiary/index.ts:143-146`.
+- View cost per D6. `kernel.view()` builds every system's view in one call:
+  2.5 ms, 3.5 to 4.2 ms on floor 17. It runs on every animation frame that
+  advances a tick (`src/ui/game.svelte.ts:65`).
+- Old sources: `App.svelte` 905, `lib/Tip.svelte` 246, `lib/Modal.svelte`
+  150, `lib/icons/*` about 700, `lib/FoldedDesc.svelte` 74, `lib/GradeLedger`
+  340, `LogFeed.svelte` 115, `LogDrawer.svelte` 93, `LogTicker.svelte` 120,
+  `lib/logKinds.ts` 46.
+
+### U1 Map and travel
+
+- The drawn map plan with tile maps; pins (a click opens the options, a
+  second click on the same pin walks); road terms and level badge; ride edges
+  and ride arm; go links; stop detail; the place-first view, tower section
+  and ascent panel. The rebuild's Location panel is a spot list with badges
+  and no drawing. Largest gap; may split into two ports.
+- Old sources: `MapCard.svelte` 994, `MapPlan.svelte` 693,
+  `lib/forgeDrawing.ts` 735, `lib/mapPlan.ts` 540, `lib/map.ts` 526,
+  `lib/navigation.ts` 490, `lib/ladderView.ts` 585, `lib/nav.ts` 217,
+  `panels/AscentPanel.svelte` 376, `TowerSection.svelte` 303,
+  `StopDetail.svelte` 116, `lib/GoButton.svelte` 87.
+- Todos: `map.test.ts` (13), `malgeri.test.ts:525-526`,
+  `wardLabels.test.ts:75`.
+
+### U2 Status strip and header chips
+
+- Stations row, job strip, rate chip, header chips (gold, weather, clock
+  slot), resource bars, sidebar readouts. Iron's header and left rail cover
+  part of the chips and bars.
+- Old sources: `StationsRow.svelte` 205, `JobStrip.svelte` 293,
+  `lib/job.ts` 174, `lib/rates.svelte.ts` 85, `panels/ResourceBars.svelte`
+  722, `SkyStrip.svelte` 170, `panels/Sidebar.svelte` 440.
+- Todos: `job.test.ts` (14), `exposure.test.ts:725`.
+
+### U3 Return summary and bonus time
+
+- The offline summary dialog (kills, gold, levels, festival lines, first
+  calm, ladder end; those lines are already in the log). The double-speed
+  control that spends the bonus bank. The rebuild shows a catch-up progress
+  bar only. B1 is not built here (D7).
+- Old sources: `OfflineModal.svelte` 79, the bonus bank control in the old
+  shell.
+- Todos: `navigation.test.ts:200-201`, `wards.test.ts:558`.
+
+### U4 Combat stage
+
+- Battle stage, scene backdrop, raid track, monster portraits, and the rest
+  of the old Combat panel. Rebuild Combat panel 409 lines, old 2,059.
+- Old sources: `panels/CombatPanel.svelte` 2059, `lib/BattleStage.svelte`
+  787, `lib/SceneBackdrop.svelte` 336, `lib/RaidTrack.svelte` 86.
+
+### U5 Character and gear panels
+
+- A Skills panel (the rebuild has none), stat tooltips, Equipment with gear
+  compare, spare marks (Sell spares), collections, Bestiary portraits.
+  Rebuild Equipment 180 lines, old 2,076.
+- Old sources: `panels/SkillsPanel.svelte` 1155,
+  `panels/EquipmentPanel.svelte` 2076, `lib/gearCompare.ts` 457,
+  `lib/CollectionSection.svelte` 391, `panels/BestiaryPanel.svelte` 874.
+- Todos: `runecarving.test.ts:738` (statTipLines), `items.test.ts:480`
+  (spare marks).
+
+### U6 Magic and martial panels
+
+- Spellcraft panel parity (word grammar), the martial position-graph planner
+  and loadouts, then divine and psionic where thinner. Rebuild Arcane 373
+  lines vs old Spellcraft 1,922; Martial 319 vs 1,393.
+- Old sources: `panels/SpellcraftPanel.svelte` 1922,
+  `panels/MartialPlanner.svelte` 1393.
+- Todos: `martial.test.ts:623` (loadouts).
+
+### U7 Craft panels
+
+- The alchemy bench, the cooking heat track and cook book, the Chromosome
+  board, entry config and tag picker. Rebuild Alchemy 526 vs old Bench
+  1,477; Chromosome 503 vs 1,104. The Anvil is already equal.
+- Old sources: `panels/BenchPanel.svelte` 1477, `HeatTrack.svelte` 562,
+  `lib/CookBook.svelte` 178, `panels/ChromosomePanel.svelte` 1104,
+  `lib/EntryConfigModal.svelte` 369, `TagPicker.svelte` 175.
+
+### U8 Tutorial focus
+
+- Each tutorial step drives the screen to its target (old `tutorialFocus`,
+  old PR #10). After the panel ports because it points at their final
+  controls. The rebuild has the tutorial card only.
+- Old sources: `TutorialCard.svelte` 311, `lib/tutorialFocus.ts` 105.
+- Todos: `tutorial.test.ts:300-302`, `313`.
+
+### U9 Themes
+
+- Gothic, beside Iron Threshold (D4), through `src/ui/tokens.css`, with the
+  contrast test from the Iron branch (4.5:1 for text on every surface). The
+  default theme is picked here, and whether the rebuild's dark, light and
+  parchment themes stay.
+- Old sources: `lib/theme.ts` 89, `src/themes/gothic.css`,
+  `src/themes/cues.css`.
+
+### U10 Phone, tablet and Android
+
+- Held by D3: confirm with the user before it starts.
+- Viewport state (phone below 700 px, short landscape), bottom dock, back
+  stack, coarse-pointer rules, art pack import and export for the APK. The
+  rebuild has one 640 px rule per panel and a bottom nav bar.
+- Old sources: `lib/viewport.svelte.ts` 113, `Dock.svelte` 248,
+  `BottomBar.svelte` 209, `lib/androidBack.ts` 48, `ArtPackControl.svelte`
+  99, `lib/artPack/*` about 490, `lib/nativeExport.ts` 39.
+
+### U11 Debug panel (dev builds only)
+
+- The old debug panel's tools (state seeding, jumps). The rebuild has a dev
+  log only.
+- Old source: `panels/DebugPanel.svelte` 785.
+
+## 3. How a port is checked
+
+- `npm run verify` passes on the branch.
+- The port's `it.todo` cases are real tests and pass.
+- The verifier takes screenshots at 1440x900. No phone screenshots before
+  U10 (D3).
+- Nothing moves when values change: sample the box positions across a
+  fight.
+- The `speed` test ratios do not drop.
+- No licensed pixels in git and no screenshots of them in git.
+- The branch is merged into `main` on the user's word.
+
+## 4. Already equal in the rebuild
+
+Prestige panel, review and boons; Dare; Quests; Achievements; Anvil, form
+chart and silhouette; Festival royale field and minimap; Sea readout; Ability
+panel and evolution pick; Knockout dialog (shorter, same role).
+
+## 5. Not in the UI step
+
+- Music panel: step 5, on hold.
+- Walkable shop and boat scenes: an idea, not filed.
+- Pause and 1x controls: neither build has a pause.
+- Game rule changes of any kind.
+- The ten old themes other than gothic (D4).
+- B1 return report and B2 next-step line until parity (D7).
+
+## 6. Log
+
+| Date | Port | Branch | Result |
+|---|---|---|---|
+| 2026-11-26 | plan | `ui-plan` | This file. |
