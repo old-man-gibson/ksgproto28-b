@@ -345,6 +345,8 @@ export interface ConsumableRow {
   lines: string[];
   /** Null when it may be used now, else the reason. */
   blocked: string | null;
+  /** Ticks until it may be used again; 0 when ready. The Provisions panel dims a cooling tile. */
+  cooling: number;
 }
 
 export interface ConsumablesView {
@@ -399,6 +401,8 @@ const consumables = defineSystem<ConsumablesState, ConsumablesView>({
         verb: spec.useVerb ?? 'Use',
         lines: effectLines(spec),
         blocked: check.ok ? null : (check.reason ?? ''),
+        // The tick is read only for an item with a stored cooldown: the others read 0 and leave the view's reads as they were.
+        cooling: (ctx.state.cooldowns[def.id] ?? 0) > 0 ? cooldownLeft(ctx.state, def.id, ctx.tick) : 0,
       };
     }),
   }),
