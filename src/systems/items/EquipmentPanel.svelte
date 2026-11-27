@@ -1,154 +1,214 @@
 <script lang="ts">
-  import Button from '../../ui/components/Button.svelte';
+  import type { DeepReadonly } from '../../kernel';
+  import Modal from '../../ui/components/Modal.svelte';
+  import Tip from '../../ui/components/Tip.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
-  import items, { unequipSlot, type SlotId } from './index';
-  import ItemFacts from './ItemFacts.svelte';
+  import ArtIcon from '../../ui/icons/ArtIcon.svelte';
+  import { SLOT_ART } from '../../ui/icons/slotArt';
+  import { packPrefs } from '../../ui/packPrefs.svelte';
+  import items, { allowedSlots, arrangeInventory, equipItem, itemDefOf, unequipSlot, type ItemRow, type SlotId } from './index';
+  import ItemCell from './ItemCell.svelte';
+  import ItemDetail from './ItemDetail.svelte';
+  import ItemTitle from './ItemTitle.svelte';
+  import { fitNote, handName, SLOT_ICONS } from './itemUi';
+  import SlotPicker from './SlotPicker.svelte';
+
+  /**
+   * The body's slots as a grid of tiles. A worn piece's tile opens its
+   * window (take it off, swap it, move it to the other hand, its rune
+   * slots); a double click takes it off. An empty slot opens the list of
+   * pack pieces that fit, each with how it differs from what is worn. Port of
+   * the equipment half of the old `panels/EquipmentPanel.svelte`; the pack is
+   * the Inventory panel's (`Pack.svelte`).
+   */
+  type Row = DeepReadonly<ItemRow>;
+  type Selection = { kind: 'equipped'; slot: SlotId } | { kind: 'picker'; slot: SlotId };
 
   const view = $derived(viewOf(items));
+  const stacks = $derived(arrangeInventory(view.inventory, packPrefs.sort, packPrefs.group));
 
-  let selected = $state<SlotId>('weapon');
+  let selected = $state<Selection | null>(null);
   let lastReason = $state<string | null>(null);
-  const current = $derived(view.slots.find((s) => s.slot === selected) ?? view.slots[0]);
 
-  function takeOff(slot: SlotId) {
-    const result = send(unequipSlot({ slot }));
-    lastReason = result.ok ? null : result.reason;
+  const slotRow = (slot: SlotId) => view.slots.find((s) => s.slot === slot) ?? null;
+  const openRow = $derived(selected?.kind === 'equipped' ? (slotRow(selected.slot)?.item ?? null) : null);
+  /** Pack pieces that fit a slot. */
+  const fits = (slot: SlotId) => stacks.filter((s) => s.item.options.some((o) => o.slot === slot)).length;
+
+  // Taking off the piece in an open window leaves nothing to show.
+  $effect(() => {
+    if (selected?.kind === 'equipped' && !openRow) selected = null;
+  });
+
+  function result(r: { ok: boolean; reason?: string }): boolean {
+    lastReason = r.ok ? null : (r.reason ?? null);
+    return r.ok;
+  }
+
+  function takeOff(slot: SlotId): void {
+    result(send(unequipSlot({ slot })));
+  }
+
+  function equipInto(item: Row, slot: SlotId): void {
+    if (result(send(equipItem({ uid: item.uid, slot })))) selected = { kind: 'equipped', slot };
+  }
+
+  /** The other hands a worn piece could move to (the old `otherHands`): the slots it allows, but the one it is in. */
+  function otherHands(item: Row, worn: SlotId): SlotId[] {
+    const def = itemDefOf(item);
+    return def ? allowedSlots(def, view.arms).filter((s) => s !== worn) : [];
+  }
+
+  /** Moving hands goes through the pack: take it off, then equip it in the other hand. */
+  function moveHand(item: Row, from: SlotId, to: SlotId): void {
+    if (!result(send(unequipSlot({ slot: from })))) return;
+    if (result(send(equipItem({ uid: item.uid, slot: to })))) selected = { kind: 'equipped', slot: to };
   }
 </script>
 
 <section class="panel" aria-label="Equipment">
   <h2>Equipment <span class="dim num">{view.arms} arms</span></h2>
-  <!-- One row per slot the body has, filled or not, each of one fixed height:
-       a piece that comes or goes changes the text of a row and nothing else. -->
-  <ul class="card list">
+  <p class="dim hint">Open a slot to equip, swap or take off a piece. A double click takes a worn piece off.</p>
+  <div class="grid" data-testid="equipment-grid">
     {#each view.slots as row (row.slot)}
-      <li class="slot" data-testid="slot-{row.slot}">
+      {#if row.item}
+        <ItemCell
+          item={row.item}
+          runesOpen={view.runesOpen}
+          testid="slot-{row.slot}"
+          onopen={() => (selected = { kind: 'equipped', slot: row.slot })}
+          onact={() => takeOff(row.slot)}
+        />
+      {:else if row.takenBy}
+        <Tip block>
+          <span class="cell empty blocked" data-testid="slot-{row.slot}" aria-label="{row.name}: taken by {row.takenBy}">
+            <span class="icon"><ArtIcon of={{ icon: '🚫' }} size={32} /></span>
+          </span>
+          {#snippet tip()}
+            <div class="tip-head">{row.name}</div>
+            <div>Taken by {row.takenBy}: it needs both hands.</div>
+          {/snippet}
+        </Tip>
+      {:else}
+        {@const n = fits(row.slot)}
         <button
           type="button"
-          class="pick"
-          aria-pressed={row.slot === current?.slot}
-          onclick={() => (selected = row.slot)}
+          class="cell empty"
+          aria-label="{row.name}: empty, {n} piece{n === 1 ? '' : 's'} fit"
+          data-testid="slot-{row.slot}"
+          onclick={() => (selected = { kind: 'picker', slot: row.slot })}
         >
-          <span class="dim label">{row.name}</span>
-          {#if row.item}
-            <span class="name">{row.item.icon} {row.item.name}</span>
-          {:else if row.takenBy}
-            <span class="name dim">Held by {row.takenBy}</span>
-          {:else}
-            <span class="name dim">Empty</span>
-          {/if}
+          <span class="icon"><ArtIcon of={{ icon: SLOT_ICONS[row.slot], art: SLOT_ART[row.slot] }} size={32} /></span>
+          {#if n > 0}<span class="count">{n}</span>{/if}
         </button>
-        <Button disabled={!row.item} onclick={() => takeOff(row.slot)}>Take off</Button>
-      </li>
+      {/if}
     {/each}
-  </ul>
-  <div class="reason" role="status">{lastReason ?? ''}</div>
-
-  <h3>{current?.name ?? ''}</h3>
-  <!-- A fixed height that scrolls inside, so the page below does not move
-       when the selected slot changes or its piece changes. -->
-  <div class="card detail" data-testid="slot-detail">
-    {#if current?.item}
-      <div class="title">{current.item.icon} {current.item.name}</div>
-      {#if current.note}<div class="warn">{current.note}</div>{/if}
-      <ItemFacts facts={current.item.facts} />
-    {:else if current?.takenBy}
-      <p class="dim">No arm is free: {current.takenBy} takes both.</p>
-    {:else}
-      <p class="dim">Nothing worn here. Equip a piece from the Inventory panel.</p>
-    {/if}
   </div>
+  <div class="reason" role="status">{lastReason ?? ''}</div>
 </section>
+
+{#if selected?.kind === 'equipped' && openRow}
+  {@const slot = selected.slot}
+  {@const item = openRow}
+  <Modal onclose={() => (selected = null)}>
+    {#snippet title()}<ItemTitle {item} />{/snippet}
+    <ItemDetail {item} worn={slot} runesOpen={view.runesOpen} onreason={(r) => (lastReason = r)} />
+    <div class="win-buttons">
+      <button type="button" class="btn" data-testid="unequip" onclick={() => takeOff(slot)}>Unequip</button>
+      <button type="button" class="btn" data-testid="swap" disabled={fits(slot) === 0} onclick={() => (selected = { kind: 'picker', slot })}>Swap</button>
+      {#each otherHands(item, slot) as hand (hand)}
+        <button type="button" class="btn" data-testid="move-{hand}" onclick={() => moveHand(item, slot, hand)}>Move to {handName(hand)}{fitNote(item, hand)}</button>
+      {/each}
+    </div>
+    {#if fits(slot) === 0}<div class="dim">Swap: nothing in the pack fits this slot.</div>{/if}
+    <div class="reason" role="status">{lastReason ?? ''}</div>
+  </Modal>
+{:else if selected?.kind === 'picker'}
+  <SlotPicker
+    slot={selected.slot}
+    {stacks}
+    worn={slotRow(selected.slot)?.item ?? null}
+    runesOpen={view.runesOpen}
+    onequip={equipInto}
+    onclose={() => (selected = null)}
+  />
+{/if}
 
 <style>
   .panel {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
-    max-width: 36rem;
+    gap: var(--space-2);
+    max-width: 40rem;
   }
 
-  h2,
-  h3 {
+  h2 {
     margin: var(--space-2) 0 0;
     font-size: var(--text-lg);
   }
 
-  h3 {
-    min-height: 1.4em;
-    font-size: var(--text-md);
-  }
-
-  .card {
-    padding: var(--space-3);
-    border: var(--border);
-    border-radius: var(--radius);
-    background: var(--color-surface);
-  }
-
-  .list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+  .hint {
     margin: 0;
-    list-style: none;
-  }
-
-  .slot {
-    display: flex;
-    align-items: stretch;
-    gap: var(--space-2);
-    height: var(--tap);
-    min-width: 0;
-  }
-
-  .pick {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    gap: var(--space-3);
-    min-width: 0;
-    padding: 0 var(--space-3);
-    border: var(--border);
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .pick[aria-pressed='true'] {
-    border-color: var(--color-accent);
-    box-shadow: inset 0 0 0 1px var(--color-accent);
-  }
-
-  .pick:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-  }
-
-  .label {
-    flex: none;
-    width: 5.5rem;
-  }
-
-  .name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .num {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 
   .dim {
     color: var(--color-text-dim);
     font-size: var(--text-sm);
+  }
+
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+    gap: var(--space-2);
+  }
+
+  .cell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .cell:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+
+  .cell.empty .icon {
+    opacity: 0.28;
+    filter: grayscale(1);
+  }
+
+  .cell.blocked {
+    opacity: 0.4;
+    cursor: help;
+  }
+
+  .count {
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    padding: 1px 3px;
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    font-size: 0.65rem;
+    font-weight: 600;
+    line-height: 1;
   }
 
   .reason {
@@ -157,24 +217,29 @@
     font-size: var(--text-sm);
   }
 
-  .detail {
+  .win-buttons {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
     gap: var(--space-2);
-    height: 13rem;
-    overflow-y: auto;
+    margin-top: var(--space-3);
   }
 
-  .detail p {
-    margin: 0;
+  .btn {
+    padding: var(--space-1) var(--space-3);
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    cursor: pointer;
   }
 
-  .title {
-    font-size: var(--text-md);
+  .btn:disabled {
+    cursor: default;
+    opacity: 0.6;
   }
 
-  .warn {
-    color: var(--color-warn);
-    font-size: var(--text-sm);
+  .tip-head {
+    font-weight: 600;
   }
 </style>

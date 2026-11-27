@@ -1,207 +1,293 @@
 <script lang="ts">
-  import Button from '../../ui/components/Button.svelte';
+  import type { DeepReadonly } from '../../kernel';
+  import Modal from '../../ui/components/Modal.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
-  import items, { arrangeInventory, equipItem, sellItems, SORT_LABELS, SORT_MODES, type SlotId, type SortMode } from './index';
-  import ItemFacts from './ItemFacts.svelte';
+  import { packPrefs } from '../../ui/packPrefs.svelte';
+  import { RARITIES } from '../monsters';
+  import items, {
+    allowedSlots,
+    arrangeInventory,
+    categoriesPresent,
+    equipItem,
+    fmt,
+    isMaxRarity,
+    itemCategory,
+    itemDefOf,
+    itemRarity,
+    rarityAtMost,
+    RARITY_IDS,
+    sellItems,
+    SLOT_NAMES,
+    SORT_LABELS,
+    SORT_MODES,
+    stackKey,
+    type ItemRow,
+    type ItemStack,
+    type RarityId,
+    type SlotId,
+  } from './index';
+  import ItemCell from './ItemCell.svelte';
+  import ItemDetail from './ItemDetail.svelte';
+  import ItemTitle from './ItemTitle.svelte';
+  import { fitNote, handName, optionFor, slotText } from './itemUi';
 
-  // The pack: stacks of identical items, the facts of the selected one, where
-  // it may go and how it differs from what is worn there. Mounted by the
-  // inventory panel (src/systems/materials/InventoryPanel.svelte).
+  /**
+   * The pack as a grid of stacks: sort, stack identical items, select several
+   * and sell them, filter the selection by kind and rarity. A tile opens the
+   * stack's window: what it is, how it differs from the piece worn in its
+   * slot, equip into each hand it fits, sell one or all. A double click
+   * equips. Port of the inventory half of the old `panels/EquipmentPanel.svelte`;
+   * mounted by the Inventory panel.
+   *
+   * A sale of gear that cannot roll better (an affix and every rune slot)
+   * takes a second press: the old build asked with a confirm dialog.
+   */
+  type Row = DeepReadonly<ItemRow>;
+
   const view = $derived(viewOf(items));
+  const stacks = $derived(arrangeInventory(view.inventory, packPrefs.sort, packPrefs.group));
 
-  let mode = $state<SortMode>('newest');
-  let group = $state(true);
-  let selectedUid = $state<number | null>(null);
   let lastReason = $state<string | null>(null);
+  /** The sale waiting for its second press, and what the first press said. */
+  let armed = $state<{ key: string; question: string } | null>(null);
 
-  const stacks = $derived(arrangeInventory(view.inventory, mode, group));
-  // The selected stack, or the first one when the selected item has left the pack.
-  const selected = $derived(stacks.find((s) => s.items.some((i) => i.uid === selectedUid)) ?? stacks[0] ?? null);
-
-  function equip(uid: number, slot: SlotId) {
-    const result = send(equipItem({ uid, slot }));
-    lastReason = result.ok ? null : result.reason;
+  function result(r: { ok: boolean; reason?: string }): boolean {
+    lastReason = r.ok ? null : (r.reason ?? null);
+    return r.ok;
   }
 
-  function sell(uids: number[]) {
-    const result = send(sellItems({ uids }));
-    lastReason = result.ok ? null : result.reason;
+  /** Sell a lot. Gear that cannot roll better is gone for good once sold: that takes a second press. */
+  function sell(lot: readonly Row[], key: string): boolean {
+    const peak = lot.filter((i) => isMaxRarity(i));
+    if (peak.length > 0 && armed?.key !== key) {
+      const what = peak.length === 1 ? peak[0].name : `${peak.length} items`;
+      armed = { key, question: `${what}: max rune slots and a bonus, as good as it gets. Press again to sell anyway.` };
+      return false;
+    }
+    armed = null;
+    return result(send(sellItems({ uids: lot.map((i) => i.uid) })));
+  }
+
+  // ---- the open window ----
+
+  /** The window follows the item it was opened on: a socket move puts it in another stack; a sale falls back to its twins. */
+  let open = $state<{ uid: number; key: string } | null>(null);
+  const openStack = $derived.by(() => {
+    if (!open) return null;
+    const { uid, key } = open;
+    return stacks.find((s) => s.items.some((i) => i.uid === uid)) ?? stacks.find((s) => stackKey(s.item) === key) ?? null;
+  });
+  $effect(() => {
+    if (open && !openStack) open = null;
+  });
+
+  function openOf(stack: ItemStack<Row>): void {
+    armed = null;
+    open = { uid: stack.item.uid, key: stackKey(stack.item) };
+  }
+
+  /** The hands and slots a piece may go into, best fit first. */
+  const targets = (item: Row): SlotId[] => {
+    const def = itemDefOf(item);
+    return def ? allowedSlots(def, view.arms) : [];
+  };
+
+  function equip(stack: ItemStack<Row>, slot?: SlotId): void {
+    if (!stack.item.canEquip) return;
+    if (result(send(equipItem({ uid: stack.item.uid, ...(slot ? { slot } : {}) })))) open = null;
+  }
+
+  const wornIn = (slot: SlotId) => view.slots.find((s) => s.slot === slot)?.item ?? null;
+
+  // ---- selection ----
+
+  let selecting = $state(false);
+  let picked = $state(new Set<number>());
+  let filterCats = $state(new Set<string>());
+  let filterRarity = $state<RarityId | null>(null);
+  const filtersActive = $derived(filterCats.size > 0 || filterRarity !== null);
+
+  const pickedItems = $derived(view.inventory.filter((i) => picked.has(i.uid)));
+  const pickedValue = $derived(pickedItems.reduce((sum, i) => sum + i.sell, 0));
+  const categories = $derived(categoriesPresent(view.inventory));
+  const rarities = $derived(RARITY_IDS.filter((r) => view.inventory.some((i) => itemRarity(i) === r)));
+
+  const stackPicked = (stack: ItemStack<Row>) => stack.items.every((i) => picked.has(i.uid));
+
+  function togglePick(stack: ItemStack<Row>): void {
+    const next = new Set(picked);
+    const on = !stackPicked(stack);
+    for (const item of stack.items) {
+      if (on) next.add(item.uid);
+      else next.delete(item.uid);
+    }
+    picked = next;
+    // A hand edit no longer matches the chips.
+    filterCats = new Set();
+    filterRarity = null;
+  }
+
+  function setSelecting(on: boolean): void {
+    selecting = on;
+    picked = new Set();
+    filterCats = new Set();
+    filterRarity = null;
+    armed = null;
+    if (on) open = null;
+  }
+
+  function pickAll(): void {
+    filterCats = new Set();
+    filterRarity = null;
+    picked = new Set(view.inventory.map((i) => i.uid));
+  }
+
+  function clearPicks(): void {
+    filterCats = new Set();
+    filterRarity = null;
+    picked = new Set();
+  }
+
+  function matches(i: Row): boolean {
+    if (filterCats.size && !filterCats.has(itemCategory(i).key)) return false;
+    if (filterRarity && !rarityAtMost(i, filterRarity)) return false;
+    return true;
+  }
+
+  /** The chips narrow together: kinds OR each other, AND the rarity ceiling. Any toggle recomputes the selection. */
+  function syncFilters(): void {
+    picked = filtersActive ? new Set(view.inventory.filter(matches).map((i) => i.uid)) : new Set();
+  }
+
+  function toggleCat(key: string): void {
+    const next = new Set(filterCats);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    filterCats = next;
+    syncFilters();
+  }
+
+  function toggleRarity(r: RarityId): void {
+    filterRarity = filterRarity === r ? null : r;
+    syncFilters();
+  }
+
+  function sellPicked(): void {
+    if (sell(pickedItems, 'picked')) picked = new Set();
   }
 </script>
 
-<div class="row head">
-  <h2>Pack <span class="dim num" data-testid="pack-count">{view.inventory.length}</span></h2>
-  <span class="controls">
-    <label class="dim">
-      Sort
-      <select bind:value={mode}>
-        {#each SORT_MODES as m (m)}
-          <option value={m}>{SORT_LABELS[m]}</option>
-        {/each}
-      </select>
-    </label>
-    <Button pressed={group} onclick={() => (group = !group)}>Stack</Button>
-  </span>
-</div>
-
-<!-- The list has a fixed height and scrolls inside, so an item that comes or
-     goes does not move what is below it. -->
-<ul class="card list" aria-label="Pack">
-  {#each stacks as stack (stack.key)}
-    <li>
-      <button
-        type="button"
-        class="pick"
-        data-testid="pack-{stack.item.defId}"
-        aria-pressed={stack === selected}
-        onclick={() => (selectedUid = stack.item.uid)}
-      >
-        <span class="name">{stack.item.icon} {stack.item.name}</span>
-        <span class="dim num">{stack.item.slotName}{#if stack.items.length > 1}&nbsp;×{stack.items.length}{/if}</span>
-      </button>
-    </li>
-  {:else}
-    <li class="dim">The pack is empty.</li>
-  {/each}
-</ul>
-
-<!-- Fixed height too: the facts and the comparison of one item differ in
-     length from those of the next. -->
-<div class="card detail" data-testid="pack-detail">
-  {#if selected}
-    {@const item = selected.item}
-    <div class="title">{item.icon} {item.name}</div>
-    <ItemFacts facts={item.facts} />
-    <div class="option">
-      <Button onclick={() => sell([item.uid])}>Sell 1: {item.sell} g</Button>
-      {#if selected.items.length > 1}
-        <Button onclick={() => sell(selected.items.map((i) => i.uid))}>Sell {selected.items.length}</Button>
-      {/if}
+<!-- How the piece differs from what is worn in `slot`; an empty slot says so. -->
+{#snippet versusWorn(item: Row, slot: SlotId)}
+  {@const worn = wornIn(slot)}
+  {@const cmp = optionFor(item, slot)?.compare ?? null}
+  {#if !worn}
+    <div class="win-section dim">Slot empty: equips into {SLOT_NAMES[slot]}.</div>
+  {:else if cmp}
+    <div class="win-section" data-testid="versus-worn">
+      <div class="dim">Worn: {worn.name}{view.runesOpen ? `, ${slotText(worn)}` : ''}</div>
+      {#each cmp.lines as line, i (i)}
+        <div class:better={line.better} class:worse={!line.better}>{line.text}</div>
+      {:else}
+        <div class="dim">Stats: same as worn</div>
+      {/each}
+      {#if cmp.conditional}<div class="dim">Conditional bonuses: not compared</div>{/if}
     </div>
-    {#if !item.canEquip}
-      <div class="warn">Requirements not met: {item.requires}</div>
-    {/if}
-    {#each item.options as option (option.slot)}
-      <div class="option">
-        <Button disabled={!item.canEquip} onclick={() => equip(item.uid, option.slot)}>
-          Equip: {option.slotName}
-        </Button>
-        <div class="compare">
-          {#if option.note}<div class="warn">{option.note}</div>{/if}
-          {#if option.compare}
-            <div class="dim">Against {option.compare.wornName}:</div>
-            {#each option.compare.lines as line, i (i)}
-              <div class={line.better ? 'better' : 'worse'}>{line.text}</div>
-            {:else}
-              <div class="dim">No stat changes.</div>
-            {/each}
-            {#if option.compare.conditional}
-              <div class="dim">A conditional bonus is not compared.</div>
-            {/if}
-          {:else}
-            <div class="dim">The slot is empty.</div>
-          {/if}
-        </div>
-      </div>
-    {/each}
-  {:else}
-    <p class="dim">Select an item.</p>
   {/if}
+{/snippet}
+
+<div class="head">
+  <h2>Pack <span class="dim num" data-testid="pack-count">({view.inventory.length})</span></h2>
 </div>
+
+{#if view.inventory.length === 0}
+  <p class="dim">Nothing in the pack. Monsters drop equipment; exploring turns up the odd coin.</p>
+{:else}
+  <div class="toolbar">
+    <span class="dim">Sort</span>
+    {#each SORT_MODES as mode (mode)}
+      <button type="button" class="tb" aria-pressed={packPrefs.sort === mode} onclick={() => (packPrefs.sort = mode)}>{SORT_LABELS[mode]}</button>
+    {/each}
+    <button type="button" class="tb group" aria-pressed={packPrefs.group} onclick={() => (packPrefs.group = !packPrefs.group)}>⧉ Group duplicates</button>
+    <button type="button" class="tb" aria-pressed={selecting} data-testid="pack-select" onclick={() => setSelecting(!selecting)}>☑ Select</button>
+  </div>
+  {#if selecting}
+    <div class="toolbar select-bar">
+      <span class:dim={pickedItems.length === 0} class="num">{pickedItems.length} selected · {fmt(pickedValue)} 🪙</span>
+      <button type="button" class="tb" onclick={pickAll}>All</button>
+      <button type="button" class="tb" disabled={pickedItems.length === 0 && !filtersActive} onclick={clearPicks}>Clear</button>
+      <button type="button" class="tb danger" disabled={pickedItems.length === 0} data-testid="sell-picked" onclick={sellPicked}>
+        Sell {pickedItems.length} ({fmt(pickedValue)} 🪙)
+      </button>
+      <button type="button" class="tb done" onclick={() => setSelecting(false)}>Done</button>
+    </div>
+    <div class="toolbar chips">
+      <span class="dim">Filter</span>
+      {#each categories as cat (cat.key)}
+        <button type="button" class="chip" aria-pressed={filterCats.has(cat.key)} onclick={() => toggleCat(cat.key)}>{cat.label}</button>
+      {/each}
+      {#if rarities.length}<span class="chip-sep"></span>{/if}
+      {#each rarities as r (r)}
+        <button type="button" class="chip" style:--rar={RARITIES[r]?.color} aria-pressed={filterRarity === r} onclick={() => toggleRarity(r)}>
+          ≤ {RARITIES[r]?.name || 'Common'}
+        </button>
+      {/each}
+    </div>
+    <div class="armed" role="status">{armed?.key === 'picked' ? armed.question : ''}</div>
+  {/if}
+  <div class="grid" data-testid="pack-grid">
+    {#each stacks as stack (stack.key)}
+      <ItemCell
+        item={stack.item}
+        count={stack.items.length}
+        locked={!stack.item.canEquip}
+        mark={selecting ? stackPicked(stack) : null}
+        runesOpen={view.runesOpen}
+        testid="pack-{stack.item.uid}"
+        onopen={() => (selecting ? togglePick(stack) : openOf(stack))}
+        onact={() => equip(stack)}
+      />
+    {/each}
+  </div>
+{/if}
 <div class="reason" role="status">{lastReason ?? ''}</div>
 
+{#if open && openStack}
+  {@const stack = openStack}
+  {@const item = stack.item}
+  {@const def = itemDefOf(item)}
+  {@const hands = targets(item)}
+  <Modal onclose={() => ((open = null), (armed = null))}>
+    {#snippet title()}<ItemTitle {item} count={stack.items.length} />{/snippet}
+    <ItemDetail {item} runesOpen={view.runesOpen} onreason={(r) => (lastReason = r)} />
+    {#if def}{@render versusWorn(item, def.slot)}{/if}
+    <div class="win-buttons">
+      {#each hands as hand, i (hand)}
+        <button type="button" class="btn" disabled={!item.canEquip} data-testid="equip-{hand}" onclick={() => equip(stack, hand)}>
+          {i === 0 && hands.length === 1 ? 'Equip' : `Equip · ${handName(hand)}`}{fitNote(item, hand)}
+        </button>
+      {/each}
+      <button type="button" class="btn" data-testid="sell-one" onclick={() => sell([item], `one:${item.uid}`)}>Sell ({fmt(item.sell)} 🪙)</button>
+      {#if stack.items.length > 1}
+        <button type="button" class="btn" data-testid="sell-all" onclick={() => sell(stack.items, `all:${item.uid}`)}>Sell all ×{stack.items.length}</button>
+      {/if}
+    </div>
+    <div class="armed" role="status">{armed && armed.key !== 'picked' ? armed.question : ''}</div>
+    <div class="reason" role="status">{lastReason ?? ''}</div>
+  </Modal>
+{/if}
+
 <style>
-  h2 {
-    margin: 0;
-    font-size: var(--text-lg);
-  }
-
-  .row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    min-width: 0;
-  }
-
   .head {
-    flex-wrap: wrap;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
     margin-top: var(--space-2);
   }
 
-  .controls {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  select {
-    min-height: var(--tap);
-    padding: 0 var(--space-2);
-    border: var(--border);
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    font: inherit;
-  }
-
-  .card {
-    padding: var(--space-3);
-    border: var(--border);
-    border-radius: var(--radius);
-    background: var(--color-surface);
-  }
-
-  .list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    height: 14rem;
+  h2 {
     margin: 0;
-    overflow-y: auto;
-    list-style: none;
-  }
-
-  .pick {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    box-sizing: border-box;
-    width: 100%;
-    min-height: var(--tap);
-    padding: 0 var(--space-3);
-    border: var(--border);
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .pick[aria-pressed='true'] {
-    border-color: var(--color-accent);
-    box-shadow: inset 0 0 0 1px var(--color-accent);
-  }
-
-  .pick:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: -2px;
-  }
-
-  .name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .num {
-    flex: none;
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+    font-size: var(--text-lg);
   }
 
   .dim {
@@ -209,33 +295,92 @@
     font-size: var(--text-sm);
   }
 
-  .detail {
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .toolbar {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    height: 20rem;
-    overflow-y: auto;
-  }
-
-  .detail p {
-    margin: 0;
-  }
-
-  .title {
-    font-size: var(--text-md);
-  }
-
-  .option {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
-  }
-
-  .compare {
-    display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-1);
-    min-width: 0;
+    font-size: var(--text-sm);
+  }
+
+  .tb,
+  .chip,
+  .btn {
+    padding: 2px var(--space-2);
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .tb[aria-pressed='true'],
+  .chip[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 18%, var(--color-surface-raised));
+  }
+
+  .tb:disabled,
+  .btn:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  .group {
+    margin-left: auto;
+  }
+
+  .select-bar {
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--color-accent) 7%, transparent);
+  }
+
+  .danger {
+    border-color: color-mix(in srgb, var(--color-danger) 50%, var(--color-border));
+    color: var(--color-danger);
+  }
+
+  .done {
+    margin-left: auto;
+  }
+
+  .chip {
+    border-color: var(--rar, var(--color-border));
+    border-radius: var(--radius-round);
+  }
+
+  .chip-sep {
+    width: 1px;
+    height: 1rem;
+    background: var(--color-border);
+  }
+
+  .armed,
+  .reason {
+    min-height: 1.4em;
+    color: var(--color-warn);
+    font-size: var(--text-sm);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+    gap: var(--space-2);
+  }
+
+  .win-section {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: var(--space-2) 0;
     font-size: var(--text-sm);
   }
 
@@ -247,14 +392,10 @@
     color: var(--color-danger);
   }
 
-  .warn {
-    color: var(--color-warn);
-    font-size: var(--text-sm);
-  }
-
-  .reason {
-    min-height: 1.4em;
-    color: var(--color-warn);
-    font-size: var(--text-sm);
+  .win-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
   }
 </style>

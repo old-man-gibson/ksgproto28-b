@@ -51,6 +51,7 @@ import {
   SLOT_IDS,
   SLOT_NAMES,
   sizeRank,
+  type Affix,
   type CarvedRune,
   type ForgedSpec,
   type ItemDef,
@@ -569,7 +570,8 @@ export interface ItemRow {
   art: string | null;
   slot: SlotId | null;
   slotName: string;
-  affix?: { name: string };
+  /** A copy of the affix the item carries: its name and modifiers (the item window lists them; spare marks compare them). */
+  affix?: Affix;
   slots: number;
   runes: RuneRef[];
   size?: SizeTag;
@@ -609,6 +611,8 @@ export interface ItemsView {
   runes: { id: string; name: string; icon: string; qty: number }[];
   stash: ItemRow[];
   arms: number;
+  /** The body's capability grants (`arms:+N`, `onehand:<tag>`, `telekinetic:N`): hand fit and the hands' spare budget read them. */
+  grants: string[];
 }
 
 /** "+3 Damage" as label "Damage", fact "+3". */
@@ -669,7 +673,7 @@ function rowOf(
     art: def?.art ?? null,
     slot: def?.slot ?? null,
     slotName: def ? SLOT_NAMES[def.slot] : '',
-    ...(item.affix ? { affix: { name: item.affix.name } } : {}),
+    ...(item.affix ? { affix: cloneJson(item.affix) as Affix } : {}),
     slots: item.slots ?? 0,
     runes: (item.runes ?? []).map((ref) => cloneJson(ref) as RuneRef),
     ...(item.size ? { size: item.size } : {}),
@@ -991,6 +995,7 @@ const system: SystemDef<ItemsState, ItemsView> = defineSystem<ItemsState, ItemsV
       })),
       stash: state.stash.map((item) => rowOf(ctx, state, item, runesOpen, false)),
       arms,
+      grants: [...state.bearer.grants],
     };
   },
 });
