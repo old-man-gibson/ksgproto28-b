@@ -18,9 +18,8 @@
  *   old case emptied the log first, here the lines after the count before
  *   are read.
  * - "food stats as percents": `describeMod` is `items/format`; the
- *   foodDuration stat is `statBlockOf`; `sumMods` is `items/format` (UI port
- *   U5). `statTipLines` of the old `ui/lib/format.ts` is not in this build:
- *   that assertion is `it.todo`.
+ *   foodDuration stat is `statBlockOf`; `sumMods` is `items/format` and
+ *   `statTipLines` is `src/ui/statTips.ts` over the stats view (UI port U5).
  */
 import { describe, expect, it } from 'vitest';
 import type { Kernel } from '../src/kernel';
@@ -49,7 +48,8 @@ import { useConsumable } from '../src/systems/consumables';
 import type { CountersState } from '../src/systems/counters';
 import { describeMod, sumMods } from '../src/systems/items/format';
 import { QUALITY_ORDER, type MaterialsState, type QualityTier } from '../src/systems/materials';
-import { statBlockOf } from '../src/systems/stats';
+import { statBlockOf, type StatsView } from '../src/systems/stats';
+import { statTipLines } from '../src/ui/statTips';
 import { logOf } from './combatHelpers';
 import { ask, makeGame, patch, reads, slice } from './helpers';
 import { setCounters } from './worldHelpers';
@@ -440,5 +440,13 @@ describe('food stats as percents', () => {
     expect(statBlockOf(reads(g)).foodDuration).toBeCloseTo(1.12);
   });
 
-  it.todo('reads the stat tooltip in percents from base to total: `statTipLines` of the old ui/lib/format.ts is not in this build');
+  it('reads the stat tooltip in percents from base to total', () => {
+    const g = newGame(20);
+    expect(statBlockOf(reads(g)).foodDuration).toBeCloseTo(1.12);
+    expect(statTipLines(g.view().systems.stats as StatsView, 'foodDuration')).toEqual([
+      'Base 100%  (Cooking milestones add; read at most 150%)',
+      '+12% — Cooking milestones',
+      'Total 112%',
+    ]);
+  });
 });

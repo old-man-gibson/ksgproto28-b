@@ -9,6 +9,7 @@
  * into the block.
  */
 import { defineSystem, type DerivedReads } from '../../kernel';
+import { publishBreakdown, type PublishedBreakdown } from './breakdown';
 import { ATTRIBUTE_IDS, STAT_KEYS, type AttributeId, type DerivedStats, type StatKey } from './keys';
 import { STATS_PREFIX } from './mods';
 import { computeBlock, tableOf } from './pipeline';
@@ -150,7 +151,18 @@ export interface StatsView {
   formula: Record<AttributeId, number>;
   /** The tags of what is worn and wielded, `unarmed` with bare hands (`hasWieldTag`). */
   tags: string[];
+  /** What the stat tooltips read beyond the block (UI port U5): `statBreakdownOf`, `attrBreakdownOf`. */
+  breakdown: PublishedBreakdown;
 }
+
+/**
+ * The view by the resolver output it was built from. Every value in it is a
+ * function of the modifiers under `stats/`, and the output is the same object
+ * while those are unchanged (kernel decision 32), so a build with a known
+ * output hands back the view of the first build: the breakdown is computed
+ * once per change of the stat modifiers, not once per change of any source.
+ */
+const VIEWS = new WeakMap<Readonly<Record<string, number>>, StatsView>();
 
 const TAG_PREFIX = `${STATS_PREFIX}tag:`;
 
@@ -169,12 +181,24 @@ export default defineSystem<Record<string, never>, StatsView>({
   // `tableOf` reads no applied-modifier list; a monster block is built without one.
   resolve: ({ mods, variant }) => tableOf(computeBlock(mods, variant, false)),
   view: (ctx) => {
+    const out = ctx.resolved(STATS_PREFIX);
+    const kept = VIEWS.get(out);
+    if (kept) return kept;
     const effective = {} as Record<AttributeId, number>;
     const formula = {} as Record<AttributeId, number>;
     for (const a of ATTRIBUTE_IDS) {
       effective[a] = effectiveAttr(ctx, a);
       formula[a] = formulaAttr(ctx, a);
     }
-    return { stats: { ...statBlockOf(ctx) }, attrs: finalAttributes(ctx), effective, formula, tags: tagsOf(ctx.resolved(STATS_PREFIX)) };
+    const built: StatsView = {
+      stats: { ...statBlockOf(ctx) },
+      attrs: finalAttributes(ctx),
+      effective,
+      formula,
+      tags: tagsOf(out),
+      breakdown: publishBreakdown(ctx.modifiers()),
+    };
+    VIEWS.set(out, built);
+    return built;
   },
 });

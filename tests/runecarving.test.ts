@@ -24,7 +24,8 @@
  * Not ported:
  * - The slot roll and `createItem` (ported by `items`, `tests/items.test.ts`).
  * - The save migration v7 to v8: the save here starts at version 1.
- * - The damage stat tooltip lines (`statTipLines`): UI step, `it.todo` below.
+ * - The damage stat tooltip lines: `statTipLines` of `src/ui/statTips.ts`
+ *   over the stats view and the weapon row of the items view (UI port U5).
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Kernel } from '../src/kernel';
@@ -42,6 +43,7 @@ import {
   type CarvedRune,
   type ItemInstance,
   type ItemsState,
+  type ItemsView,
   type RuneContext,
   type RuneDef,
   type RuneRef,
@@ -75,7 +77,8 @@ import {
   type RunecarvingState,
   type RunecarvingView,
 } from '../src/systems/runecarving';
-import { statOf } from '../src/systems/stats';
+import { statOf, type StatsView } from '../src/systems/stats';
+import { statTipLines } from '../src/ui/statTips';
 import { feedOf, hardenFoes, learn, stage } from './combatHelpers';
 import { equip, makeGame, patch, reads, run, slice } from './helpers';
 
@@ -735,7 +738,15 @@ describe('adornment riders are all kept', () => {
     expect(text).toContain('+2 Heat damage');
     expect(text).toContain('+2 Cold damage');
   });
-  it.todo('the damage tooltip lists one "on hit:" line per rider (UI step: `statTipLines`)');
+  it('the damage tooltip lists one "on hit:" line per rider', () => {
+    clearCarvedCache();
+    const g = wieldingIn(fresh(12), swordWith([warmThenChilled]));
+    const weapon = (g.view().systems.items as ItemsView).slots.find((row) => row.slot === 'weapon')!.item!;
+    const tip = statTipLines(g.view().systems.stats as StatsView, 'damage', weapon).filter((l) => l.startsWith('on hit:'));
+    expect(tip).toHaveLength(2);
+    expect(tip.join(' / ')).toContain('Heat');
+    expect(tip.join(' / ')).toContain('Cold');
+  });
 
   it('riders of one type sum, flat and percent kept apart', () => {
     const twoWarm = resolveRune({ patterns: ['pattern_might'], stone, adornments: [at('warm_slime_gel', 'c'), at('warm_slime_gel', 'b')] });

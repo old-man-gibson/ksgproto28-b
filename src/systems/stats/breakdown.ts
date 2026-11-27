@@ -4,7 +4,7 @@
  * old `systems/attributes.ts`.
  */
 import type { Modifier } from '../../kernel';
-import type { AttributeId, StatKey } from './keys';
+import { ATTRIBUTE_IDS, type AttributeId, type StatKey } from './keys';
 import { STATS_PREFIX, type StatMod } from './mods';
 import { baseStats, computeBlock, FOOD_MULT_CAP, PARRY_CAP, RESIST_CAP, type ActiveMod } from './pipeline';
 
@@ -161,6 +161,90 @@ export interface AttrBreakdown {
   endowment?: number;
   /** Present when this attribute is a fused component. */
   fusion?: { partner: AttributeId; partnerValue: number; total: number };
+}
+
+/**
+ * The breakdowns of every stat and attribute as the stats view publishes them
+ * (UI port U5, the stat tooltips): what `statBreakdown` and `attrBreakdown`
+ * need beyond the stat block, from one pass over the collected list.
+ */
+export interface PublishedBreakdown {
+  /** Per stat key or attribute id that any modifier targets: one line per source, adds first (`groupModLines`). */
+  lines: Record<string, BreakdownLine[]>;
+  /** Each attribute's trained base. */
+  trained: Record<AttributeId, number>;
+  /** Endowment's multiplier as a fraction, for each attribute that has one. */
+  endowment: Partial<Record<AttributeId, number>>;
+  /** The fused pairs. */
+  fused: [AttributeId, AttributeId][];
+}
+
+/** `PublishedBreakdown` of a collected list. */
+export function publishBreakdown(collected: readonly Modifier[]): PublishedBreakdown {
+  const block = computeBlock(collected);
+  const byTarget = new Map<string, ActiveMod[]>();
+  for (const m of block.mods) {
+    const list = byTarget.get(m.target);
+    if (list) list.push(m);
+    else byTarget.set(m.target, [m]);
+  }
+  const lines: Record<string, BreakdownLine[]> = {};
+  for (const [target, mods] of byTarget) lines[target] = groupModLines(mods);
+  const trained = {} as Record<AttributeId, number>;
+  const endowment: Partial<Record<AttributeId, number>> = {};
+  for (const a of ATTRIBUTE_IDS) trained[a] = 0;
+  const base = `${STATS_PREFIX}@base:`;
+  const endow = `${STATS_PREFIX}@endowment:`;
+  for (const m of collected as readonly StatMod[]) {
+    if (m.stat.startsWith(base)) trained[m.stat.slice(base.length) as AttributeId] += m.value;
+    else if (m.stat.startsWith(endow)) {
+      const a = m.stat.slice(endow.length) as AttributeId;
+      endowment[a] = (endowment[a] ?? 0) + m.value;
+    }
+  }
+  for (const a of ATTRIBUTE_IDS) if (!((endowment[a] ?? 0) > 0)) delete endowment[a];
+  return { lines, trained, endowment, fused: block.fused.map(([a, b]) => [a, b]) };
+}
+
+/** What the published view holds for the breakdown readers. */
+export interface BreakdownView {
+  stats: Readonly<Record<StatKey, number>>;
+  formula: Readonly<Record<AttributeId, number>>;
+  effective: Readonly<Record<AttributeId, number>>;
+  breakdown: {
+    lines: Readonly<Record<string, readonly Readonly<BreakdownLine>[]>>;
+    trained: Readonly<Record<AttributeId, number>>;
+    endowment: Readonly<Partial<Record<AttributeId, number>>>;
+    /** The fused pairs, two ids each (a published tuple reads as an array). */
+    fused: readonly (readonly AttributeId[])[];
+  };
+}
+
+/** `statBreakdown` read from the published view. */
+export function statBreakdownOf(view: BreakdownView, key: StatKey): StatBreakdown {
+  const base = baseStats((id) => view.formula[id])[key];
+  const lines = (view.breakdown.lines[key] ?? []).map((l) => ({ ...l }));
+  let raw = base + lines.filter((l) => l.op === 'add').reduce((sum, l) => sum + l.value, 0);
+  for (const l of lines) if (l.op === 'mult') raw *= 1 + l.value;
+  const cap = STAT_CAPS[key];
+  return { key, base, baseText: BASE_FORMULA_TEXT[key], lines, total: view.stats[key], capped: cap !== undefined && raw > cap };
+}
+
+/** `attrBreakdown` read from the published view. */
+export function attrBreakdownOf(view: BreakdownView, attr: AttributeId): AttrBreakdown {
+  const result: AttrBreakdown = {
+    trained: view.breakdown.trained[attr],
+    lines: (view.breakdown.lines[attr] ?? []).map((l) => ({ ...l })),
+    effective: view.effective[attr],
+  };
+  const endowment = view.breakdown.endowment[attr];
+  if (endowment !== undefined && endowment > 0) result.endowment = endowment;
+  const pair = view.breakdown.fused.find(([a, b]) => a === attr || b === attr);
+  if (pair) {
+    const partner = pair[0] === attr ? pair[1] : pair[0];
+    result.fusion = { partner, partnerValue: view.effective[partner], total: view.effective[attr] + view.effective[partner] };
+  }
+  return result;
 }
 
 /** Everything contributing to one attribute's effective value. `collected` is `ctx.modifiers()`. */

@@ -44,6 +44,11 @@ const PERCENT_STATS = new Set<string>([
   ...Object.values(RES_STAT_BY_TYPE),
 ]);
 
+/** Whether a stat reads as a percentage (the stat tooltips print its values so). */
+export function isPercentStat(key: string): boolean {
+  return PERCENT_STATS.has(key);
+}
+
 const ATTR_IDS = new Set<string>(['str', 'dex', 'con', 'int', 'wis', 'cha']);
 
 /** Display name of a modifier target: a stat, an attribute, or the key itself. */
