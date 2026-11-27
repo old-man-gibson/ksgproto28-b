@@ -639,3 +639,9 @@ and its branches apply a statue condition (`petrified`, `petrified_rubble`,
 Spec: `tests/facetAbilities.test.ts`, "Basilisk Hide" (old
 `basiliskHide.test.ts` and `basiliskEvolve.test.ts`).
 
+## UI port U2
+
+- `eligibleEncounters` reads the clock only for a line with a `daypart`, on
+  first use. The result is the same; a view that asks about a site with no
+  such line (the Stations row's `stations` view) is not tied to every tick
+  (kernel decision 38).

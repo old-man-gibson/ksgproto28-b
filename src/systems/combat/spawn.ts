@@ -107,11 +107,14 @@ export function registerSiteSky(reader: SiteSkyReader): void {
  * the weather over the site.
  */
 export function eligibleEncounters(ctx: C, site: DeepReadonly<EncounterSite>): DeepReadonly<EncounterLine>[] {
-  const night = naturalDarkness(clockOf(totalTicksOf(ctx.read(clock))).hour) >= 0.5;
+  // The clock is read only for a line with a daypart: a view that asks about a
+  // site with none is not tied to every tick (kernel decision 38).
+  let night: boolean | null = null;
+  const isNight = (): boolean => (night ??= naturalDarkness(clockOf(totalTicksOf(ctx.read(clock))).hour) >= 0.5);
   const counts = ctx.read(counters);
   return site.encounters.filter((e) => {
     if (e.once && counterValue(counts, slainKey(site.id, e.monsterId)) > 0) return false;
-    if (e.daypart && (e.daypart === 'night') !== night) return false;
+    if (e.daypart && (e.daypart === 'night') !== isNight()) return false;
     if (e.sky) {
       if (!siteSky) {
         ctx.skip('combat/encounter', `line "${e.monsterId}" of "${site.id}" needs the sky and no weather system is registered`);
