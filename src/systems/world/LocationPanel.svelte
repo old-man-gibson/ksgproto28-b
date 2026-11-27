@@ -2,6 +2,7 @@
   import Button from '../../ui/components/Button.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
   import combat from '../combat';
+  import RaidTrack from '../combat/RaidTrack.svelte';
   import CloneActivities from '../facet/CloneActivities.svelte';
   import FestivalPanel from '../festival/FestivalPanel.svelte';
   import SeaPanel from '../sea/SeaPanel.svelte';
@@ -54,11 +55,15 @@
 
 <section class="panel" aria-label="Location">
   <div class="card head">
-    <p class="place" data-testid="location-place">
-      <span class="icon" aria-hidden="true">{view.spot.icon}</span>
-      <strong>{view.spot.name}</strong>
-      <span class="dim">{view.spot.region}, {view.spot.area}</span>
-    </p>
+    <div class="place-row">
+      <p class="place" data-testid="location-place">
+        <span class="icon" aria-hidden="true">{view.spot.icon}</span>
+        <strong>{view.spot.name}</strong>
+        <span class="dim">{view.spot.region}, {view.spot.area}</span>
+      </p>
+      <!-- The spot's fight budget, as the old place banner showed it (UI port U4). -->
+      <RaidTrack spot={view.spot.id} />
+    </div>
     <p class="status" role="status" data-testid="location-status">{status}</p>
     <div class="bar" title={barLabel}>
       <div class="fill" style:width={`${Math.round(bar * 100)}%`}></div>
@@ -141,6 +146,19 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+  }
+
+  /* The place line and, on a spot with a fight budget, its raid track at the right. */
+  .place-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .place-row .place {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .dim {

@@ -30,6 +30,7 @@
     type SceneId,
     type StageEvent,
   } from './stage';
+  import RaidTrack from './RaidTrack.svelte';
   import SceneBackdrop from './SceneBackdrop.svelte';
 
   /**
@@ -279,6 +280,7 @@
     <!-- The log says a forced fight once; this stays up for its whole length. -->
     {#if fight.forced}<span class="forced-chip" data-testid="stage-forced">⚔️ No retreat</span>{/if}
     <span class="grow"></span>
+    {#if limit > 0}<RaidTrack spot={place.spot.id} />{/if}
   </div>
 
   <!-- You -->
