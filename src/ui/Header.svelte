@@ -2,6 +2,7 @@
   import gold from '../systems/gold';
   import weather from '../systems/weather';
   import world from '../systems/world';
+  import BonusControl from './BonusControl.svelte';
   import Frame from './components/Frame.svelte';
   import Icon from './components/Icon.svelte';
   import MoonDisc from './components/MoonDisc.svelte';
@@ -50,6 +51,8 @@
       <p class="where" data-testid="header-place">{spot.name}</p>
       <p class="floor">{spot.region} · {spot.area}</p>
     </div>
+
+    <BonusControl />
 
     <button
       bind:this={button}
