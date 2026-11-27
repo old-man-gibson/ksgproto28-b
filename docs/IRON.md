@@ -79,11 +79,16 @@ back. The choice is stored per build mode (`logPlace.svelte.ts`).
 
 | Component | Shows |
 |---|---|
-| `Header.svelte` | place, clock button, weather, gold |
+| `Header.svelte` | place, clock button (time, moons, season), weather chip (the sky over the spot, `still` under a roof; a click opens the feel and the Weathersense prognosis), dark slot (a click opens what the dark costs), gold |
 | `NavBar.svelte` | one tab per section |
-| `Ticker.svelte` | activity; fight or pool state; next open quest objective |
-| `Vitals.svelte` | level, XP, the five pools, the six attributes |
+| `Ticker.svelte` | the status row: the job strip, fight or pool state, the rate chip, next open quest objective |
+| `JobStrip.svelte`, `job.ts` | what the character is doing, the bar of the current cycle and the time left (old `JobStrip.svelte`, `lib/job.ts`) |
+| `RateChip.svelte`, `rates.svelte.ts` | gold earned and kills per minute over the last 600 game ticks (old `lib/rates.svelte.ts`); it reads the counters `gold:earned` and `kills`, so spending does not lower it |
+| `Vitals.svelte` | worn title, level and its card, XP, the five pools with their cards (stamina lock, mana burned), the attack bar, the run's ability cells, the conditions row, the dishes (`RailDishes.svelte`), the attribute chips |
 | `Worn.svelte` | the worn pieces, 3 x 3, with the icon of each piece or the slot's ghost |
+| `CombatStats.svelte`, `statSummary.ts` | the combat stats in four groups with one rough figure each (old sidebar Combat Stats) |
+| `format.ts` | `poolText`: the Vitals box and the status row read the player's pools through it |
+| `panelRequest.svelte.ts` | another panel asks the shell to open a panel, now or on arrival (the map card's bench buttons) |
 | `LogRail.svelte` | the log column: every kept line (`LOG_MAX`), newest first, no times; Fold |
 | `LogList.svelte` | the lines: colour and glyph by kind (`logKinds.ts`, `--log-*` tokens), the cut labels of a folded line in a tip |
 | `LogTicker.svelte` | the folded log: the newest line and the Log button |
@@ -96,6 +101,10 @@ back. The choice is stored per build mode (`logPlace.svelte.ts`).
 Layout rule: every box has a fixed size. Text that outgrows its box is cut
 with an ellipsis. No test covers this. It was checked at 1440 x 900 by
 sampling the boxes of a running fight every 200 ms for 5 seconds: none moved.
+UI port U2 checked it again through a fight with a knockout, a walk and an
+activity cycle (`docs/UI.md` section 6). The left rail scrolls when its
+boxes do not fit; the Combat Stats box is last, so a row that appears in an
+open group moves nothing above it.
 
 ## Navigation
 
@@ -134,19 +143,18 @@ and the moons are not shown ahead of them.
 | 25 | HH:MM |
 
 Data used: `clock` view (`totalTicks`), `skills` view (`timeSense`),
-`weather` view (`kind`, `temp`), `clockOf`, `moonlight` and `moonlightThrough`
-from the clock and weather systems.
+`weather` view (`kind`, `temp`; `chip` and `dark` for the weather chip and
+the dark slot), `clockOf`, `moonlight` and `moonlightThrough` from the clock
+and weather systems.
 
-Not in the published view, so not shown: the weather forecast beyond
-`forecast.now`, the moon lore names (the content has Large, Middle and Small
-only), and any rate of gold or kills per minute.
+Not in the published view, so not shown: the moon lore names (the content
+has Large, Middle and Small only). The weather chip's card shows the
+forecast rows Weathersense opens (UI port U2).
 
 ## Not built
 
 - Pause, 1x and +1s controls: the rebuild has no pause; adding one changes
   the game loop (`game.svelte.ts`) and the offline catch-up.
-- Gold per minute and kills per minute tiles: no rate is published; a rate
-  computed in the UI from gold deltas would count spending.
 - The pack's per-screen layouts (hunt, equipment, skills and so on): the 24
   panels keep their own content and are composed through the rails and the
   title-bar tabs instead.
