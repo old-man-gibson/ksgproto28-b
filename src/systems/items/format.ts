@@ -67,6 +67,23 @@ export function describeMod(mod: ContentMod, level = 0): string {
   return `${sign}${fmt(abs)} ${name}${from}${vs}`;
 }
 
+/**
+ * A pile of modifiers as one line, "+3 Strength, +2% Strength". Same stat and
+ * op combine the way the pipeline combines them: adds sum, mults compound.
+ * '' for an empty list. The old `sumMods`.
+ */
+export function sumMods(mods: readonly ContentMod[]): string {
+  const groups = new Map<string, ContentMod>();
+  for (const mod of mods) {
+    const key = `${mod.stat}|${mod.op}`;
+    const seen = groups.get(key);
+    if (!seen) groups.set(key, { ...mod, perLevel: undefined });
+    else if (mod.op === 'mult') seen.value = (1 + seen.value) * (1 + mod.value) - 1;
+    else seen.value += mod.value;
+  }
+  return [...groups.values()].map((m) => describeMod(m)).join(', ');
+}
+
 /** A requirement in words. */
 export function condText(cond: Condition): string {
   switch (cond.type) {

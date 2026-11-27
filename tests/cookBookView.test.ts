@@ -18,9 +18,9 @@
  *   old case emptied the log first, here the lines after the count before
  *   are read.
  * - "food stats as percents": `describeMod` is `items/format`; the
- *   foodDuration stat is `statBlockOf`. `sumMods` and `statTipLines` of the
- *   old `ui/lib/format.ts` are not in this build: those two assertions are
- *   `it.todo`.
+ *   foodDuration stat is `statBlockOf`; `sumMods` is `items/format` (UI port
+ *   U5). `statTipLines` of the old `ui/lib/format.ts` is not in this build:
+ *   that assertion is `it.todo`.
  */
 import { describe, expect, it } from 'vitest';
 import type { Kernel } from '../src/kernel';
@@ -47,7 +47,7 @@ import {
 } from '../src/systems/cooking';
 import { useConsumable } from '../src/systems/consumables';
 import type { CountersState } from '../src/systems/counters';
-import { describeMod } from '../src/systems/items/format';
+import { describeMod, sumMods } from '../src/systems/items/format';
 import { QUALITY_ORDER, type MaterialsState, type QualityTier } from '../src/systems/materials';
 import { statBlockOf } from '../src/systems/stats';
 import { logOf } from './combatHelpers';
@@ -426,7 +426,14 @@ describe('food stats as percents', () => {
     expect(describeMod({ stat: 'foodPotency', op: 'add', value: 0.05 })).toBe('+5% Food Potency');
   });
 
-  it.todo('reads the milestones together as a sum: `sumMods` of the old ui/lib/format.ts is not in this build');
+  it('reads the milestones together as a sum', () => {
+    expect(
+      sumMods([
+        { stat: 'foodDuration', op: 'add', value: 0.06 },
+        { stat: 'foodDuration', op: 'add', value: 0.06 },
+      ]),
+    ).toBe('+12% Food Duration');
+  });
 
   it('reaches 112% food duration at cooking level 20', () => {
     const g = newGame(20);

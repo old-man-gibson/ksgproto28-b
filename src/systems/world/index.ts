@@ -285,6 +285,8 @@ export interface WorldView {
    */
   rideVerdicts: Record<string, { kind: 'forfeit' | 'refuse' | 'enter'; msg: string }>;
   discoveredCount: number;
+  /** The discovered spots in the order found: the Skills panel's "Trains at" lists in this order (old `trainingSpots`). */
+  discovered: string[];
   /** The drawn map (UI port U1). */
   chart: ChartView;
   /**
@@ -832,6 +834,7 @@ const world = defineSystem<WorldState, WorldView>({
       rides: state.travel ? [] : rideEdges(ctx, state, state.spot).map((e) => ({ to: e.to, ticks: e.ticks, label: e.label ?? '' })),
       tower: state.travel ? null : (towerAt(state.spot)?.id ?? null),
       discoveredCount: state.discovered.length,
+      discovered: [...state.discovered],
       office: officeOf(ctx, state, roadsOf),
       standing: here.encounters?.length ? standingOf(ctx, here) : null,
     };

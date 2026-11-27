@@ -148,6 +148,17 @@ export interface StatsView {
   effective: Record<AttributeId, number>;
   /** Attributes as the stat formulas read them: fused, held to the attribute ceiling (`formulaAttr`). */
   formula: Record<AttributeId, number>;
+  /** The tags of what is worn and wielded, `unarmed` with bare hands (`hasWieldTag`). */
+  tags: string[];
+}
+
+const TAG_PREFIX = `${STATS_PREFIX}tag:`;
+
+/** The wield tags of a resolver output, in key order. */
+function tagsOf(out: Readonly<Record<string, number>>): string[] {
+  const tags: string[] = [];
+  for (const key in out) if (key.startsWith(TAG_PREFIX)) tags.push(key.slice(TAG_PREFIX.length));
+  return tags;
 }
 
 export default defineSystem<Record<string, never>, StatsView>({
@@ -164,6 +175,6 @@ export default defineSystem<Record<string, never>, StatsView>({
       effective[a] = effectiveAttr(ctx, a);
       formula[a] = formulaAttr(ctx, a);
     }
-    return { stats: { ...statBlockOf(ctx) }, attrs: finalAttributes(ctx), effective, formula };
+    return { stats: { ...statBlockOf(ctx) }, attrs: finalAttributes(ctx), effective, formula, tags: tagsOf(ctx.resolved(STATS_PREFIX)) };
   },
 });

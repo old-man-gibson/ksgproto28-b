@@ -544,6 +544,8 @@ export interface SkillNodeView {
   /** null when the skill has no cap. */
   cap: number | null;
   tier: string | null;
+  /** XP banked toward a locked skill's first level (`latentXp`). 0 for a held skill. */
+  latent: number;
   children: SkillNodeView[];
 }
 
@@ -595,6 +597,7 @@ function nodeView(ctx: ReadCtx, node: SkillTreeNode): SkillNodeView {
     xpNeeded: skillXpNeeded(node.def.id, Math.max(1, level)),
     cap: Number.isFinite(cap) ? cap : null,
     tier: held ? skillTierName(node.def.id, level) : null,
+    latent: held ? 0 : latentXp(ctx.read(system), node.def.id),
     children: node.children.map((child) => nodeView(ctx, child)),
   };
 }

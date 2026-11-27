@@ -319,8 +319,13 @@ export function eligibleToLearn(ctx: ReadCtx, def: TechniqueDef): boolean {
  */
 export function techniqueHomeSkill(ctx: Pick<ReadCtx, 'read'>, def: TechniqueDef): string {
   const held = ctx.read(skills).skills;
-  if (def.skill && held[def.skill]) return def.skill;
-  for (const cond of def.unlock ?? []) if (cond.type === 'skill' && cond.id && held[cond.id]) return cond.id;
+  return homeSkillOf(def, (id) => !!held[id]);
+}
+
+/** `techniqueHomeSkill` with the held skills as a test: the Skills panel reads them from the skills view. */
+export function homeSkillOf(def: TechniqueDef, held: (skillId: string) => boolean): string {
+  if (def.skill && held(def.skill)) return def.skill;
+  for (const cond of def.unlock ?? []) if (cond.type === 'skill' && cond.id && held(cond.id)) return cond.id;
   return 'fighting';
 }
 
@@ -1047,6 +1052,8 @@ export interface TechniqueRow {
   forkOpen: boolean;
   forks: { id: string; name: string; icon: string; desc: string }[];
   path: string | null;
+  /** The chosen fork's id (`FORK_ARCHETYPES`), for its icon and words in the Skills panel; null with none. */
+  pathId: string | null;
   /** Why it is or is not about to fire, as one "Label: fact" line. */
   status: string;
   /** The same status as data, for the Combat panel's card (UI port U4). */
@@ -1132,6 +1139,7 @@ function rowOf(ctx: ActionCtx, m: MState, c: CState, def: TechniqueDef, runes: r
       ? forkOptions(def, held, runes).map((f) => ({ id: f.id, name: f.name, icon: f.icon, desc: f.desc ?? '' }))
       : [],
     path: chosenFork(held)?.name ?? null,
+    pathId: chosenFork(held)?.id ?? null,
     status: statusText(state),
     state,
     move: moveText(move),

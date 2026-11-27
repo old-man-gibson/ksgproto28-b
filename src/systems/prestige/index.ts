@@ -240,6 +240,16 @@ export function endowmentBonus(state: State, attr: string): number {
   return bonus;
 }
 
+/** The ids whose bonus is above zero, with the bonus. */
+function bonusesOf(ids: readonly string[], bonus: (id: string) => number): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const id of ids) {
+    const b = bonus(id);
+    if (b > 0) out[id] = b;
+  }
+  return out;
+}
+
 /** Prepared-spell pages and technique slots the legacy adds. Read when the book and the bench are ported (step 3). */
 export function legacyPreparedPages(state: State): number {
   let pages = 0;
@@ -490,6 +500,12 @@ export interface PrestigeView {
   wayfinding: boolean;
   /** The level a run starts at (Head Start). */
   startLevel: number;
+  /** Whether the Foresight boon is held: the next milestone shows at any distance. */
+  foresight: boolean;
+  /** Talent's bonus by skill id, as a fraction (`talentBonus`). Skills with none are absent. */
+  talents: Record<string, number>;
+  /** Endowment's bonus by attribute id, as a fraction (`endowmentBonus`). Attributes with none are absent. */
+  endowments: Record<string, number>;
 }
 
 // ---- the declaration ----
@@ -631,6 +647,9 @@ const system: SystemDef<PrestigeState, PrestigeView> = defineSystem<PrestigeStat
       lastHarvest: state.lastHarvest ? (JSON.parse(JSON.stringify(state.lastHarvest)) as HarvestReport) : null,
       wayfinding: hasWayfinding(state),
       startLevel: startingLevel(state),
+      foresight: hasForesight(state),
+      talents: bonusesOf(Object.keys(state.peakLevels), (id) => talentBonus(state, id)),
+      endowments: bonusesOf(ATTRIBUTE_IDS, (attr) => endowmentBonus(state, attr)),
     };
   },
 });

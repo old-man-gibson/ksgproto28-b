@@ -356,16 +356,29 @@ export function activityXpTags(act: ActivityDef): string[] {
 
 /** Discovered spots with an activity that trains a skill or an attribute. Unlocked crafts only. */
 export function trainingSpots(ctx: Reads, state: State, target: { skill: string } | { attr: AttributeId }): { spot: string; activity: string }[] {
+  return trainingSpotsFrom(state.discovered, target, (act) => craftUnlocked(ctx, act));
+}
+
+/**
+ * `trainingSpots` over a list of discovered spots, with the craft test given:
+ * the Skills panel's "Trains at" reads the spots from the world view's chart
+ * and tests a recipe against the published views.
+ */
+export function trainingSpotsFrom(
+  discovered: readonly string[],
+  target: { skill: string } | { attr: AttributeId },
+  craftOpen: (act: ActivityDef) => boolean,
+): { spot: string; activity: string }[] {
   const def = 'skill' in target ? SKILLS[target.skill] : null;
   if ('skill' in target && !def) return [];
   const trains = (act: ActivityDef) =>
     def ? skillTrainedBy(def, activityXpTags(act)) : act.kind === 'train' && 'attr' in target && (attrXpWeights(act)[target.attr] ?? 0) > 0;
   const out: { spot: string; activity: string }[] = [];
-  for (const spotId of state.discovered) {
+  for (const spotId of discovered) {
     const spot = SPOTS[spotId];
     if (!spot) continue;
     for (const act of spotActivities(spot)) {
-      if (act.kind === 'craft' && !craftUnlocked(ctx, act)) continue;
+      if (act.kind === 'craft' && !craftOpen(act)) continue;
       if (trains(act)) out.push({ spot: spotId, activity: act.id });
     }
   }

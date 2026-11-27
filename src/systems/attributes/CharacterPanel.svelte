@@ -1,11 +1,10 @@
 <script lang="ts">
   import Button from '../../ui/components/Button.svelte';
-  import type { DeepReadonly } from '../../kernel';
   import { send, viewOf } from '../../ui/game.svelte';
   import clock from '../clock';
   import levels from '../levels';
   import resources, { setExerting } from '../resources';
-  import skills, { timeSenseAt, type SkillNodeView } from '../skills';
+  import skills, { timeSenseAt } from '../skills';
   import TimeSenseReadout from '../skills/TimeSenseReadout.svelte';
   import StatusList from '../statuses/StatusList.svelte';
   import superattrs from '../superattrs';
@@ -29,27 +28,6 @@
   const one = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const whole = (value: number) => Math.floor(value).toLocaleString('en-US');
 </script>
-
-{#snippet skillNode(node: DeepReadonly<SkillNodeView>, depth: number)}
-  <li class="skill" style:--depth={depth}>
-    <div class="row">
-      <span class="name">
-        {#if node.state === 'unlocked'}{node.icon} {node.name}{:else}❔ Unknown skill{/if}
-      </span>
-      <span class="num">
-        {#if node.state === 'unlocked'}Lv {node.level}{#if node.cap !== null}&nbsp;/ {node.cap}{/if}{/if}
-      </span>
-    </div>
-    {#if node.state === 'unlocked'}
-      <div class="bar thin" role="presentation">
-        <div class="fill xp" style:width="{share(node.xp, node.xpNeeded)}%"></div>
-      </div>
-    {/if}
-  </li>
-  {#each node.children as child (child.id)}
-    {@render skillNode(child, depth + 1)}
-  {/each}
-{/snippet}
 
 <section class="panel" aria-label="Character">
   <div class="card head">
@@ -108,20 +86,7 @@
       </li>
     {/each}
   </ul>
-
-  <h2>Skills <span class="dim num">{tree.held}</span></h2>
-  {#if tree.categories.length === 0}
-    <p class="card dim empty">No skill yet. A skill appears when an action trains it.</p>
-  {:else}
-    {#each tree.categories as category (category.id)}
-      <h3>{category.icon} {category.name}</h3>
-      <ul class="card list">
-        {#each category.nodes as node (node.id)}
-          {@render skillNode(node, 0)}
-        {/each}
-      </ul>
-    {/each}
-  {/if}
+  <p class="dim">The skill tree and the attributes' training are in the Skills panel.</p>
 </section>
 
 <style>
@@ -132,14 +97,9 @@
     max-width: 36rem;
   }
 
-  h2,
-  h3 {
+  h2 {
     margin: var(--space-2) 0 0;
     font-size: var(--text-lg);
-  }
-
-  h3 {
-    font-size: var(--text-md);
   }
 
   .card {
@@ -265,11 +225,4 @@
     font-size: var(--text-sm);
   }
 
-  .skill {
-    padding-left: calc(var(--depth) * var(--space-4));
-  }
-
-  .empty {
-    margin: 0;
-  }
 </style>
