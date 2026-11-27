@@ -353,6 +353,12 @@ the old buff slot did for a spell and for a defensive form.
   decision 40), the world clock's tick while paused and the game time the
   last Next line took (the old `lastStep`), on a row of its own under the
   feed's title.
+- The stage's lunge on the frame that closes a fight (UI port U4b): the
+  old read the closed fight's bar, emptied by an action and untouched by a
+  condition tick. The frame has no bar then; the stage counts the player's
+  `combat/bar-filled` between two publishes (`onGameEvent` of the page)
+  and passes it as `StageFrame.acted`. A fight a poison or a bleed wins
+  shows no lunge.
 - The tick reads the player's stat block again after a buff-slot active
   ran: a buff or a new position changes it.
 - `statBlockOf` of `stats` builds the stat ids once, not per block: measured

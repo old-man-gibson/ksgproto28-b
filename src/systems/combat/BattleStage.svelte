@@ -1,7 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { PLAYER as PLAYER_ENTITY } from '../../kernel';
   import Tip from '../../ui/components/Tip.svelte';
-  import { game, viewOf } from '../../ui/game.svelte';
+  import { game, onGameEvent, viewOf } from '../../ui/game.svelte';
   import ArtIcon from '../../ui/icons/ArtIcon.svelte';
   import { enemyArtUrl } from '../../ui/licensed';
   import { sceneFor } from '../atlas/plan';
@@ -15,7 +16,7 @@
   import styles from '../styles';
   import weather, { openSkyRegion } from '../weather';
   import world, { SPOTS } from '../world';
-  import combat, { actionShown, POSITION_MODS, restTarget, type EnemyView } from './index';
+  import combat, { actionShown, barFilled, POSITION_MODS, restTarget, type EnemyView } from './index';
   import { nightAt } from '../atlas';
   import {
     anyLineRolls,
@@ -197,6 +198,15 @@
     }
   }
 
+  // The player's bar filled since the last publish: the frame that closes a
+  // fight has no bar to read the lunge from (`StageFrame.acted`).
+  let acted = false;
+  $effect(() =>
+    onGameEvent((event) => {
+      if (event.type === barFilled.type && (event.payload as { entity: string }).entity === PLAYER_ENTITY) acted = true;
+    }),
+  );
+
   // After each publish: compare what stands now with what stood at the last publish.
   $effect(() => {
     void game.view;
@@ -219,12 +229,14 @@
         foes: f.enemies.map((m) => (m ? { entity: m.entity, hp: m.hp, bar: m.bar, icon: m.icon, art: enemyArtUrl(m.art), name: m.name } : null)),
         hp: viewOf(resources).pools.find((p) => p.id === 'hp')?.value ?? 0,
         bar: f.playerBar,
+        acted,
         dodges: c['combat:dodges'] ?? 0,
         limit: lim,
         fights: lim > 0 ? (c[`fights:${w.spot.id}`] ?? 0) : 0,
         lastWon: f.lastFight?.outcome === 'won',
         damage: viewOf(stats).stats.damage,
       });
+      acted = false;
       if (events.length > 0) play(events);
       lastFoes = new Map(f.enemies.flatMap((m) => (m ? [[m.entity, { defId: m.defId, range: m.range }] as const] : [])));
     });

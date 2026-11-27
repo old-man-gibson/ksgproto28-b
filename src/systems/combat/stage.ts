@@ -156,6 +156,11 @@ export interface StageFrame {
   hp: number;
   /** The player's action bar, 0 to 1; 0 with no fight. */
   bar: number;
+  /**
+   * The player's bar filled since the last frame (`combat/bar-filled`): an
+   * action spent it. Read on the frame that closes a fight, which has no bar.
+   */
+  acted: boolean;
   /** The counter `combat:dodges`. */
   dodges: number;
   /** The spot's fight budget, 0 with none. */
@@ -241,15 +246,16 @@ export class StageWatch {
       this.seen.delete(entity);
     }
     // The player, against the fight that stood at the last frame. The blow
-    // that ends a fight closes it in the same tick; a won fight's last bar
-    // was spent, any other end leaves the bar where it stood.
+    // that ends a fight closes it in the same tick, so the frame that shows
+    // the close has no bar: the old read the closed fight's bar, which an
+    // action had emptied and a condition tick had not. Here that is `acted`.
     if (this.last.inFight) {
       if (this.last.hp - f.hp > 0.5) {
         out.push({ kind: 'float', slot: null, amount: this.last.hp - f.hp, style: 'hurt' });
         out.push({ kind: 'pose', actor: PLAYER_ACTOR, pose: 'hit', ms: 260 });
       }
-      const barNow = f.inFight ? f.bar : f.lastWon ? 0 : this.last.bar;
-      if (this.last.bar - barNow > 0.5) out.push({ kind: 'pose', actor: PLAYER_ACTOR, pose: 'lunge', ms: 320 });
+      const lunged = f.inFight ? this.last.bar - f.bar > 0.5 : f.acted;
+      if (lunged) out.push({ kind: 'pose', actor: PLAYER_ACTOR, pose: 'lunge', ms: 320 });
       if (f.dodges > this.last.dodges) out.push({ kind: 'float', slot: null, amount: null, style: 'note' });
     }
     // A nest's budget spent: said once, large.

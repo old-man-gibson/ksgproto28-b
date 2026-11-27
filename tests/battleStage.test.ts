@@ -38,6 +38,7 @@ function frame(over: Partial<StageFrame> = {}): StageFrame {
     foes: [foe('m1', 20), null, null, null, null],
     hp: 50,
     bar: 0.2,
+    acted: false,
     dodges: 0,
     limit: 0,
     fights: 0,
@@ -103,6 +104,28 @@ describe('StageWatch: the old observe', () => {
       { kind: 'pose', actor: PLAYER_ACTOR, pose: 'lunge', ms: 320 },
       { kind: 'float', slot: null, amount: null, style: 'note' },
     ]);
+  });
+
+  it('the frame that closes a fight: a lunge when an action spent the bar, none when a condition tick won it', () => {
+    // The old read the closed fight's bar: emptied by the blow that won,
+    // untouched when a poison or a bleed killed the last foe.
+    const closed = { inFight: false, foes: [null, null, null, null, null], lastWon: true, bar: 0 } as const;
+    const lunges = (out: ReturnType<StageWatch['observe']>) =>
+      out.some((e) => e.kind === 'pose' && e.actor === PLAYER_ACTOR && e.pose === 'lunge');
+    const blow = new StageWatch();
+    blow.observe(frame({ bar: 0.9 }));
+    expect(lunges(blow.observe(frame({ ...closed, acted: true })))).toBe(true);
+    const tick = new StageWatch();
+    tick.observe(frame({ bar: 0.9 }));
+    expect(lunges(tick.observe(frame({ ...closed, acted: false })))).toBe(false);
+    // A knockout in the tick the player acted: the bar was spent, as in the old.
+    const ko = new StageWatch();
+    ko.observe(frame({ bar: 0.9 }));
+    expect(lunges(ko.observe(frame({ ...closed, lastWon: false, acted: true })))).toBe(true);
+    // An open fight reads the bar, not `acted`.
+    const open = new StageWatch();
+    open.observe(frame({ bar: 0.3 }));
+    expect(lunges(open.observe(frame({ bar: 0.4, acted: true })))).toBe(false);
   });
 
   it('nothing is read off the player between fights', () => {
