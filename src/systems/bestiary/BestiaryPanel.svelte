@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { DeepReadonly } from '../../kernel';
   import { viewOf } from '../../ui/game.svelte';
+  import { enemyArtUrl } from '../../ui/licensed';
   import { ITEMS, RUNES } from '../items';
   import { MATERIALS } from '../materials';
   import { MONSTER_TAGS, MONSTERS, monsterTagsOf, TAG_CATEGORIES, TIERS, type MonsterDef, type MonsterTagCategory } from '../monsters';
@@ -211,8 +212,15 @@
             <div class="cards">
               {#each shelf.defs as def (def.id)}
                 {@const e = known.get(def.id)}
-                <button type="button" class="mon" aria-pressed={selectedId === def.id} onclick={() => ((selectedId = def.id), (shownTag = null))}>
-                  <span class="icon">{def.icon}</span>
+                {@const art = enemyArtUrl(def.art)}
+                <button
+                  type="button"
+                  class="mon"
+                  aria-pressed={selectedId === def.id}
+                  data-testid="mon-{def.id}"
+                  onclick={() => ((selectedId = def.id), (shownTag = null))}
+                >
+                  <span class="art">{#if art}<img src={art} alt="" />{:else}<span class="emoji">{def.icon}</span>{/if}</span>
                   <span class="name">{def.name}</span>
                   <span class="num dim">{e?.facts.length ?? 0}/{BESTIARY_FACTS.length}</span>
                 </button>
@@ -228,7 +236,12 @@
         <div class="card"><p class="dim">Select an entry.</p></div>
       {:else}
         {@const def = selected}
-        <div class="card">
+        {@const art = enemyArtUrl(def.art)}
+        <div class="card head">
+          <div class="portrait" data-testid="bestiary-portrait">
+            {#if art}<img src={art} alt={def.name} />{:else}<span class="bigemoji">{def.icon}</span>{/if}
+          </div>
+          <div class="ident">
           <h3>{def.icon} {def.name}</h3>
           <p class="dim">
             Tier: {TIERS[def.tier].name}. Level: {range(profile.levels[0], profile.levels[1])}. Killed: {entry.kills}.
@@ -243,6 +256,7 @@
           <p class="dim taginfo">
             {shownTag ? (MONSTER_TAGS[shownTag]?.desc ?? MONSTER_TAGS[shownTag]?.name ?? shownTag) : 'Tag: select one for its rule.'}
           </p>
+          </div>
         </div>
 
         <div class="grid">
@@ -506,26 +520,83 @@
     text-align: left;
   }
 
+  /* Portrait cards (the old shelf): the art in a box of fixed height, the
+     name in two lines at most, the facts known. The same box holds the emoji
+     when the portrait file is absent. */
   .cards {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
     gap: var(--space-1);
-    padding-left: var(--space-2);
   }
 
   .mon {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: var(--space-2);
-    text-align: left;
+    gap: 2px;
+    padding: var(--space-1);
+    text-align: center;
+  }
+
+  .art {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 54px;
+  }
+
+  .art img {
+    max-width: 100%;
+    max-height: 54px;
+    image-rendering: pixelated;
+  }
+
+  .emoji {
+    font-size: 30px;
+    line-height: 1;
   }
 
   .mon .name {
-    flex: 1;
-    min-width: 0;
+    display: -webkit-box;
+    height: 2.3em;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: var(--text-sm);
+    line-height: 1.15;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .head {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: start;
+  }
+
+  .portrait {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 104px;
+    height: 104px;
+    overflow: hidden;
+  }
+
+  .portrait img {
+    max-width: 100%;
+    max-height: 100%;
+    image-rendering: pixelated;
+  }
+
+  .bigemoji {
+    font-size: 60px;
+    line-height: 1;
+  }
+
+  .ident {
+    min-width: 0;
   }
 
   .detail {
