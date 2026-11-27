@@ -99,6 +99,24 @@ export function visibleBenches(ctx: ReadCtx, spot: Pick<SpotDef, 'benches'>): st
   });
 }
 
+/**
+ * The panel that works each bench: the map card's Open and Go & open open it
+ * (UI port U2). The cooking benches are the Kitchen's; the spelltable is the
+ * Arcane panel's.
+ */
+export const BENCH_PANELS: Readonly<Record<string, string>> = {
+  alchemy: 'alchemy',
+  cooking: 'cooking',
+  grilling: 'cooking',
+  baking: 'cooking',
+  assembling: 'cooking',
+  preparing: 'cooking',
+  forging: 'smithing',
+  mutagens: 'mutagens',
+  runecarving: 'runecarving',
+  spelltable: 'arcane',
+};
+
 /** A bench's icon and name as the room shows it. The spelltable is not a discipline. The old `benchLabel`. */
 export function benchLabel(benchId: string): { icon: string; name: string } {
   if (benchId === 'spelltable') return { icon: '🔮', name: 'Spellcrafting Table' };

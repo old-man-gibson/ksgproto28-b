@@ -286,6 +286,38 @@ export interface WorldView {
   discoveredCount: number;
   /** The drawn map (UI port U1). */
   chart: ChartView;
+  /**
+   * Floor 1's office directory while the character stands in (or walks out
+   * of) an office room, else null (UI port U2; the old `OfficeDirectory.svelte`). `key`: the
+   * office key is held. Per room: `open`, a visible road from here whose
+   * terms hold; `noRetreat`, a forced room not cleared.
+   */
+  office: { key: boolean; rooms: { id: string; name: string; icon: string; here: boolean; open: boolean; noRetreat: boolean }[] } | null;
+}
+
+/** The office directory's rooms, in the old directory's order. */
+const OFFICE_DIRECTORY = ['f1_registry', 'f1_scribe', 'f1_auditor', 'f1_break_room', 'f1_dispatch', 'f1_records', 'f1_reception', 'f1_supplies', 'f1_toll_hall'];
+
+function officeOf(ctx: Reads, state: DeepReadonly<WorldState>, roadsOf: (id: string) => Edge[]): WorldView['office'] {
+  // While walking the spot is the room left, as in the old directory: its buttons are disabled then.
+  if (!OFFICE_ROOMS.includes(state.spot)) return null;
+  const r = conditionReader(ctx);
+  const edges = roadsOf(state.spot);
+  return {
+    key: hasKeyItem(ctx, 'toll_office_key'),
+    rooms: OFFICE_DIRECTORY.map((id) => {
+      const room = SPOTS[id];
+      const edge = edges.find((e) => e.to === id);
+      return {
+        id,
+        name: room.name,
+        icon: room.icon,
+        here: id === state.spot,
+        open: !!edge && conditionsMet(r, (edge.requires ?? []) as Condition[]),
+        noRetreat: !!room.forced && !spotCleared(ctx, room),
+      };
+    }),
+  };
 }
 
 /**
@@ -780,6 +812,7 @@ const world = defineSystem<WorldState, WorldView>({
       rides: state.travel ? [] : rideEdges(ctx, state, state.spot).map((e) => ({ to: e.to, ticks: e.ticks, label: e.label ?? '' })),
       tower: state.travel ? null : (towerAt(state.spot)?.id ?? null),
       discoveredCount: state.discovered.length,
+      office: officeOf(ctx, state, roadsOf),
     };
   },
 });

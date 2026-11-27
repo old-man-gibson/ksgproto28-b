@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { TPS } from '../kernel';
   import clockSystem from '../systems/clock';
   import skills, { timeSenseAt } from '../systems/skills';
   import weather from '../systems/weather';
+  import world from '../systems/world';
   import { overlays } from '../systems/overlays';
   import { panels } from '../systems/panels';
   import Box from './components/Box.svelte';
@@ -19,6 +20,7 @@
   import LogTicker from './LogTicker.svelte';
   import { navSections, pickPanel, sectionOf } from './nav';
   import NavBar from './NavBar.svelte';
+  import { clearPanelRequest, panelRequest } from './panelRequest.svelte';
   import Orrery from './Orrery.svelte';
   import { readSky } from './sky';
   import { setTheme, theme, THEMES, themeLabel, type ThemeName } from './theme.svelte';
@@ -63,6 +65,27 @@
     activeId = systemId;
     lastIn[groupId] = systemId;
   }
+
+  // A panel asked for by another panel (the map card's bench buttons): now,
+  // or when the walk under way ends at the spot asked for. A walk that ends
+  // anywhere else drops it.
+  $effect(() => {
+    const want = panelRequest.panel;
+    if (!want) return;
+    const w = viewOf(world);
+    if (panelRequest.at !== null) {
+      if (w.travel) return;
+      if (w.spot.id !== panelRequest.at) {
+        untrack(clearPanelRequest);
+        return;
+      }
+    }
+    untrack(() => {
+      const target = sections.find((s) => s.panels.some((p) => p.systemId === want));
+      if (target) openPanel(target.group.id, want);
+      clearPanelRequest();
+    });
+  });
 
   async function closeOrrery() {
     orreryOpen = false;

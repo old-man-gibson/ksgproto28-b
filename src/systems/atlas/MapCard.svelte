@@ -19,8 +19,10 @@
     travelTo,
   } from '../world';
   import { DEFAULT_W, PLAN_HEIGHT } from './geom';
-  import atlas, { condsText, nightAt } from './index';
+  import atlas, { BENCH_PANELS, condsText, nightAt } from './index';
+  import { clearPanelRequest, openPanelNow, openPanelOnArrival, queuedOnArrival } from '../../ui/panelRequest.svelte';
   import MapPlan from './MapPlan.svelte';
+  import OfficeDirectory from './OfficeDirectory.svelte';
   import { buildPlan, buildRouteDraw, planThreats, shownFeatures, stableThreats, type RouteLeg } from './plan';
   import {
     journeySpots,
@@ -180,6 +182,11 @@
       areaOverride = null;
     });
   });
+
+  /** Floor 1's office directory: standing in an office room, with that room's plan on show. */
+  const office = $derived(
+    view.office && shownRegion === currentRegion && (!shownArea || shownArea === SPOTS[view.spot.id].areaId) ? view.office : null,
+  );
 
   // ---------- Tiles ----------
 
@@ -421,6 +428,21 @@
     return preview ? buildRouteDraw(plan, preview, legTime, null) : null;
   });
 
+  /** Open a bench's panel: now standing there, else on arrival after the walk there starts. The old `goOpenBench`. */
+  function openBench(spotId: string, bench: string, here: boolean) {
+    const panel = BENCH_PANELS[bench];
+    if (here) openPanelNow(panel);
+    else if (run(travelTo({ to: spotId }))) openPanelOnArrival(panel, spotId, `bench:${bench}`);
+    else return;
+    apply({ type: 'done' });
+  }
+
+  /** The journey already ends at the bench: queue its panel for arrival, as activities queue with On arrival. */
+  function toggleBenchOnArrival(spotId: string, bench: string) {
+    if (queuedOnArrival(spotId, `bench:${bench}`)) clearPanelRequest();
+    else openPanelOnArrival(BENCH_PANELS[bench], spotId, `bench:${bench}`);
+  }
+
   function goDo(spotId: string, activity: string) {
     if (endId === spotId) {
       run(setIntent({ activity: view.travel?.intent === activity ? null : activity }));
@@ -467,6 +489,12 @@
       <div class="route-line" role="status" data-testid="map-route">
         {#if routeLine.head}<span class="route-head">{routeLine.head}</span> {routeLine.rest}{:else}&nbsp;{/if}
       </div>
+      {#if office}
+        <!-- Standing in floor 1's office: the directory of its rooms in the plan's place, at the plan's height. -->
+        <div class="map-wrap" style:height="{plan.frame.h + 2}px">
+          <OfficeDirectory {office} busy={stuck} />
+        </div>
+      {:else}
       <div class="map-wrap" class:tiled bind:clientWidth={wrapW} style:height="{plan.frame.h + 2}px">
         {#if tilemap}
           {#key shownRegion}
@@ -479,6 +507,7 @@
           <div class="map-empty">Nothing on this floor is on the map yet.</div>
         {/if}
       </div>
+      {/if}
     </div>
     {#if sectionView}
       <!-- The section and the picked stop's detail share one row under the plan, so the plan has the column's width. -->
@@ -562,7 +591,9 @@
       {#each c.features as f (f.key)}
         <div class="row">
           <span>{f.icon} {f.label}</span>
-          {#if f.activity}
+          {#if f.bench && BENCH_PANELS[f.bench]}
+            {@render benchButton(c.spot.id, f.bench, c.here, c.journeyEnds, !!r?.legs.length)}
+          {:else if f.activity}
             {@render actButton(c.spot.id, f.activity, c.here, c.journeyEnds, !!r?.legs.length)}
           {:else if !c.here && !c.journeyEnds}
             <button type="button" class="small" disabled={stuck || !r?.legs.length} onclick={() => cardWalk(c.spot.id)}>Go</button>
@@ -582,6 +613,19 @@
     {/if}
   </div>
 {/if}
+
+<!-- A bench: Open here; Go & open elsewhere; On arrival (a toggle) where the journey already ends. -->
+{#snippet benchButton(spotId: string, bench: string, here: boolean, ends: boolean, routed: boolean)}
+  {#if here}
+    <button type="button" class="small" onclick={() => openBench(spotId, bench, true)}>Open</button>
+  {:else if ends}
+    <button type="button" class="small" aria-pressed={queuedOnArrival(spotId, `bench:${bench}`)} onclick={() => toggleBenchOnArrival(spotId, bench)}>
+      On arrival
+    </button>
+  {:else}
+    <button type="button" class="small" disabled={stuck || !routed} onclick={() => openBench(spotId, bench, false)}>Go &amp; open</button>
+  {/if}
+{/snippet}
 
 {#snippet actButton(spotId: string, activity: string, here: boolean, ends: boolean, routed: boolean)}
   {#if here}

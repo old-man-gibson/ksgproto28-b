@@ -51,3 +51,17 @@ step or a stat change does.
 mutagen bench needs the mutagen slice's `unlocked` and `flag:unlock_genes`;
 the runecarving table `flag:unlock_runecarving`; the prep and assembly
 side-benches `flag:unlock_prep`.
+
+## UI port U2
+
+- `BENCH_PANELS`: the panel that works each bench (the cooking benches are
+  the Kitchen's, the spelltable the Arcane panel's). The click card's bench
+  rows have Open (standing there), Go & open (walk, then open the panel on
+  arrival) and On arrival (a toggle where the journey already ends). The
+  request goes through `src/ui/panelRequest.svelte.ts`; the shell opens the
+  panel, and drops the request when the walk ends anywhere else (the old
+  `ui.benchOnArrival`).
+- `OfficeDirectory.svelte`: floor 1's office rooms in the plan's place while
+  the character stands in one (the world view's `office`).
+- `GoButton` takes `children` in place of its label and `mark` (the accent
+  border of the newest station). The Stations row uses both.

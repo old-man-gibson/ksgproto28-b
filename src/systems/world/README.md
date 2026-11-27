@@ -384,3 +384,21 @@ cold and lightning are set in `spellcraft` (`cast.ts`).
   map (`atlas/MapCard.svelte`) is the travel control. While walking, the
   activities card lists the destination's activities as arrival toggles (old
   destination preview).
+
+## UI port U2
+
+- The view's `activity` carries `icon`, `cycle` (the activity has a cycle
+  bar; a hunt has none) and `ticksLeft` (ticks to the end of the cycle at the
+  current fill rate, the old `currentJob`'s time left). The job strip of the
+  status row reads them (`src/ui/job.ts`). The view is built on every tick of
+  a cycle already; this adds no read.
+- The view's `office`: floor 1's office directory while the character stands
+  in (or walks out of) an office room, else null. Each room is `open` when a
+  visible road from the spot underfoot leads to it and its terms hold (the
+  old `OfficeDirectory.svelte`); `noRetreat` marks a forced room not
+  cleared. The map card draws it in the plan's place
+  (`atlas/OfficeDirectory.svelte`). The chart still leaves the roads between
+  office rooms out.
+- The Location panel's knockout return line and its Stay button moved into
+  the Stations row (`stations/StationsRow.svelte`), mounted between the
+  panel's head and the map.
