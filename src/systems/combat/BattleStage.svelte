@@ -27,8 +27,10 @@
     slotsFor,
     StageWatch,
     type FloatKind,
+    type SceneId,
     type StageEvent,
   } from './stage';
+  import SceneBackdrop from './SceneBackdrop.svelte';
 
   /**
    * The fight, drawn: you on the left, the formation on the right in its
@@ -61,6 +63,8 @@
   const now = $derived(viewOf(clock).totalTicks);
 
   const spot = $derived(SPOTS[place.spot.id]);
+  /** The backdrop: the spot's own scene, its area's, or one its tags pick (`sceneFor`). */
+  const scene = $derived((spot ? sceneFor(spot) : 'town') as SceneId);
   const limit = $derived(spot?.fightLimit ?? 0);
   const fightsWon = $derived(limit > 0 ? (counts[`fights:${place.spot.id}`] ?? 0) : 0);
   const cleared = $derived(limit > 0 && fightsWon >= limit);
@@ -267,7 +271,9 @@
   <div class="sprite emoji" role="img" aria-label={name}>{g.body}{#if g.badge}<span class="badge">{g.badge}</span>{/if}</div>
 {/snippet}
 
-<div class="stage" class:fighting={fight.inFight} bind:clientWidth={stageWidth} data-testid="battle-stage" data-scene={spot ? sceneFor(spot) : 'town'}>
+<div class="stage" class:fighting={fight.inFight} bind:clientWidth={stageWidth} data-testid="battle-stage" data-scene={scene}>
+  <SceneBackdrop {scene} />
+
   <div class="hud-top">
     <span class="where">{place.spot.icon} {place.spot.name}</span>
     <!-- The log says a forced fight once; this stays up for its whole length. -->

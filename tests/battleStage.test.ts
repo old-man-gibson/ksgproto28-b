@@ -14,6 +14,7 @@ import {
   PLAYER_ACTOR,
   raidPips,
   scatter,
+  SCENES,
   sizeOf,
   slotsFor,
   StageWatch,
@@ -22,6 +23,7 @@ import {
   type StageFoe,
   type StageFrame,
 } from '../src/systems/combat/stage';
+import { sceneFor } from '../src/systems/atlas/plan';
 import { SPOTS, type WorldView } from '../src/systems/world';
 import { SITES } from './combatHelpers';
 import { makeGame, patch } from './helpers';
@@ -183,6 +185,10 @@ describe('the stage layout', () => {
     if (goblin) expect(glyphOf(goblin.monsterId, '🏹', 'ranged').badge).toBe('🏹');
     expect(glyphOf('forest_rat', '🐀', 'melee')).toEqual({ body: '🐀', badge: null });
     expect(sizeOf('no_such_monster')).toBe(1);
+  });
+
+  it('every spot has a backdrop the stage paints', () => {
+    for (const spot of Object.values(SPOTS)) expect(SCENES, spot.id).toContain(sceneFor(spot));
   });
 
   it('the scatter stream is the old one: the same seed, the same numbers', () => {

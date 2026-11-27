@@ -329,8 +329,9 @@ the old buff slot did for a spell and for a defensive form.
   the clock view, so the view does not read the clock (kernel decision 38).
   The battle stage has a line for it under the foe's bars; the line is
   there with or without a name, so nothing moves.
-- The battle stage (UI port U4): `BattleStage.svelte`, the pure half in
-  `stage.ts` (slot places, the idle line, the raid pips, `StageWatch`: the
+- The battle stage (UI port U4): `BattleStage.svelte`, the painted place
+  behind it (`SceneBackdrop.svelte`, the old one: five scenes picked by
+  `sceneFor` of atlas), the pure half in `stage.ts` (slot places, the idle line, the raid pips, `StageWatch`: the
   frame diff that turns two published views into the stage's motion). The stage reads the combat, resources,
   stats, styles, world, counters and statuses views; the combat view reads
   neither the clock nor the statuses slice. `EnemyView` carries `tier`,
