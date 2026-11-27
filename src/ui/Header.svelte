@@ -313,7 +313,9 @@
     height: 1.5rem;
   }
 
-  /* Reads as a warning, not a readout: it costs something. */
+  /* Reads as a warning, not a readout: it costs something. The text starts
+     at the box's left edge, so the glyph stays put when the label changes at
+     dusk and at dawn ("Gloom", "Dark", "Blind dark"). */
   .dark {
     display: block;
     box-sizing: border-box;
@@ -324,7 +326,7 @@
     color: var(--color-warn);
     font-size: var(--text-sm);
     line-height: 1.25rem;
-    text-align: center;
+    text-align: left;
     white-space: nowrap;
   }
 
