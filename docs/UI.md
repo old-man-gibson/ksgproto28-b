@@ -76,6 +76,10 @@ screenshots.
 
 ### U2 Status strip and header chips
 
+- Left from U0 and U1, also in U2: the map card's Open and Go & open
+  buttons for benches (the map opens another panel); floor 1's office
+  directory roads between office rooms; two text spans in the header clock
+  move during a floor 17 fight; Vitals HP reads one lower than the Ticker.
 - Stations row, job strip, rate chip, header chips (gold, weather, clock
   slot), resource bars, sidebar readouts. Iron's header and left rail cover
   part of the chips and bars.
