@@ -579,6 +579,8 @@ export interface RungView {
   shut: boolean;
   /** The ladder names the floor: reached this run or in a run that ended in a prestige (`floorReached`). */
   reached: boolean;
+  /** Every rung below cleared and the gates met (`floorUnlocked`): a ride may go there. */
+  unlocked: boolean;
   landing: string | null;
   /** The gate of the band and of the floor. Empty for a floor with none. */
   gate: TermView[];
@@ -722,6 +724,7 @@ const ladder = defineSystem<LadderState, LadderView>({
             status: rungStatus(r, floor),
             shut: floorShut(r, floor),
             reached: floorReached(r, floor),
+            unlocked: floorUnlocked(r, floor),
             landing: floor.landing ?? null,
             gate: [...(BANDS[floor.bandId!]?.gate ?? []), ...(floor.gate ?? [])].map(term),
             clear: (floor.clear ?? []).map(term),

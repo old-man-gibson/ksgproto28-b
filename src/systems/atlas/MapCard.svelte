@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack, type Snippet } from 'svelte';
+  import { untrack } from 'svelte';
   import { tileSheetPresent } from '../../ui/licensed';
   import { portal } from '../../ui/portal';
   import { send, viewOf } from '../../ui/game.svelte';
@@ -35,8 +35,23 @@
     type RouteLine,
   } from './route';
   import { CARD_W, cardTab, placeCard, selectionStep, type Box, type CardFocus, type SelectEvent } from './select';
-  import { defaultStackArea, DETAIL_GAP, DETAIL_H, stackAreas, towerOfRegion } from './stops';
+  import festival from '../festival';
+  import { bandIsOpen, disarmRide, mapRequest } from './ladder.svelte';
+  import StopDetail from './StopDetail.svelte';
+  import {
+    defaultStackArea,
+    DETAIL_GAP,
+    DETAIL_H,
+    stackAreas,
+    stopKeyOfArea,
+    stopOf,
+    towerOfRegion,
+    towerSection,
+    type LadderInput,
+    type StopView,
+  } from './stops';
   import TileMap from './TileMap.svelte';
+  import TowerSection from './TowerSection.svelte';
   import { sheetPath, TILEMAPS } from './tilemaps';
 
   /**
@@ -46,18 +61,10 @@
    * box has a fixed height: a route appearing, a walk starting or ending, a
    * fight and a ride move nothing. Port of the old `ui/MapCard.svelte`.
    *
-   * `section` draws the tower section beside the plan and `detail` the stop's
-   * detail under it, in a tower region (`stackTower`).
+   * In a tower region the tower section stands beside the plan and the
+   * picked stop's detail under both; a row click shows that stop's plan and
+   * terms, and the detail's button rides.
    */
-  let {
-    section,
-    detail,
-    shownStop = $bindable(null),
-  }: {
-    section?: Snippet<[{ height: number; pick: (key: string, areaId: string | null) => void; shown: string | null }]>;
-    detail?: Snippet<[{ shown: string | null }]>;
-    shownStop?: string | null;
-  } = $props();
 
   const view = $derived(viewOf(world));
   const chart = $derived(view.chart);
@@ -101,14 +108,44 @@
       (floorId) => rungs.find((r) => r.id === floorId)?.status === 'open',
     );
   });
+  /** The stop whose terms are on show: the row picked, else the stop of the plan on show. */
+  const shownStop = $derived(picked ?? (shownArea ? stopKeyOfArea(shownArea) : null));
+
+  // ---------- The tower section ----------
+
+  const ladderInput = $derived<LadderInput>({
+    ladder: viewOf(ladder),
+    here: view.spot.id,
+    towerHere: view.tower,
+    verdicts: view.rideVerdicts,
+    // The festival view changes on every tick; its lockout is read only while a floor is shut.
+    lockoutLeft: rungs.some((r) => r.shut) ? viewOf(festival).lockoutLeft : 0,
+  });
+  const sectionView = $derived(stackTower ? towerSection(ladderInput, stackTower.id, bandIsOpen) : null);
+  const shownStopView = $derived(sectionView ? stopOf(ladderInput, sectionView, shownStop) : null);
+
+  // The first press of a forfeit means nothing once the attempt is over.
   $effect(() => {
-    shownStop = picked ?? (shownArea ? (FLOOR_BY_AREA.get(shownArea)?.bandId !== undefined ? FLOOR_BY_AREA.get(shownArea)!.id : stopOfHubArea(shownArea)) : null);
+    if (!sectionView?.inFestival) untrack(() => disarmRide());
   });
 
-  function stopOfHubArea(areaId: string): string | null {
-    const hub = rungs.find((r) => r.hub && SPOTS[r.hub.spot]?.areaId === areaId)?.hub;
-    return hub ? `band:${hub.band}` : null;
+  function pickRow(row: StopView) {
+    disarmRide();
+    pickStop(row.key, row.areaId);
   }
+
+  // The Ascent panel's "Show in map": switch to the region asked for.
+  $effect(() => {
+    const region = mapRequest.region;
+    if (!region) return;
+    mapRequest.region = null;
+    untrack(() => {
+      mapOpen = true;
+      picked = null;
+      areaOverride = null;
+      regionOverride = region === currentRegion ? null : region;
+    });
+  });
 
   /** What the title line calls the plan on show: a floor with no place found by its number only. */
   const areaTitle = $derived.by(() => {
@@ -425,7 +462,7 @@
   </div>
 
   {#if mapOpen}
-    <div class="stackpane" class:with-section={!!stackTower && !!section}>
+    <div class="stackpane">
       <!-- One line, always there, so a route appearing never moves the map. -->
       <div class="route-line" role="status" data-testid="map-route">
         {#if routeLine.head}<span class="route-head">{routeLine.head}</span> {routeLine.rest}{:else}&nbsp;{/if}
@@ -442,12 +479,13 @@
           <div class="map-empty">Nothing on this floor is on the map yet.</div>
         {/if}
       </div>
-      {#if stackTower && section}
-        <div class="section-cell">{@render section({ height: plan.frame.h + 2, pick: pickStop, shown: shownStop })}</div>
-      {/if}
     </div>
-    {#if stackTower && detail}
-      {@render detail({ shown: shownStop })}
+    {#if sectionView}
+      <!-- The section and the picked stop's detail share one row under the plan, so the plan has the column's width. -->
+      <div class="lower" style:height="{DETAIL_H}px" style:margin-top="{DETAIL_GAP}px">
+        <TowerSection section={sectionView} height={DETAIL_H} shownKey={shownStop} speed={chart.speed} onpick={pickRow} />
+        <StopDetail stop={shownStopView} here={view.spot.id} travelling={!!chart.journey} blocked={stuck} speed={chart.speed} />
+      </div>
     {/if}
   {:else}
     <!-- Folded map: the roads out of here stay one click away. -->
@@ -636,33 +674,16 @@
     opacity: 0.5;
   }
 
-  /* The route line and the plan, and in a tower region the section beside the plan: one grid in both cases. */
+  /* The route line and the plan. */
   .stackpane {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .stackpane.with-section {
+  .lower {
+    display: grid;
     grid-template-columns: 15rem minmax(0, 1fr);
-    column-gap: var(--space-2);
-  }
-
-  .stackpane.with-section > .route-line {
-    grid-column: 1 / -1;
-    grid-row: 1;
-  }
-
-  .stackpane.with-section > .map-wrap {
-    grid-column: 2;
-    grid-row: 2;
-    min-width: 0;
-  }
-
-  .stackpane.with-section > .section-cell {
-    grid-column: 1;
-    grid-row: 2;
-    align-self: start;
-    min-width: 0;
+    gap: var(--space-2);
   }
 
   /* One fixed height, whether it holds a route or nothing. A long route is cut; the whole of it is read out to a screen reader. */

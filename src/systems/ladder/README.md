@@ -182,4 +182,5 @@ None: this system has no command and no request.
 
 - `RungView.reached` (`floorReached`) and `HubView.known` (`bandKnown`): the
   map's route line prints a refused ride's terms only for a floor the ladder
-  names.
+  names. `RungView.unlocked` (`floorUnlocked`): the map's tower section offers
+  a ride where `world/climb` takes it.

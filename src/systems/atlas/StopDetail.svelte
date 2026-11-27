@@ -1,0 +1,144 @@
+<script lang="ts">
+  import { send } from '../../ui/game.svelte';
+  import { climb, climbHub } from '../world';
+  import { armedKey, pressRide } from './ladder.svelte';
+  import { rideLabel, type StopView } from './stops';
+
+  /**
+   * What the tower section has picked, under the map: the stop's name and
+   * status, its terms (the Ascent panel's lines) and its ride button. The slot
+   * has one height whatever it holds, so picking another stop or a ride
+   * starting moves nothing below it; the row under the plan sets the height.
+ * Port of the old `ui/StopDetail.svelte`.
+   */
+  let {
+    stop,
+    here,
+    travelling,
+    blocked,
+    speed,
+  }: {
+    stop: StopView | null;
+    /** The spot underfoot: an armed forfeit belongs to it. */
+    here: string;
+    travelling: boolean;
+    /** Knocked out, in a forced fight or already riding: the button is held back. */
+    blocked: boolean;
+    speed: number;
+  } = $props();
+
+  let refused = $state<string | null>(null);
+
+  function ride(s: StopView) {
+    if (!s.action || !pressRide(s.action, here, travelling)) return;
+    const target = s.action.target;
+    const result = send('band' in target ? climbHub({ band: target.band }) : climb({ floor: target.floor }));
+    refused = result.ok ? null : (result.reason ?? 'refused');
+  }
+
+  $effect(() => {
+    void stop?.key;
+    refused = null;
+  });
+
+  const title = $derived(!stop ? '' : stop.kind === 'floor' ? `Floor ${stop.number}${stop.name ? ` · ${stop.name}` : ''}` : `${stop.icon} ${stop.name}`);
+</script>
+
+<div class="stop-detail" data-testid="stop-detail">
+  {#if stop}
+    <div class="head">
+      <b class="title">{title}</b>
+      <span class="dim">{stop.word}</span>
+      {#if stop.current}<span class="here">you are here</span>{/if}
+      {#if stop.action}
+        <button
+          type="button"
+          class="ride"
+          class:forfeit={stop.action.kind === 'forfeit'}
+          disabled={blocked}
+          data-testid="stop-ride"
+          onclick={() => ride(stop)}
+        >
+          {rideLabel(stop.action, armedKey(here, travelling) === stop.action.key, speed)}
+        </button>
+      {/if}
+    </div>
+    <div class="terms">
+      <!-- The terms are the teaching: a shut door always says what opens it. -->
+      {#each stop.terms as t, i (i)}
+        <div class:dim={t.dim}>{t.icon ? `${t.icon} ` : ''}{t.text}</div>
+      {/each}
+      {#if stop.note}<div class="dim">{stop.note}</div>{/if}
+      {#if refused}<div class="dim">Not done: {refused}.</div>{/if}
+    </div>
+  {:else}
+    <div class="dim">Pick a floor in the list to see its terms.</div>
+  {/if}
+</div>
+
+<style>
+  .stop-detail {
+    display: flex;
+    height: 100%;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--space-1);
+    box-sizing: border-box;
+    padding: var(--space-1) var(--space-2);
+    overflow: hidden;
+    border: var(--border);
+    background: var(--color-surface);
+    font-size: var(--text-sm);
+  }
+
+  .head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 1.75rem;
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .here {
+    color: var(--map-here);
+  }
+
+  .ride {
+    box-sizing: border-box;
+    height: 1.625rem;
+    margin-left: auto;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    font-family: var(--font-ui);
+    cursor: pointer;
+  }
+
+  .ride.forfeit {
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+  }
+
+  .ride:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  .terms {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .dim {
+    color: var(--color-text-dim);
+  }
+</style>
