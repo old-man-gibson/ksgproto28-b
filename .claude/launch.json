@@ -18,6 +18,17 @@
         "preview"
       ],
       "port": 5601
+    },
+    {
+      "name": "ksgb-dev-5602",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "5602",
+        "--strictPort"
+      ],
+      "port": 5602
     }
   ]
 }
