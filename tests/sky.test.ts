@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { TimeSenseView } from '../src/systems/skills';
 import type { WeatherView } from '../src/systems/weather';
 import { clockOf, describeMoons, describeTimeSense, MOON_ICONS, SENSE_LEVELS, START_TICKS, TICKS_PER_DAY } from '../src/systems/clock';
-import { readSky, UNREAD_TIME } from '../src/ui/sky';
+import { darkLabel, darkLines, readSky, UNREAD_TIME } from '../src/ui/sky';
 
 function senseAt(totalTicks: number, level: number): TimeSenseView | null {
   if (level < 1) return null;
@@ -25,6 +25,8 @@ const sky = (kind: WeatherView['kind'], temp: number | null = -4): WeatherView =
   temp: kind === null ? null : temp,
   darkness: 0,
   forecast: null,
+  chip: null,
+  dark: { factor: 0, darkvision: 0, moon: null },
   skies: {},
 });
 
@@ -92,5 +94,24 @@ describe('the clock as Chronosense reads it', () => {
     expect(r.weather).toBe('No open sky');
     expect(r.moonlightGround).toBeNull();
     expect(r.moonlightAbove).not.toBeNull();
+  });
+});
+
+describe('the dark slot (UI port U2: the old `darkText`)', () => {
+  it('names the dark by bands, and is empty by day', () => {
+    expect(darkLabel(0)).toBeNull();
+    expect(darkLabel(0.2)).toBe('Gloom');
+    expect(darkLabel(0.4)).toBe('Dark');
+    expect(darkLabel(0.84)).toBe('Dark');
+    expect(darkLabel(0.85)).toBe('Blind dark');
+  });
+
+  it('says what the dark costs, what Darkvision buys back and what the moon cuts', () => {
+    expect(darkLines({ factor: 1, darkvision: 0, moon: null })).toEqual(['You are fighting in the dark: −25% dodge, +15% chance of your attacks missing']);
+    const lit = darkLines({ factor: 0.5, darkvision: 10, moon: { lit: 0.5, kind: 'clear' } });
+    expect(lit[0]).toBe('You are fighting in the dark: −13% dodge, +8% chance of your attacks missing · Darkvision 10 is buying it back');
+    expect(lit[1]).toBe('Moonlight: −30% darkness');
+    expect(darkLines({ factor: 1, darkvision: 0, moon: { lit: 0, kind: 'storm' } })[1]).toBe('Moonlight: none (storm)');
+    expect(darkLines({ factor: 1, darkvision: 0, moon: { lit: 0, kind: null } })[1]).toBe('Moonlight: none');
   });
 });

@@ -346,3 +346,15 @@ forge does not call it (as for the ward, sea and festival lints).
 - The view's `skies`: the sky kind over each region that has a place with a
   `sky` encounter line. The map's level badge reads it; the view reads the
   clock already.
+
+## UI port U2
+
+- The view's `chip`: the header's weather chip, the sky of the spot's sky
+  region from `forecastSky` (the old shell's `headerSky`). Under a roof the
+  region is read as sheltered, so the chip shows `still` with the damped
+  temperature where the open-sky `kind` is null. Null with no pin and before
+  the seed is drawn.
+- The view's `dark`: the header's dark slot. `factor` is `darknessFactor`
+  (computed now, as the old header read it), `darkvision` the skill's level
+  and `moon` `moonlightOn`; the last two are read only while `factor` is
+  above 0. The view reads the clock already, so neither adds a rebuild.

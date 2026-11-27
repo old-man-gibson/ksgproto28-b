@@ -29,6 +29,9 @@
  * cases) of `sky.test.ts`, and a case for Weathersense in the exposure tick,
  * in place of three `it.todo`.
  *
+ * UI port U2: the old `openSky.test.ts` "the header weather chip" (2 cases)
+ * in place of the todo of the header chip.
+ *
  * Step 4 port C7: the desert's part of the old `openSky.test.ts` (floors 18
  * to 20 in the open areas, the roofed lists, the open spots and the night
  * spots; "weather changes over 120 days on floor 12 and on floor 18", which
@@ -72,6 +75,7 @@ import {
   firstCalmLine,
   forecastFor,
   FRONT_HOURS,
+  forecastSky,
   FRONT_TICKS,
   frontOfCell,
   HEAT_TRAINS_AT,
@@ -627,7 +631,9 @@ describe('open sky in the tower', () => {
     expect(sunlight(reads(gameAt('ascent_foot', at(3, 12))))).toBeGreaterThan(0);
   });
 
-  it('the view is null exactly where there is no open sky', () => {
+  // 20 s limit since UI port U2: one kernel and one whole view per open spot, 3.0 to 3.3 s
+  // alone on main and on the branch, past 5 s once under the full parallel run.
+  it('the view is null exactly where there is no open sky', { timeout: 20000 }, () => {
     for (const spot of Object.values(SPOTS).filter((s) => OPEN_AREAS.includes(s.areaId))) {
       const kernel = gameAt(spot.id, at(40, 12), undefined, SEED_B);
       const view = kernel.view().systems.weather as WeatherView;
@@ -722,7 +728,50 @@ describe('open sky in the tower', () => {
       expect(moonlightOn(reads(gameAt(id, at(3, 23), undefined, SEED_B))), id).toBeNull();
     }
   });
-  it.todo('the header weather chip shows `still` at a roofed spot (the UI step: `headerSky` of the old shell)');
+  // UI port U2: the old `openSky.test.ts` "the header weather chip". The
+  // old `headerSky` is `forecastSky`; the chip is the weather view's `chip`.
+  it('the header weather chip shows `still` at a roofed spot, the same one floor 1 shows, and the weather at an open one', () => {
+    const inside = ['f5_hollows', 'f6_tunnels', 'f10_quarry', 'f17_cave_hub', 'f19_chamber', 'f19_door'];
+    const open = new Set<string>();
+    for (let d = 1; d < 120; d++) {
+      for (const id of inside) {
+        const sky = forecastSky(SEED_B, id, at(d, 12));
+        expect(sky, id).not.toBeNull();
+        expect(sky!.weather.kind, `${id} day ${d}`).toBe('still');
+        expect(sky!.region.sheltered, id).toBe(true);
+      }
+      // The Ascent's own sky, sheltered or not, is the one the roofed floors read.
+      expect(forecastSky(SEED_B, 'f10_quarry', at(d, 12))!.weather).toEqual(forecastSky(SEED_B, 'f1_landing', at(d, 12))!.weather);
+      open.add(forecastSky(SEED_B, 'f10_artificers_row', at(d, 12))!.weather.kind);
+    }
+    expect(open.has('still')).toBe(false);
+    expect(open.size).toBeGreaterThan(2);
+    // The view publishes that sample: `still` under the roof, where the open-sky `kind` is null.
+    for (const id of ['f10_quarry', 'f10_artificers_row']) {
+      const view = gameAt(id, at(7, 12), undefined, SEED_B).view().systems.weather as WeatherView;
+      const sky = forecastSky(SEED_B, id, at(7, 12))!.weather;
+      expect(view.chip, id).toEqual({ kind: sky.kind, icon: view.chip!.icon, band: sky.band, temp: Math.round(sky.temp) });
+    }
+    const roofed = gameAt('f10_quarry', at(7, 12), undefined, SEED_B).view().systems.weather as WeatherView;
+    expect(roofed.kind).toBeNull();
+    expect(roofed.chip?.kind).toBe('still');
+  });
+
+  it('the chip is roofed exactly where skyKindAt is null', () => {
+    const r = reads(gameAt('f12_landing', at(40, 12), undefined, SEED_B));
+    const towerAreas = Object.values(AREAS).filter((a) => a.regionId === 'the_ascent' || Object.values(FLOORS).some((f) => f.areaId === a.id));
+    let roofed = 0;
+    for (const area of towerAreas) {
+      for (const spot of Object.values(SPOTS).filter((s) => s.areaId === area.id)) {
+        const sky = forecastSky(SEED_B, spot.id, at(40, 12));
+        if (skyKindAt(r, spot.id) === null) {
+          expect(sky?.weather.kind ?? 'still', spot.id).toBe('still');
+          roofed++;
+        } else expect(sky, spot.id).not.toBeNull();
+      }
+    }
+    expect(roofed).toBeGreaterThan(0);
+  });
 });
 
 describe('places and work that radiate', () => {

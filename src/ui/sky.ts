@@ -11,8 +11,9 @@
  */
 import type { DeepReadonly } from '../kernel';
 import { clockOf, formatTime, MOON_PHASE_IDS, moonlight, SENSE_LEVELS } from '../systems/clock';
-import type { TimeSenseView } from '../systems/skills';
-import { moonlightThrough, type WeatherView } from '../systems/weather';
+import { DARK_DODGE_PENALTY, DARK_MISS_CHANCE } from '../systems/combat';
+import { SKILLS, type TimeSenseView } from '../systems/skills';
+import { MOONLIGHT_MAX, MOONLIGHT_THROUGH, moonlightThrough, type WeatherView } from '../systems/weather';
 
 export interface MoonReading {
   id: string;
@@ -49,6 +50,33 @@ export interface SkyReading {
 }
 
 export const UNREAD_TIME = 'Time unknown';
+
+/** The dark slot's label for a darkness factor: bands, so one Darkvision level does not rename it. Null by day. */
+export function darkLabel(factor: number): string | null {
+  if (factor <= 0) return null;
+  return factor >= 0.85 ? 'Blind dark' : factor >= 0.4 ? 'Dark' : 'Gloom';
+}
+
+/** The dark slot's moonlight line; empty where the dark is not the open sky's. Port of the old `moonLine`. */
+export function moonLine(moon: DeepReadonly<WeatherView['dark']['moon']>): string | null {
+  if (!moon) return null;
+  const cut = Math.round(MOONLIGHT_MAX * moon.lit * 100);
+  if (cut > 0) return `Moonlight: −${cut}% darkness`;
+  if (moon.kind && MOONLIGHT_THROUGH[moon.kind] === 0) return `Moonlight: none (${moon.kind})`;
+  return 'Moonlight: none';
+}
+
+/**
+ * What the dark costs now, Darkvision's offset and the moon's, one string per
+ * line. Port of the old `darkText` (`ui/lib/sky.ts`).
+ */
+export function darkLines(dark: DeepReadonly<WeatherView['dark']>): string[] {
+  const dodge = Math.round(DARK_DODGE_PENALTY * dark.factor * 100);
+  const miss = Math.round(DARK_MISS_CHANCE * dark.factor * 100);
+  const seen = dark.darkvision > 0 ? ` · ${SKILLS.darkvision?.name ?? 'Darkvision'} ${dark.darkvision} is buying it back` : '';
+  const moon = moonLine(dark.moon);
+  return [`You are fighting in the dark: −${dodge}% dodge, +${miss}% chance of your attacks missing${seen}`, ...(moon ? [moon] : [])];
+}
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 

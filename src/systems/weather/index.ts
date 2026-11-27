@@ -475,10 +475,31 @@ export interface WeatherView {
   /** What Weathersense reads; null below level 1. */
   forecast: ForecastView | null;
   /**
+   * The header's weather chip (the old shell's `headerSky`, `forecastSky`
+   * here): the sky of the spot's sky region, read as sheltered under a roof,
+   * so a roofed spot shows `still` with the damped temperature. Null where the
+   * region has no atlas pin and before the seed is drawn.
+   */
+  chip: { kind: WeatherKind; icon: string; band: TempBand; temp: number } | null;
+  /**
+   * The header's dark slot. `factor`: the share of the darkness penalties the
+   * player pays now, 0 to 1 (`darknessFactor`). `darkvision`: the skill's
+   * level. `moon`: the moonlight on the player while the dark is the open
+   * night's (`moonlightOn`), read only while `factor` is above 0.
+   */
+  dark: { factor: number; darkvision: number; moon: { lit: number; kind: WeatherKind | null } | null };
+  /**
    * The sky kind over each region that has a place with a `sky` encounter
    * line, by region id (`openSkyRegion`). The map's level badge reads it.
    */
   skies: Record<string, WeatherKind | null>;
+}
+
+/** The header's dark slot (`WeatherView.dark`). */
+function darkNow(ctx: Reads): WeatherView['dark'] {
+  const factor = darknessFactor(ctx);
+  if (factor === 0) return { factor, darkvision: 0, moon: null };
+  return { factor, darkvision: skillLevel(ctx.read(skills), 'darkvision'), moon: moonlightOn(ctx) };
 }
 
 /**
@@ -561,7 +582,10 @@ const weather = defineSystem<WeatherState, WeatherView>({
     const open = region && !region.sheltered && !tags.has('indoor');
     const ticks = totalTicksOf(ctx.read(clock));
     const sample = open && seed !== null ? weatherAt(seed, region, ticks) : null;
+    const header = forecastSky(seed, ctx.read(world).spot, ticks)?.weather ?? null;
     return {
+      chip: header ? { kind: header.kind, icon: WEATHER_ICONS[header.kind], band: header.band, temp: Math.round(header.temp) } : null,
+      dark: darkNow(ctx),
       kind: sample?.kind ?? null,
       icon: sample ? WEATHER_ICONS[sample.kind] : null,
       band: sample ? tempBand(sample.temp) : null,

@@ -1,11 +1,14 @@
 <script lang="ts">
   import gold from '../systems/gold';
+  import weather from '../systems/weather';
   import world from '../systems/world';
   import Frame from './components/Frame.svelte';
   import Icon from './components/Icon.svelte';
   import MoonDisc from './components/MoonDisc.svelte';
+  import Tip from './components/Tip.svelte';
   import { viewOf } from './game.svelte';
-  import type { SkyReading } from './sky';
+  import GlyphText from './icons/GlyphText.svelte';
+  import { darkLabel, darkLines, type SkyReading } from './sky';
   import { theme, themeLabel } from './theme.svelte';
 
   interface Props {
@@ -20,11 +23,20 @@
   let { sky, open, onclock, button = $bindable() }: Props = $props();
 
   // Layout rule: every box here has a fixed size. The clock button is one
-  // width whatever it reads; the gold figure has room for eight digits; text
-  // that outgrows its box is cut with an ellipsis, and the orrery holds the
-  // full reading.
+  // width whatever it reads, and its time has a column of its own width; the
+  // weather chip and the dark slot are as wide as their widest text whether
+  // they show or not; the gold figure has room for nine digits and their
+  // commas. Text that
+  // outgrows its box is cut with an ellipsis; the orrery and the cards hold
+  // the full reading.
   const spot = $derived(viewOf(world).spot);
   const purse = $derived(viewOf(gold).gold);
+  const wx = $derived(viewOf(weather));
+  const chip = $derived(wx.chip);
+  const forecast = $derived(wx.forecast);
+  const dark = $derived(darkLabel(wx.dark.factor));
+
+  const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 </script>
 
 <Frame tag="header" fill="chrome" aria-label="Status">
@@ -50,7 +62,6 @@
       onclick={onclock}
     >
       <span class="time">{sky.time}</span>
-      <span class="weather">{sky.weather}</span>
       <span class="sky">
         {#each sky.moons as moon (moon.id)}
           <MoonDisc phase={moon.phase} size={16} />
@@ -58,6 +69,46 @@
         <span class="season">{sky.season ?? ''}</span>
       </span>
     </button>
+
+    <!-- The weather chip: the sky over the spot, `still` under a roof (the weather view's `chip`).
+         The slot is laid out with or without a sky, so a region with no pin moves nothing. -->
+    <div class="wx" data-testid="header-weather">
+      {#if chip}
+        <Tip block>
+          <span class="wx-chip">
+            <span class="wx-temp"><GlyphText text={chip.icon} /> {chip.temp}°</span>
+            <span class="wx-kind">{capital(chip.kind)}</span>
+          </span>
+          {#snippet tip()}
+            <div class="tip-head"><GlyphText text="{chip.icon} {chip.kind} · feels {chip.band}" /></div>
+            {#if forecast?.prognosis}
+              <div class="tip-sub"><GlyphText text="🌦 Prognosis: {forecast.region}" /></div>
+            {/if}
+            {#each forecast?.rows ?? [] as row (row.label)}
+              <div class="wx-row" class:rough={row.quality === 'rough'}>
+                <span class="wx-when">{row.label}</span>
+                <span><GlyphText text="{row.text}{row.quality === 'rough' ? ' (?)' : ''}" /></span>
+              </div>
+            {/each}
+          {/snippet}
+        </Tip>
+      {/if}
+    </div>
+
+    <!-- The dark: a real combat penalty. The slot is laid out at every hour, empty by day,
+         so nightfall moves nothing. -->
+    <div class="dark-slot" data-testid="header-dark">
+      {#if dark}
+        <Tip block>
+          <span class="dark"><GlyphText text="🌑" /> {dark}</span>
+          {#snippet tip()}
+            {#each darkLines(wx.dark) as line, i (i)}
+              <div class:tip-head={i === 0}>{line}</div>
+            {/each}
+          {/snippet}
+        </Tip>
+      {/if}
+    </div>
 
     <div class="purse" data-testid="header-gold">
       <Icon name="coin" size={24} />
@@ -131,15 +182,17 @@
     color: var(--color-text-dim);
   }
 
+  /* Two rows of fixed height in a box of fixed width: the time on the first,
+     the moons and the season on the second. The time takes the whole first
+     row, so its text never moves anything else. */
   .clock {
     flex: none;
     box-sizing: border-box;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 1.6rem 1.1rem;
-    column-gap: var(--space-2);
     align-items: center;
-    width: 15rem;
+    width: 12rem;
     padding: 0 var(--space-2);
     border: 1px solid transparent;
     border-radius: var(--radius);
@@ -162,31 +215,23 @@
   }
 
   .time {
-    grid-column: 1;
+    overflow: hidden;
     font-family: var(--font-mono);
     font-size: var(--text-lg);
     font-weight: 700;
     line-height: 1.6rem;
     text-align: left;
-    white-space: nowrap;
-  }
-
-  .weather {
-    grid-column: 2;
-    overflow: hidden;
-    font-size: 0.6875rem;
-    color: var(--color-text-dim);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .sky {
-    grid-column: 1 / -1;
     display: flex;
     align-items: center;
     justify-content: flex-end;
     gap: var(--space-1);
     height: 1.1rem;
+    overflow: hidden;
   }
 
   .season {
@@ -196,6 +241,86 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--title-ink);
+    white-space: nowrap;
+  }
+
+  /* As wide as the widest chip ("🌫 -99°" over "Overcast"), present or not. */
+  .wx {
+    flex: none;
+    width: 5.5rem;
+    height: 2.7rem;
+  }
+
+  .wx-chip {
+    display: grid;
+    grid-template-rows: 1.6rem 1.1rem;
+    align-items: center;
+  }
+
+  .wx-temp {
+    overflow: hidden;
+    font-family: var(--font-mono);
+    font-size: var(--text-lg);
+    font-weight: 700;
+    line-height: 1.6rem;
+    white-space: nowrap;
+  }
+
+  .wx-kind {
+    overflow: hidden;
+    font-size: 0.6875rem;
+    line-height: 1.1rem;
+    letter-spacing: 0.08em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--color-text-dim);
+  }
+
+  /* As wide as "🌑 Blind dark", by day too. */
+  .dark-slot {
+    flex: none;
+    width: 7.5rem;
+    height: 1.5rem;
+  }
+
+  /* Reads as a warning, not a readout: it costs something. */
+  .dark {
+    display: block;
+    box-sizing: border-box;
+    overflow: hidden;
+    padding: 1px var(--space-2);
+    border: 1px solid var(--color-warn);
+    border-radius: var(--radius);
+    color: var(--color-warn);
+    font-size: var(--text-sm);
+    line-height: 1.25rem;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .tip-head {
+    font-weight: 600;
+  }
+
+  .tip-sub {
+    margin-top: var(--space-1);
+    color: var(--color-text-dim);
+  }
+
+  .wx-row {
+    display: grid;
+    grid-template-columns: 6.5em minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .wx-when {
+    color: var(--color-text-dim);
+    white-space: nowrap;
+  }
+
+  .wx-row.rough {
+    color: var(--color-text-dim);
   }
 
   .purse {
@@ -207,7 +332,7 @@
   }
 
   .amount {
-    min-width: 8ch;
+    min-width: 11ch;
     font-family: var(--font-mono);
     font-size: var(--text-xl);
     font-variant-numeric: tabular-nums;
@@ -232,7 +357,9 @@
       padding: 0;
     }
 
-    .brand {
+    .brand,
+    .wx,
+    .dark-slot {
       display: none;
     }
 
