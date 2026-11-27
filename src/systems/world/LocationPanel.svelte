@@ -2,13 +2,13 @@
   import Button from '../../ui/components/Button.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
   import combat from '../combat';
-  import knockout, { stayHere } from '../knockout';
   import CloneActivities from '../facet/CloneActivities.svelte';
   import FestivalPanel from '../festival/FestivalPanel.svelte';
   import SeaPanel from '../sea/SeaPanel.svelte';
   import SkyPanel from '../weather/SkyPanel.svelte';
   import AscentPanel from '../atlas/AscentPanel.svelte';
   import MapCard from '../atlas/MapCard.svelte';
+  import StationsRow from '../stations/StationsRow.svelte';
   import world, { cancelPlan, getSpot, selectActivity, setIntent, spotActivities } from './index';
 
   // The Location panel. Layout rule: nothing here changes size or position
@@ -16,7 +16,6 @@
   // progress bar are always present at fixed heights. The lists change only
   // when the character is somewhere else or the player picks a spot.
   const view = $derived(viewOf(world));
-  const ko = $derived(viewOf(knockout));
   const forcedFight = $derived(viewOf(combat).forced);
 
   let lastReason = $state<string | null>(null);
@@ -45,16 +44,6 @@
               : 'Activity: none.',
   );
 
-  const returnLine = $derived(
-    !ko.pending
-      ? 'Knockout return: none.'
-      : ko.pending.phase === 'hold'
-        ? `Knockout return: waiting ${ko.pending.minutesLeft ?? 0} min, then ${ko.pending.target ?? 'nothing'}.`
-        : ko.pending.phase === 'fallback'
-          ? `Knockout return: hunting ${ko.pending.fallback ?? ''} (${ko.pending.wins} ${ko.pending.wins === 1 ? 'win' : 'wins'}), then ${ko.pending.target ?? 'nothing'}.`
-          : `Knockout return: going back to ${ko.pending.target ?? ''}.`,
-  );
-
   // One bar: the leg under way, else the cycle of the activity, else the search of the spot.
   const bar = $derived(view.travel ? view.travel.progress : view.activity && view.activity.progress > 0 ? view.activity.progress : (view.explore?.progress ?? 0));
   const barLabel = $derived(
@@ -75,12 +64,12 @@
       <div class="fill" style:width={`${Math.round(bar * 100)}%`}></div>
       <span class="barlabel">{barLabel}: {Math.round(bar * 100)}%</span>
     </div>
-    <p class="status" data-testid="location-return">{returnLine}</p>
     <div class="row">
-      <Button onclick={() => run(send(stayHere()))} disabled={!ko.pending}>Stay here</Button>
       <Button onclick={() => run(send(cancelPlan()))} disabled={!view.travel || view.travel.legsLeft < 2}>Stop at next halt</Button>
     </div>
   </div>
+
+  <StationsRow />
 
   <MapCard />
 

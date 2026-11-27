@@ -1,0 +1,159 @@
+<script lang="ts">
+  import { send, viewOf } from '../../ui/game.svelte';
+  import GoButton from '../atlas/GoButton.svelte';
+  import { legTime } from '../atlas/route';
+  import { stayHere } from '../knockout';
+  import world from '../world';
+  import stations from './index';
+
+  /**
+   * The Stations row (old docs/NAVIGATION.md section 3.6): the places the
+   * character has worked at, newest first. One click on a station walks (or
+   * rides) there and starts the work on arrival (GoButton, so its disabled
+   * rules apply). With a knockout return in flight the row starts with that
+   * return as one line and the button that ends it, and does not offer the
+   * return's target. Port of the old `ui/StationsRow.svelte`.
+   *
+   * One line of one fixed height in every state, so nothing below it moves
+   * when a station appears, a return starts or a walk begins. A row too long
+   * for the panel scrolls sideways inside itself; the scrollbar's room is
+   * reserved under the buttons.
+   */
+  const view = $derived(viewOf(stations));
+  const chart = $derived(viewOf(world).chart);
+  let refused = $state<string | null>(null);
+
+  function stay() {
+    const result = send(stayHere());
+    refused = result.ok ? null : (result.reason ?? 'refused');
+  }
+
+  // What the row shows: a return, a walk, stations or nothing. When that
+  // changes the row starts from its left end again.
+  let scroller = $state<HTMLElement | null>(null);
+  const mode = $derived(`${view.returnLine ? 'return' : ''}:${view.walking ? 'walk' : view.list.length ? 'list' : 'none'}`);
+  $effect(() => {
+    void mode;
+    if (scroller) scroller.scrollLeft = 0;
+  });
+</script>
+
+<div class="row" role="group" aria-label="Stations" data-testid="stations-row">
+  <div class="scroll" bind:this={scroller}>
+    {#if view.returnLine}
+      <div class="return">
+        <span class="cap">Return</span>
+        <span class="line" data-testid="stations-return">{view.returnLine}</span>
+        <button type="button" class="stay" onclick={stay}>{view.stayLabel}</button>
+      </div>
+    {/if}
+    {#if view.walking}
+      <span class="note">Stations open on arrival.</span>
+    {:else if view.list.length}
+      {#each view.list as st, i (st.spot)}
+        <!-- The newest is "Back"; with a return in flight the row has no "Back", the return owns it. -->
+        {#if i === 0 && !view.returnLine}
+          <span class="cap">Back</span>
+        {:else if i === (view.returnLine ? 0 : 1)}
+          <span class="cap">Stations</span>
+        {/if}
+        {@const at = chart.spots[st.spot]}
+        <span class="item" data-testid="station-{st.spot}">
+          <GoButton spot={st.spot} activity={st.activity} mark={i === 0 && !view.returnLine}>
+            <span class="what">{st.what} · {st.place}</span>
+            <span class="time">{at?.route ? legTime(at.route.ticks) : ''}{at?.noExit ? ' ⚔️' : ''}{at?.route?.oneWay ? ' ⤵' : ''}</span>
+          </GoButton>
+        </span>
+      {/each}
+    {:else if !view.returnLine}
+      <span class="note">No stations. A place where you start work is listed here once you leave it.</span>
+    {/if}
+    {#if refused}<span class="note">Not done: {refused}.</span>{/if}
+  </div>
+</div>
+
+<style>
+  .row {
+    min-width: 0;
+  }
+
+  /* One line in every state. The buttons sit at the top and the room under
+     them holds the scrollbar, whether it shows or not. */
+  .scroll {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: var(--space-2);
+    height: 2.375rem;
+    padding-top: var(--space-1);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+  }
+
+  .cap {
+    flex: none;
+    font-size: 0.6875rem;
+    line-height: 1.625rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-text-dim);
+  }
+
+  /* The return: its caption, its line and its button as one cell, never shrunk for the stations after it. */
+  .return {
+    flex: none;
+    max-width: 100%;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+
+  /* 34 em wide, so the wins and the minutes counting down never move what follows. */
+  .line {
+    flex: 0 1 auto;
+    width: 34em;
+    min-width: 10em;
+    overflow: hidden;
+    color: var(--color-accent);
+    font-size: var(--text-sm);
+    line-height: 1.625rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .stay {
+    flex: none;
+    box-sizing: border-box;
+    height: 1.625rem;
+    padding: 0 var(--space-2);
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  .note {
+    flex: none;
+    color: var(--color-text-dim);
+    font-size: var(--text-sm);
+    line-height: 1.625rem;
+    white-space: nowrap;
+  }
+
+  .item {
+    flex: none;
+  }
+
+  .what {
+    white-space: nowrap;
+  }
+
+  .time {
+    margin-left: var(--space-2);
+    color: var(--color-text-dim);
+  }
+</style>

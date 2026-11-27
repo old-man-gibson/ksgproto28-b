@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { send, viewOf } from '../../ui/game.svelte';
   import combat from '../combat';
   import world, { goAndDoCommand, SPOTS, travelTo } from '../world';
@@ -11,7 +12,16 @@
    * no open route. The label carries the route time and the warning; nothing
    * opens on hover. Port of the old `ui/lib/GoButton.svelte`.
    */
-  let { spot, activity }: { spot: string; activity?: string } = $props();
+  interface Props {
+    spot: string;
+    activity?: string;
+    /** In place of the label (the Stations row): what the button names. The description stays. */
+    children?: Snippet;
+    /** The accent border of the newest station; a disabled button does not keep it. */
+    mark?: boolean;
+  }
+
+  let { spot, activity, children, mark = false }: Props = $props();
 
   const view = $derived(viewOf(world));
   const forced = $derived(viewOf(combat).forced);
@@ -49,13 +59,14 @@
   <button
     type="button"
     class="go"
+    class:mark
     aria-label={description}
     aria-pressed={running}
     disabled={running || (here && !activity) || (!here && (stuck || !route))}
     data-testid={`go-${spot}`}
     onclick={go}
   >
-    {label}
+    {#if children}{@render children()}{:else}{label}{/if}
   </button>
   {#if refused}<span class="refused">Not done: {refused}.</span>{/if}
 </span>
@@ -81,6 +92,10 @@
     font-size: var(--text-sm);
     white-space: nowrap;
     cursor: pointer;
+  }
+
+  .go.mark:not(:disabled) {
+    border-color: var(--color-accent);
   }
 
   .go:disabled {

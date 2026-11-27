@@ -66,7 +66,9 @@
  * every seed, and seed 42 closes the floor 6 gate and floor 6 one tick
  * earlier), and on branch `ui-u1` after UI port U1 (the new slice `atlas`,
  * empty: every state hash, nothing else; the generator, ticks, kills,
- * defeats, levels and gold of every run and John segment are as recorded).
+ * defeats, levels and gold of every run and John segment are as recorded),
+ * and on branch `ui-u2` after UI port U2 (the new slice `stations`, empty:
+ * every state hash, nothing else).
  * A change that only makes the simulation faster leaves every one
  * of them equal. A change to a rule, a formula or content changes them;
  * record them again then, and say why in the commit.
@@ -82,7 +84,7 @@ export const RUN_DIGESTS: Record<RunName, Digest> = {
     'defeats': 0,
     'level': 1,
     'gold': 0,
-    'state': '0f59db64'
+    'state': '384c4e32'
   },
   'poison': {
     'tick': 288000,
@@ -91,7 +93,7 @@ export const RUN_DIGESTS: Record<RunName, Digest> = {
     'defeats': 0,
     'level': 1,
     'gold': 0,
-    'state': '439214f6'
+    'state': '97242bf4'
   },
   'floor1': {
     'tick': 288000,
@@ -100,7 +102,7 @@ export const RUN_DIGESTS: Record<RunName, Digest> = {
     'defeats': 0,
     'level': 9,
     'gold': 33640,
-    'state': 'ab633bae'
+    'state': 'dc28c314'
   },
   'floor6': {
     'tick': 288000,
@@ -109,7 +111,7 @@ export const RUN_DIGESTS: Record<RunName, Digest> = {
     'defeats': 0,
     'level': 26,
     'gold': 1627941,
-    'state': '83fda593'
+    'state': 'dcd8e657'
   },
   'world4': {
     'tick': 288000,
@@ -118,7 +120,7 @@ export const RUN_DIGESTS: Record<RunName, Digest> = {
     'defeats': 4,
     'level': 18,
     'gold': 362864,
-    'state': '01d14433'
+    'state': 'f94535f7'
   },
   'world6': {
     'tick': 288000,
@@ -127,7 +129,7 @@ export const RUN_DIGESTS: Record<RunName, Digest> = {
     'defeats': 0,
     'level': 26,
     'gold': 1627942,
-    'state': 'e30e1135'
+    'state': 'af2bc0f7'
   },
   'worldSea': {
     'tick': 288000,
@@ -136,7 +138,7 @@ export const RUN_DIGESTS: Record<RunName, Digest> = {
     'defeats': 0,
     'level': 43,
     'gold': 3646041,
-    'state': '32a69a0f'
+    'state': 'a1a449d9'
   }
 };
 
@@ -222,7 +224,7 @@ export const JOHN_DIGESTS: Record<number, JohnDigest> = {
       'defeats': 0,
       'level': 1,
       'gold': 0,
-      'state': 'f75a3b8b'
+      'state': 'd74c028d'
     }
   },
   '42': {
@@ -306,7 +308,7 @@ export const JOHN_DIGESTS: Record<number, JohnDigest> = {
       'defeats': 0,
       'level': 1,
       'gold': 0,
-      'state': 'b0e93e4e'
+      'state': '6b31438c'
     }
   },
   '1234': {
@@ -390,7 +392,7 @@ export const JOHN_DIGESTS: Record<number, JohnDigest> = {
       'defeats': 0,
       'level': 1,
       'gold': 0,
-      'state': 'f83f0bfc'
+      'state': 'ea489cce'
     }
   }
 };

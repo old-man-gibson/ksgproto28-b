@@ -41,7 +41,8 @@ describe('go links on the Quests panel', () => {
     const smith = NPCS.master_smith.spotId;
     // The objective "meet the smith" is at the Forges, in the city: a link with its time.
     expect(html).toContain(`data-testid="go-${smith}"`);
-    expect(html).toMatch(new RegExp(`data-testid="go-${smith}"[^>]*>\\s*🥾 Go · \\d+s`));
+    // Svelte's block markers (`<!--[-1-->`) may stand between the tag and the label.
+    expect(html).toMatch(new RegExp(`data-testid="go-${smith}"[^>]*>(?:\\s|<!--[^>]*-->)*🥾 Go · \\d+s`));
     // The giver stands here: a link that says so and is disabled.
     expect(html).toMatch(new RegExp(`disabled[^>]*data-testid="go-${NPCS.warden_of_the_foot.spotId}"|data-testid="go-${NPCS.warden_of_the_foot.spotId}"[^>]*disabled`));
     expect(k.dispatch(travelTo({ to: smith })).ok).toBe(true);
