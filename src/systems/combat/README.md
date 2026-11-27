@@ -348,6 +348,11 @@ the old buff slot did for a spell and for a defensive form.
   (`FightSummary.svelte`, words in `feedText.ts`). The view copies a
   closed ledger once (`ledgerCopy`, keyed by the ledger object), not on
   every tick of a fight.
+- The fight feed's stepper (UI port U4b): Pause and Resume, +1, +1s and
+  Next line, the header's controls (`src/ui/step.ts`, docs/KERNEL.md
+  decision 40), the world clock's tick while paused and the game time the
+  last Next line took (the old `lastStep`), on a row of its own under the
+  feed's title.
 - The tick reads the player's stat block again after a buff-slot active
   ran: a buff or a new position changes it.
 - `statBlockOf` of `stats` builds the stat ids once, not per block: measured

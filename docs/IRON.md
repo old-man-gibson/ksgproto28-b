@@ -153,8 +153,9 @@ forecast rows Weathersense opens (UI port U2).
 
 ## Not built
 
-- Pause, 1x and +1s controls: the rebuild has no pause; adding one changes
-  the game loop (`game.svelte.ts`) and the offline catch-up.
+- Pause, 1x and +1s controls: the old header's Pause, +1, +1s and Next are
+  built since UI port U4b (`src/ui/Transport.svelte`, docs/KERNEL.md
+  decision 40), beside the double speed control.
 - The pack's per-screen layouts (hunt, equipment, skills and so on): the 24
   panels keep their own content and are composed through the rails and the
   title-bar tabs instead.

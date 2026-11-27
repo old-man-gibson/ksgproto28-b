@@ -5,7 +5,7 @@
   import { fmt } from '../systems/items';
   import prestige from '../systems/prestige';
   import Tip from './components/Tip.svelte';
-  import { viewOf } from './game.svelte';
+  import { game, viewOf } from './game.svelte';
   import { RateMeter } from './rates.svelte';
 
   /**
@@ -22,7 +22,7 @@
   const meter = new RateMeter();
   $effect(() => {
     const counts = viewOf(counters).counts;
-    meter.sample(viewOf(clock).totalTicks, counts[GOLD_EARNED] ?? 0, counts.kills ?? 0, viewOf(prestige).count, false);
+    meter.sample(viewOf(clock).totalTicks, counts[GOLD_EARNED] ?? 0, counts.kills ?? 0, viewOf(prestige).count, game.paused);
   });
 
   const ready = $derived(meter.gold !== null && meter.kills !== null);
@@ -39,7 +39,7 @@
         Rate: {fmt(meter.gold!)} gold and {fmt(meter.kills!)} kills per minute over the last 60 s of game time. Not saved.
       </div>
     {:else}
-      <div>Rate: shown after 30 s of game time since load or prestige.</div>
+      <div>Rate: shown after 30 s of unpaused game time since load or prestige.</div>
     {/if}
   {/snippet}
 </Tip>

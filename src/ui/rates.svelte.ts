@@ -4,10 +4,11 @@
  * `ui/lib/rates.svelte.ts`. Memory only: nothing here is saved, and a reload
  * starts an empty window.
  *
- * The window is measured in game ticks. `sample` ignores calls while paused,
- * which kept the old chip at its last figure while the player stepped through
- * a fight. The rebuild has no pause (docs/UI.md section 5): the shell always
- * passes `false`; the argument is kept so the rule stays the old one.
+ * The window is measured in game ticks, so a paused world adds nothing to it.
+ * `sample` ignores calls while paused (`game.paused`, docs/KERNEL.md decision
+ * 40), which keeps the chip at its last figure while the player steps
+ * through a fight. Stepping and then resuming leaves the window intact; the
+ * stepped ticks are in the next sample's counters.
  *
  * The window clears (and starts again from the sample that caused it) when:
  *  - the clock jumped more than `RATE_WINDOW_TICKS` since the last sample

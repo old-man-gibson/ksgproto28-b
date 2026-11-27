@@ -1,5 +1,6 @@
 <script lang="ts">
   import gold from '../systems/gold';
+  import tutorial from '../systems/tutorial';
   import weather from '../systems/weather';
   import world from '../systems/world';
   import BonusControl from './BonusControl.svelte';
@@ -7,10 +8,11 @@
   import Icon from './components/Icon.svelte';
   import MoonDisc from './components/MoonDisc.svelte';
   import Tip from './components/Tip.svelte';
-  import { viewOf } from './game.svelte';
+  import { game, viewOf } from './game.svelte';
   import GlyphText from './icons/GlyphText.svelte';
   import { darkLabel, darkLines, type SkyReading } from './sky';
   import { theme, themeLabel } from './theme.svelte';
+  import Transport from './Transport.svelte';
 
   interface Props {
     sky: SkyReading;
@@ -36,11 +38,16 @@
   const chip = $derived(wx.chip);
   const forecast = $derived(wx.forecast);
   const dark = $derived(darkLabel(wx.dark.factor));
+  // The old header showed the pause and step buttons once the tutorial was
+  // over (`{#if !screen}`, `tutorialScreen` null with no step). The keys
+  // work on floor 0 too.
+  const stepping = $derived(viewOf(tutorial).step === null);
 
   const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 </script>
 
-<Frame tag="header" fill="chrome" aria-label="Status">
+<!-- A paused world shows from any panel: the plain border takes the accent (the old `.layout.paused header`). -->
+<Frame tag="header" fill="chrome" aria-label="Status" style={game.paused ? '--frame-edge: var(--color-accent)' : undefined}>
   <div class="inner">
     <div class="brand">
       <h1>ksgproto28-b</h1>
@@ -52,7 +59,13 @@
       <p class="floor">{spot.region} · {spot.area}</p>
     </div>
 
-    <BonusControl />
+    <!-- The time controls side by side, as the old header's group. -->
+    <div class="time">
+      {#if stepping}
+        <Transport />
+      {/if}
+      <BonusControl />
+    </div>
 
     <button
       bind:this={button}
@@ -160,6 +173,13 @@
   .place {
     flex: 1;
     min-width: 0;
+  }
+
+  .time {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
   }
 
   .where,

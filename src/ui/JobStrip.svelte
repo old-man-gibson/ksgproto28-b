@@ -4,7 +4,7 @@
   import resources from '../systems/resources';
   import world from '../systems/world';
   import Tip from './components/Tip.svelte';
-  import { viewOf } from './game.svelte';
+  import { game, viewOf } from './game.svelte';
   import { currentJob } from './job';
 
   /**
@@ -21,6 +21,9 @@
    *
    * The icon is the job's own emoji: an activity's icon is any emoji, and the
    * other jobs have no drawing.
+   *
+   * While the world is paused the name reads "Paused: <job>" in the accent
+   * (the old strip's `job-paused`), cut by the same ellipsis.
    */
   const job = $derived(
     currentJob({ world: viewOf(world), combat: viewOf(combat), resources: viewOf(resources), benches: viewOf(benches) }),
@@ -30,7 +33,7 @@
 <Tip block>
   <span class="strip" data-testid="job-strip" data-kind={job.kind}>
     <span class="icon" aria-hidden="true">{job.icon}</span>
-    <span class="name">{job.name}</span>
+    <span class="name" class:paused={game.paused}>{game.paused ? 'Paused: ' : ''}{job.name}</span>
     <!-- Drawn in every state: a job without a bar hides it and keeps its slot. -->
     <span class="track" class:none={job.pct === null} role="presentation">
       <span class="fill" style:width="{(job.pct ?? 0) * 100}%"></span>
@@ -72,6 +75,12 @@
     line-height: 1.25rem;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* A paused world is plain from any panel. */
+  .name.paused {
+    color: var(--color-accent);
+    font-weight: 600;
   }
 
   .track {

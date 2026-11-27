@@ -1,8 +1,9 @@
 <script lang="ts">
-  import type { DeepReadonly } from '../../kernel';
+  import { TPS, type DeepReadonly } from '../../kernel';
   import Button from '../../ui/components/Button.svelte';
   import Tip from '../../ui/components/Tip.svelte';
-  import { send, viewOf } from '../../ui/game.svelte';
+  import { game, send, stepTicks, stepToLine, togglePause, viewOf } from '../../ui/game.svelte';
+  import clock from '../clock';
   import log, { renderLine, type DamageReport } from '../log';
   import FightSummary from './FightSummary.svelte';
   import { alignKeys, damageTipLines, tallied } from './feedText';
@@ -13,14 +14,30 @@
    * damage number explains it on a click. An affliction run still going is
    * drawn at the top, updating in place; when it ends it settles onto the
    * line that was newest and travels down with it. Port of the old Combat
-   * panel's Fight Feed: the Last fight button, the notebook and the feed.
-   * The old pause and step buttons are not ported (docs/UI.md section 5).
+   * panel's Fight Feed: the stepper, the Last fight button, the notebook and
+   * the feed.
    *
-   * Layout: the feed is a box of a fixed height that scrolls inside; the
-   * notebook opens on a click.
+   * The stepper reads the fight a line at a time: Pause and Resume, +1, +1s
+   * and Next line, the header's controls (docs/KERNEL.md decision 40). The
+   * pause is the whole world's, so stepping the fight steps everything else
+   * too. While paused it shows the world clock's tick; after a Next line, the
+   * game time that line took (the old `lastStep`).
+   *
+   * Layout: the stepper has a row of its own under the title, its buttons
+   * one width whatever they read, and the tick and the time slots laid out
+   * while empty. The feed is a box of a fixed height that scrolls inside;
+   * the notebook opens on a click.
    */
   const fights = $derived(viewOf(combat));
   const book = $derived(viewOf(log));
+  // Read only while paused: the clock view is new on every tick.
+  const tick = $derived(game.paused ? viewOf(clock).totalTicks : 0);
+  /** Ticks the last Next line of this feed ran, or null before one. */
+  let lastStep = $state<number | null>(null);
+
+  function nextLine(): void {
+    lastStep = stepToLine().ticks;
+  }
 
   // Each line keeps its key while newer lines push in, so a card opened on
   // a line stays on it (`alignKeys`). Plain variables: the last answer.
@@ -76,6 +93,30 @@
           📓 Notebook ({fights.notebook.length})
         </Button>
       {/if}
+    </div>
+    <div class="stepper" role="group" aria-label="Step the fight" data-testid="feed-stepper">
+      <span class="paused" class:shown={game.paused} data-testid="feed-paused">Paused · t{tick}</span>
+      <button
+        type="button"
+        class="pause"
+        class:on={game.paused}
+        aria-pressed={game.paused}
+        data-testid="feed-pause"
+        title="Pause the whole world (Space or P)"
+        onclick={() => togglePause()}
+      >
+        {game.paused ? '▶ Resume' : '⏸ Pause'}
+      </button>
+      <button type="button" data-testid="feed-tick" title="One tick, 100 ms (right arrow)" onclick={() => stepTicks(1)}>+1</button>
+      <button type="button" data-testid="feed-second" title="One second (Shift and right arrow)" onclick={() => stepTicks(TPS)}>
+        +1s
+      </button>
+      <button type="button" class="next" data-testid="feed-next" title="Run on until the fight says something new (N)" onclick={nextLine}>
+        ⏭ Next line
+      </button>
+      <span class="took" title="Game time the last Next line covered" data-testid="feed-took">
+        {lastStep === null ? '' : `+${(lastStep / TPS).toFixed(1)}s`}
+      </span>
     </div>
   </div>
 
@@ -169,6 +210,80 @@
     flex-wrap: wrap;
     gap: var(--space-1);
     margin-left: auto;
+  }
+
+  /* A row of its own, last in the head, of fixed parts: nothing in it moves. */
+  .stepper {
+    order: 3;
+    flex: 1 0 100%;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    height: 1.75rem;
+  }
+
+  .stepper > * {
+    flex: none;
+  }
+
+  .stepper button {
+    box-sizing: border-box;
+    height: 1.75rem;
+    padding: 0;
+    overflow: hidden;
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-sm);
+    white-space: nowrap;
+    cursor: pointer;
+    width: 2.5rem;
+  }
+
+  .stepper button:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .stepper .pause {
+    width: 6rem;
+  }
+
+  .stepper .pause.on {
+    border-color: var(--color-accent);
+    background: var(--pressed-fill);
+    color: var(--pressed-ink);
+  }
+
+  .stepper .next {
+    width: 6.5rem;
+  }
+
+  /* As wide as "Paused · t" and eight digits, laid out while running. */
+  .paused {
+    width: 9rem;
+    overflow: hidden;
+    color: var(--color-accent);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    white-space: nowrap;
+    visibility: hidden;
+  }
+
+  .paused.shown {
+    visibility: visible;
+  }
+
+  /* As wide as "+10.0s", empty before the first Next line. */
+  .took {
+    width: 3.5rem;
+    overflow: hidden;
+    color: var(--color-text-dim);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    white-space: nowrap;
   }
 
   .notebook {

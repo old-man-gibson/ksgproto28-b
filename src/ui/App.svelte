@@ -13,9 +13,10 @@
   import DevLog from './DevLog.svelte';
   import { MODE } from './env';
   import { msToTime } from './format';
-  import { closeOffline, game, setAsideBrokenSave, viewOf } from './game.svelte';
+  import { closeOffline, game, setAsideBrokenSave, stepTicks, stepToLine, togglePause, viewOf } from './game.svelte';
   import Header from './Header.svelte';
   import GlyphText from './icons/GlyphText.svelte';
+  import { transportKey } from './keys';
   import LogDrawer from './LogDrawer.svelte';
   import { logPlace } from './logPlace.svelte';
   import LogRail from './LogRail.svelte';
@@ -102,7 +103,20 @@
   }
 
   const percent = $derived(game.catchUp ? Math.floor((game.catchUp.done / game.catchUp.total) * 100) : 0);
+
+  /** The transport keys (`keys.ts`), on every screen and on floor 0. */
+  function onKey(ev: KeyboardEvent): void {
+    const action = transportKey(ev);
+    if (!action) return;
+    ev.preventDefault();
+    if (action === 'pause') togglePause();
+    else if (action === 'tick') stepTicks(1);
+    else if (action === 'second') stepTicks(TPS);
+    else stepToLine();
+  }
 </script>
+
+<svelte:window onkeydown={onKey} />
 
 <div class="stage" class:folded={logPlace.folded}>
   <div class="area header">

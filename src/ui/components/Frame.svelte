@@ -30,7 +30,8 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
-    border: var(--frame-width) solid var(--color-border);
+    /* `--frame-edge`: a caller's colour for the plain border (the header while paused). */
+    border: var(--frame-width) solid var(--frame-edge, var(--color-border));
     /* The art is drawn 1:1 (16px) over a border that takes less layout (tokens.css). */
     border-image-source: var(--frame-image);
     border-image-slice: 16;
