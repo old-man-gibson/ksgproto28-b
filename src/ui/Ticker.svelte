@@ -2,36 +2,24 @@
   import combat from '../systems/combat';
   import quests from '../systems/quests';
   import resources from '../systems/resources';
-  import world from '../systems/world';
   import Frame from './components/Frame.svelte';
+  import { poolText } from './format';
   import { viewOf } from './game.svelte';
+  import JobStrip from './JobStrip.svelte';
+  import RateChip from './RateChip.svelte';
 
-  // One line of three fixed cells: what the character is doing, the state of
-  // the fight or of the pools, and the next open quest objective. A cell that
+  // One line of four fixed cells: the job strip (what the character is
+  // doing, its bar and the time left), the state of the fight or of the
+  // pools, the rate chip, and the next open quest objective. A cell that
   // outgrows its box is cut with an ellipsis; no cell changes size.
-  const w = $derived(viewOf(world));
   const c = $derived(viewOf(combat));
   const pools = $derived(viewOf(resources).pools);
   const book = $derived(viewOf(quests));
 
+  /** A monster's HP: whole, rounded up, as the Combat panel shows it. */
   const whole = (value: number) => Math.max(0, Math.ceil(value)).toLocaleString('en-US');
 
-  const activity = $derived(
-    w.recovering
-      ? 'Knocked out. Resting.'
-      : w.travel
-        ? `Travelling to ${w.travel.endName}`
-        : c.forced
-          ? 'Forced fight'
-          : c.inFight
-            ? `Fighting at ${c.site?.name ?? 'the site'}`
-            : c.hunting
-              ? `Hunting at ${c.site?.name ?? 'the site'}`
-              : w.activity
-                ? `Activity: ${w.activity.name}`
-                : 'Idle',
-  );
-
+  // The player's pools read through `poolText`, as the Vitals box reads them.
   const status = $derived.by(() => {
     const hp = pools.find((p) => p.id === 'hp');
     const stamina = pools.find((p) => p.id === 'stamina');
@@ -39,10 +27,10 @@
     if (c.inFight && foes.length > 0 && hp) {
       const first = foes[0]!;
       const more = foes.length > 1 ? ` +${foes.length - 1}` : '';
-      return `You ${whole(hp.value)}/${whole(hp.max)} HP · ${first.name} ${whole(first.hp)}/${whole(first.maxHp)}${more}`;
+      return `You ${poolText(hp.value, hp.max)} HP · ${first.name} ${whole(first.hp)}/${whole(first.maxHp)}${more}`;
     }
     if (!hp || !stamina) return '';
-    return `HP ${whole(hp.value)}/${whole(hp.max)} · STA ${whole(stamina.value)}/${whole(stamina.max)}`;
+    return `HP ${poolText(hp.value, hp.max)} · STA ${poolText(stamina.value, stamina.max)}`;
   });
 
   const next = $derived.by(() => {
@@ -56,8 +44,9 @@
 
 <Frame tag="div" fill="chrome" role="group" aria-label="Now" data-testid="ticker">
   <div class="inner">
-    <span class="cell">{activity}</span>
-    <span class="cell num">{status}</span>
+    <span class="cell job"><JobStrip /></span>
+    <span class="cell num" data-testid="ticker-status">{status}</span>
+    <span class="cell rate"><RateChip /></span>
     <span class="cell next">{next}</span>
   </div>
 </Frame>
@@ -65,7 +54,7 @@
 <style>
   .inner {
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 4fr);
+    grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) 15.5rem minmax(0, 3fr);
     gap: var(--space-4);
     align-items: center;
     height: 1.25rem;
@@ -78,6 +67,12 @@
     line-height: 1.25rem;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .job,
+  .rate {
+    display: block;
+    min-width: 0;
   }
 
   .num {
@@ -94,6 +89,7 @@
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     }
 
+    .rate,
     .next {
       display: none;
     }

@@ -39,6 +39,7 @@ import {
 } from './defs';
 import {
   activityCost,
+  activityFillRate,
   ARRIVE_IDLE,
   blockingGate,
   cancelTravelPlan,
@@ -262,7 +263,12 @@ export interface WorldView {
   spot: { id: string; name: string; icon: string; desc: string; area: string; region: string };
   recovering: boolean;
   travel: { to: string; toName: string; endName: string; legsLeft: number; progress: number; secondsLeft: number; intent: string | null } | null;
-  activity: { id: string; name: string; kind: string; progress: number } | null;
+  /**
+   * The activity under way. `cycle`: it has a cycle bar (a hunt has none).
+   * `ticksLeft`: ticks to the end of the cycle at the current fill rate, null
+   * with no cycle or no fill.
+   */
+  activity: { id: string; name: string; icon: string; kind: string; progress: number; cycle: boolean; ticksLeft: number | null } | null;
   activities: ActivityView[];
   explore: { progress: number; gate: string | null } | null;
   /** The areas of the region the character is in, with every spot the map shows. */
@@ -280,6 +286,29 @@ export interface WorldView {
   discoveredCount: number;
   /** The drawn map (UI port U1). */
   chart: ChartView;
+}
+
+/**
+ * The activity under way as the job strip reads it: the share of the cycle
+ * done and the ticks to its end at the current fill rate (the old
+ * `currentJob` activity case).
+ */
+function activityNow(
+  ctx: Reads,
+  state: DeepReadonly<WorldState>,
+  act: ReturnType<typeof currentActivity> & object,
+  cost: number,
+  stats: ReturnType<typeof statBlockOf>,
+): NonNullable<WorldView['activity']> {
+  const base = { id: act.id, name: act.name, icon: act.icon, kind: act.kind };
+  if (cost <= 0) return { ...base, progress: 0, cycle: false, ticksLeft: null };
+  const rate = activityFillRate(ctx, act, stats);
+  return {
+    ...base,
+    progress: Math.min(1, state.activityProgress / cost),
+    cycle: true,
+    ticksLeft: rate > 0 ? Math.max(0, (cost - state.activityProgress) / rate) : null,
+  };
 }
 
 /** The registered rule's verdicts on the rides from where the character stands (old `ladderView` `rideAction`). */
@@ -726,7 +755,7 @@ const world = defineSystem<WorldState, WorldView>({
             intent: state.travelIntent?.activity ?? null,
           }
         : null,
-      activity: act ? { id: act.id, name: act.name, kind: act.kind, progress: cost > 0 ? Math.min(1, state.activityProgress / cost) : 0 } : null,
+      activity: act ? activityNow(ctx, state, act, cost, stats) : null,
       activities: state.travel ? [] : activityViews(ctx, state.spot),
       explore: here.exploreTicks
         ? { progress: exploreProgress(state, here), gate: blockingGate(ctx, state, here)?.desc ?? (blockingGate(ctx, state, here) ? 'Requirement not met.' : null) }
