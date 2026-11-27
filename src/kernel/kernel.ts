@@ -81,7 +81,9 @@ export interface Kernel {
   /**
    * Advance game time by `count` ticks (default 1). A tick asked while a
    * system's `playHold` holds runs that system's `held` instead and leaves
-   * the tick number as it was (decision 36).
+   * the tick number as it was (decision 36). A tick that ran may run a second
+   * one at once when a system's `secondTick` says so (decision 39): the tick
+   * number then moves by two.
    */
   tick(count?: number): void;
   view(): PublishedView;
@@ -120,13 +122,16 @@ export interface Kernel {
    * whose `catchUpHold.holds` is true stops it; its `held` runs with
    * `ticksLeft` and its events drain. Answers that system's id, or null when
    * nothing holds. Asks only the systems that declare the field.
+   * `beforeHeld` runs with the holder's id after the ask and before `held`
+   * (decision 39: the catch-up result can carry what stood at the stop).
    */
-  catchUpHeld(ticksLeft: number): string | null;
+  catchUpHeld(ticksLeft: number, beforeHeld?: (heldBy: string) => void): string | null;
   /**
    * One tick that does not ask the play holds (decision 36). For
    * `runHeadless` with `hold`, which has asked `catchUpHeld` for this tick:
    * a system that holds play also declares `catchUpHold` with the same
-   * `holds` (`defineSystem` checks), so one ask per tick covers both.
+   * `holds` (`defineSystem` checks), so one ask per tick covers both. The
+   * second tick is asked after it as after any tick (decision 39).
    */
   tickAfterHolds(): void;
 }
@@ -411,6 +416,12 @@ export function createKernel(options: KernelOptions): Kernel {
     }
   }
 
+  // The second tick (decision 39): the one system that may ask for it.
+  const doublers = systems.filter((system) => system.secondTick);
+  if (doublers.length > 1)
+    throw new Error(`more than one system declares secondTick: ${doublers.map((s) => s.id).join(', ')}`);
+  const doubler = doublers.length === 1 ? { ask: doublers[0].secondTick!, ctx: contexts.get(doublers[0].id)! } : null;
+
   /** A held tick: the holder's `held` runs and drains in place of the tick. */
   function runHeld(h: PlayHolder): void {
     h.hold.held(h.ctx);
@@ -447,6 +458,21 @@ export function createKernel(options: KernelOptions): Kernel {
     }
     state.kernel.tick++;
     if (holdsDirty) settleHolds();
+  }
+
+  /**
+   * A tick that runs the systems, then the second tick when the doubler asks
+   * for it (decision 39). The second tick runs whatever the first left the
+   * play holds at, as the old second `advance` did, and asks for no third.
+   */
+  function advance(): void {
+    tickOnce();
+    if (doubler === null || !doubler.ask(doubler.ctx)) return;
+    if (queue.length > 0) {
+      drain();
+      if (runEnding) settleRun();
+    }
+    tickOnce();
   }
 
   function buildState(input: unknown): { state: KernelState; warnings: string[] } {
@@ -524,7 +550,7 @@ export function createKernel(options: KernelOptions): Kernel {
     tick(count = 1) {
       // The kept answers (decision 36): nothing is asked here.
       for (let i = 0; i < count; i++) {
-        if (heldBy === null) tickOnce();
+        if (heldBy === null) advance();
         else runHeld(heldBy);
       }
     },
@@ -575,13 +601,14 @@ export function createKernel(options: KernelOptions): Kernel {
     },
 
     tickAfterHolds() {
-      tickOnce();
+      advance();
     },
 
-    catchUpHeld(ticksLeft) {
+    catchUpHeld(ticksLeft, beforeHeld) {
       for (let i = 0; i < holders.length; i++) {
         const h = holders[i];
         if (!(h.play ? h.play.on : h.hold.holds(h.ctx))) continue;
+        beforeHeld?.(h.id);
         h.hold.held(h.ctx, ticksLeft);
         drain();
         if (runEnding) settleRun();

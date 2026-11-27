@@ -2,6 +2,7 @@
  * Headless runner. Runs a kernel for N ticks with a list of commands and no
  * DOM. Tests, balance measurement and offline catch-up all use this path.
  */
+import type { Json } from './json';
 import { createKernel, type Kernel } from './kernel';
 import type { SaveEnvelope } from './save';
 import type { AnySystem, Command, CommandResult } from './system';
@@ -25,6 +26,11 @@ export interface RunOptions {
    * the catch-up ask covers (decision 36). Set by `catchUp` only.
    */
   hold?: boolean;
+  /**
+   * With `hold`: runs once with the holder's id when a catch-up hold stops
+   * the run, after the ask and before the holder's `held` (decision 39).
+   */
+  beforeHeld?: (heldBy: string) => void;
 }
 
 export interface RunResult {
@@ -53,7 +59,7 @@ export function runHeadless(kernel: Kernel, options: RunOptions): RunResult {
     runDue(done);
     if (hold) {
       // The rest is the holding system's to account for; later commands do not run.
-      const heldBy = kernel.catchUpHeld(ticks - done);
+      const heldBy = kernel.catchUpHeld(ticks - done, options.beforeHeld);
       if (heldBy !== null) return { ticks: done, results, heldBy };
       // That ask covered the play holds too (decision 36): one ask per tick.
       kernel.tickAfterHolds();
@@ -74,19 +80,50 @@ export interface CatchUpInput {
   /** Wall-clock time to stamp on the returned envelope. */
   now: number;
   onProgress?: (done: number) => void;
+  /**
+   * Runs once when a catch-up hold stops the run, before the holder's `held`
+   * (decision 39). What it returns is the result's `atHold`: the offline
+   * summary reads the bonus bank there, before the festival's hold banks the
+   * ticks not run.
+   */
+  atHold?: (kernel: Kernel, heldBy: string) => Json;
+}
+
+/** What a catch-up did, beside the new state. Plain JSON. */
+export interface CatchUpResult {
+  envelope: SaveEnvelope;
+  /** Ticks run. Fewer than asked when a catch-up hold stopped the run. */
+  ticks: number;
+  /** The system whose catch-up hold stopped the run, or null. */
+  heldBy: string | null;
+  /** What `atHold` returned, or null when no hold stopped the run or no `atHold` was given. */
+  atHold: Json | null;
 }
 
 /**
  * Offline catch-up: load an envelope into a new kernel, run it, return the
- * new envelope. It takes and returns plain JSON, so it runs the same in a Web
- * Worker, in a test and on the main thread. Throws when the envelope does not
- * load.
+ * new envelope and what the run did. It takes and returns plain JSON, so it
+ * runs the same in a Web Worker, in a test and on the main thread. Throws
+ * when the envelope does not load.
  */
-export function catchUp(input: CatchUpInput): SaveEnvelope {
+export function catchUpRun(input: CatchUpInput): CatchUpResult {
   // Content was validated when the calling kernel was created.
   const kernel = createKernel({ systems: input.systems, validateContent: false, catchingUp: true });
   const loaded = kernel.load(input.envelope);
   if (!loaded.ok) throw new Error(`catch-up could not load the state: ${loaded.error}`);
-  runHeadless(kernel, { ticks: input.ticks, commands: input.commands, onProgress: input.onProgress, hold: true });
-  return kernel.save(input.now);
+  let atHold: Json | null = null;
+  const probe = input.atHold;
+  const run = runHeadless(kernel, {
+    ticks: input.ticks,
+    commands: input.commands,
+    onProgress: input.onProgress,
+    hold: true,
+    beforeHeld: probe ? (heldBy) => (atHold = probe(kernel, heldBy)) : undefined,
+  });
+  return { envelope: kernel.save(input.now), ticks: run.ticks, heldBy: run.heldBy ?? null, atHold };
+}
+
+/** `catchUpRun`, the new envelope only. */
+export function catchUp(input: CatchUpInput): SaveEnvelope {
+  return catchUpRun(input).envelope;
 }

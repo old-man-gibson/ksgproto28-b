@@ -44,6 +44,7 @@ slice type.
 | `newRun(ctx, previous)` | Optional. Runs after a new run replaced every slice (decision 30). `previous(system)` reads a slice as the old run left it. |
 | `catchUpHold` | Optional. `{ holds(ctx), held(ctx, ticksLeft) }`: stops offline catch-up while it holds (decision 35). A system that also holds play is not asked: catch-up reads the kept play-hold answer. |
 | `playHold` | Optional. `{ holds(ctx), held(ctx) }`: holds play; a tick while it holds runs `held` instead and leaves the tick number as it was. The kernel keeps the answer of `holds` and asks again after `ctx.holdChanged()`, a load, a reset and a new run (decision 36). |
+| `secondTick(ctx)` | Optional. Asked after each tick that ran the systems, in play and in catch-up; true runs one more tick at once, which asks no play hold and no second tick. May write the own slice. At most one system (decision 39). |
 
 `defineSystem` throws on a bad id, a missing or extra migration step, and a
 stat, source, command or request outside the system's namespace.
@@ -257,7 +258,10 @@ An answer returns copies, never a reference into its slice.
   the start of the run.
 - `catchUp({ systems, envelope, ticks, commands, now })` loads an envelope
   into a new kernel, runs it with `runHeadless`, and returns the new envelope.
-  JSON in, JSON out.
+  JSON in, JSON out. `catchUpRun` takes the same input and returns the
+  envelope with the ticks run, the system whose catch-up hold stopped the
+  run, and what an `atHold` probe read at that stop, before the holder's
+  `held` (decision 39).
 - `catchUp` creates its kernel with `catchingUp: true`: `ctx.catchingUp`
   is true in every handler of that run and false in every other kernel
   (decision 34).
@@ -953,3 +957,36 @@ point. Each took the simpler option.
     publish; (b) a `viewKey` each system declares: a missing input is a
     stale view with no check; (c) publish fewer times a second: the bars
     would move in steps.
+
+39. **Second tick (UI step port U3, the double speed control).** The old
+    `Game.tick` spent banked idle time: after `advance`, while spending was
+    on, the bank held a tick and the character was not idle, it took one
+    tick from the bank and ran a second whole `advance`, clock included,
+    with no hold check. Offline catch-up called the same `Game.tick`, so it
+    doubled too. A system declares `secondTick(ctx): boolean`; the kernel
+    asks it after each tick that ran the systems (`tick` and
+    `tickAfterHolds`), never after a held tick, and on true runs one more
+    tick at once. That tick asks no play hold and no second tick. The answer
+    may write the system's own slice: the bank pays before the tick runs.
+    At most one system declares it (`createKernel` throws otherwise); the
+    one is `bonus`. A run of `tick(n)` can therefore move the tick number by
+    up to `2n`.
+    The second tick runs every tick hook, `prestige`'s at -200 too. The old
+    second `advance` did not check the automatic prestige, so a stronghold
+    wave held in the first of two ticks ends the run one tick sooner here.
+    The same port adds `catchUpRun` (section 8): the offline summary's
+    festival line says how much of the skipped time the bank took, which
+    needs the bank right before the festival's catch-up hold banks it.
+    `catchUpHeld(ticksLeft, beforeHeld)` runs `beforeHeld` with the holder's
+    id after the ask and before `held`; `runHeadless` passes its option
+    `beforeHeld`; `catchUpRun` runs the input's `atHold(kernel, heldBy)`
+    there and returns its answer as `atHold`. `catchUp` is `catchUpRun`'s
+    envelope.
+    Alternatives: (a) the page's frame loop runs the second tick: catch-up
+    (`runHeadless` in the worker) would not double, which the old build
+    did; (b) the bonus system's tick runs the other systems: a system
+    cannot tick the kernel; (c) the festival hold logs what the bank took:
+    a log line the old build did not write, and the hold would need the
+    bank's answer.
+    `tests/secondTick.test.ts` (toy systems), `tests/navigation.test.ts`
+    and `tests/wards.test.ts` (the old cases), `tests/offlineSummary.test.ts`.

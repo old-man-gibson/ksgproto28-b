@@ -291,6 +291,14 @@ export interface SystemDef<S, V = unknown> {
    * the same kept answer and runs that `held` with the ticks left.
    */
   playHold?: PlayHold<S>;
+  /**
+   * Asked after each tick that ran the systems, in play and in catch-up, and
+   * not after a held tick (decision 39). True runs one more tick at once.
+   * That tick asks no play hold and no second tick. The answer may write the
+   * system's own slice: what the second tick costs is paid before it runs.
+   * At most one system declares it.
+   */
+  secondTick?(ctx: Ctx<S>): boolean;
 }
 
 /** A system's hold on offline catch-up (decision 35). */

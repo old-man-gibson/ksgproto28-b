@@ -1,7 +1,9 @@
 # bonus
 
-Banked idle time. Port of the bank half of the old `systems/bonustime.ts`
-(64 lines). Step 4 port C2 (docs/CONTENT.md section 5.3, decision Q4).
+Banked idle time, spent as double speed. Port of the old
+`systems/bonustime.ts` (64 lines). The bank: step 4 port C2
+(docs/CONTENT.md section 5.3, decision Q4). Spending: UI step port U3
+(docs/UI.md).
 
 ## What it does
 
@@ -25,28 +27,36 @@ Banked idle time. Port of the bank half of the old `systems/bonustime.ts`
   festival time away: since step 4 port C4 the festival's catch-up hold
   banks the ticks a catch-up did not run (kernel decision 35).
 
-Slice version 1: `{ banked }`. Fixture `tests/fixtures/bonus/v1.json`. No
-modifier source, no content, no command.
+## Spending
 
-## Not ported: spending (the UI step)
+- `bonus/set-spending` (command, `{ on }`): spend the bank as double speed,
+  or stop. The old `setBonusSpending`. Off on a new save and on every new
+  run (the old prestige built a new state); saved.
+- `secondTick` (kernel decision 39): asked after each tick that ran the
+  systems. While spending is on, the bank holds a tick and the character is
+  not idle after that tick, one tick is taken from the bank and the kernel
+  runs a second whole tick at once, clock included. The old `Game.tick`:
+  `spendsBonusTick` after `advance`, then `banked -= 1` and a second
+  `advance`. An idle tick is never doubled. A held tick (the dare, an
+  evolution) runs no system and is not asked. Catch-up asks the same: in the
+  old build `catchUpTicks` called the same `Game.tick`.
+- The second tick asks no play hold (the old second `advance` came after the
+  hold check). It does run `prestige`'s tick at -200: the old second
+  `advance` did not check the automatic prestige, so a stronghold wave held
+  in the first of two ticks ends the run one tick sooner here.
 
-The old build spent the bank as double speed on the player's say-so:
-`bonusTime.spending` (off by default, saved), and while it was on, each
-tick that was not idle ran a second whole advance (clock included) and took
-one tick from the bank. That is a second kernel tick per frame, which the
-run loop does, not a system; decision Q4 leaves the control and the second
-advance to the UI step. The five old cases of `navigation.test.ts` "banked
-idle time": three run in `tests/navigation.test.ts`, two stay `it.todo`
-(spending doubles working ticks; off by default and saved). The ward case
-"a bonus-time tick is a second advance and counts twice" of
-`tests/wards.test.ts` waits for the same step.
+Slice version 2: `{ banked, spending }`. Version 1 had `banked` only; the
+step adds `spending: false`. Fixtures `tests/fixtures/bonus/v1.json` and
+`v2.json`. No modifier source, no content.
 
-## Panel
+## Shown
 
-None. The old build showed the bank on the double speed button of the
-header, which is the UI step. `view` (`banked`, `cap`) is for tests and
-tools.
+The header's double speed control (`src/ui/BonusControl.svelte`): the bank
+as time, "2×" while spending, a click toggles; the mark beside it opens the
+rule on a click. The offline summary (`src/ui/offline.ts`) reads the bank
+before and after the festival's catch-up hold. `view`: `banked`, `cap`,
+`spending`.
 
 ## Skip reasons
 
-No command, so none.
+None: `bonus/set-spending` always runs.

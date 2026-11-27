@@ -4,4 +4,7 @@
 import type { Json } from '../../kernel/json';
 
 /** Step N takes slice data at version N to version N + 1. */
-export const migrations: Record<number, (data: Json) => Json> = {};
+export const migrations: Record<number, (data: Json) => Json> = {
+  // Version 2 (UI step port U3): the double speed choice, off.
+  1: (data) => ({ ...(data as Record<string, Json>), spending: false }),
+};

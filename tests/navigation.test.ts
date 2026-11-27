@@ -19,13 +19,16 @@
  * Banked idle time is the `bonus` system (step 4 port C2): its slice is read
  * for the old `state.bonusTime`. The old `setPaused` has no counterpart in the
  * kernel (a paused page runs no tick), so "banks nothing while paused" runs
- * no tick. Spending the bank (double speed) is the UI step: its two cases
- * stay `it.todo`.
+ * no tick. Spending the bank (double speed, UI step port U3) is the command
+ * `bonus/set-spending` and the kernel's second tick (decision 39). The old
+ * case walked 30 ticks on a bank of 11; the walk here is 8 ticks, so the
+ * bank is 3.
  *
  * Not ported: the wayfinding boon (port 7).
  */
 import { describe, expect, it } from 'vitest';
-import { BONUS_CAP_TICKS, isIdle, type BonusState } from '../src/systems/bonus';
+import { BONUS_CAP_TICKS, isIdle, setSpending, type BonusState } from '../src/systems/bonus';
+import type { ClockState } from '../src/systems/clock';
 import { SKILLS, skillTrainedBy } from '../src/systems/skills';
 import {
   activityXpTags,
@@ -197,8 +200,38 @@ describe('banked idle time', () => {
     expect(banked(g)).toBe(BONUS_CAP_TICKS);
   });
 
-  it.todo('spending doubles working ticks, one banked tick each, and never spends on idleness (UI step: the double speed control)');
-  it.todo('is off by default and the choice survives a save (UI step: the double speed control)');
+  it('spending doubles working ticks, one banked tick each, and never spends on idleness', () => {
+    const g = gameAt(14, 'ironyard_gate');
+    discover(g, 'long_gallery');
+    patch(g, (s) => (s.bonus.banked = 2));
+    expect(sent(g, setSpending({ on: true }))).toBe(true);
+    const t0 = g.tickCount;
+    g.tick(); // idle: no double, banks one instead
+    expect(g.tickCount).toBe(t0 + 1);
+    expect(banked(g)).toBe(3);
+
+    expect(hop(g, 'long_gallery')).toBe(true); // 8 ticks
+    const clock0 = slice<ClockState>(g, 'clock').totalTicks;
+    let calls = 0;
+    while (worldOf(g).travel && calls < 100) {
+      g.tick();
+      calls++;
+    }
+    // 3 doubled calls cover 6 ticks of the walk, then 2 single ones.
+    expect(calls).toBe(5);
+    expect(banked(g)).toBe(0);
+    expect(slice<ClockState>(g, 'clock').totalTicks - clock0).toBe(8);
+    expect(worldOf(g).spot).toBe('long_gallery');
+  });
+
+  it('is off by default and the choice survives a save', () => {
+    const g = gameAt(15, 'ironyard_gate');
+    expect(slice<BonusState>(g, 'bonus').spending).toBe(false);
+    expect(sent(g, setSpending({ on: true }))).toBe(true);
+    const loaded = makeGame({ seed: 99 });
+    expect(loaded.load(JSON.parse(JSON.stringify(g.save(0)))).ok).toBe(true);
+    expect(slice<BonusState>(loaded, 'bonus').spending).toBe(true);
+  });
 });
 
 describe('wayfinding', () => {

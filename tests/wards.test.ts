@@ -36,13 +36,15 @@
  * `it.todo`:
  * - "a save that cleared wards before positions existed": there is no
  *   importer of the old save, and a position is written with every clear.
- * - "a bonus-time tick ...": the bank is ported (step 4 port C2, `bonus`);
- *   spending it, the second advance, is the UI step.
  * - the save migration v59 to v60: no importer of the old save.
+ *
+ * "a bonus-time tick ...": the bank is `bonus` (step 4 port C2), spending it
+ * the kernel's second tick (decision 39, UI step port U3).
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { catchUp, type Ctx, type GameEvent, type Kernel } from '../src/kernel';
 import { systems } from '../src/systems';
+import type { BonusState } from '../src/systems/bonus';
 import type { ClockState } from '../src/systems/clock';
 import { KEPT_WOUND_CAP, liveEnemies, sweepRequest, type Enemy } from '../src/systems/combat';
 import type { CountersState } from '../src/systems/counters';
@@ -555,7 +557,21 @@ describe('ward windows', () => {
     expect(flags(g)).toEqual([W.flags.unmet]);
   });
 
-  it.todo('a bonus-time tick is a second advance and counts twice, travel included (UI step: the double speed control)');
+  it('a bonus-time tick is a second advance and counts twice, travel included', () => {
+    const g = lastWardLeft();
+    g.tick();
+    // On the road, so not idle: the bank is spent.
+    patchWorld(g, (w) => {
+      w.travel = { from: FOOT, to: 'castle_court', ticksLeft: 100, total: 100 };
+    });
+    patch(g, (s) => {
+      Object.assign(s.bonus, { banked: 10, spending: true });
+    });
+    const before = stat(g, clock) ?? 0;
+    g.tick();
+    expect(slice<BonusState>(g, 'bonus').banked).toBe(9);
+    expect(stat(g, clock)).toBe(before + 2);
+  });
 });
 
 // ---------- Save migration v59 → v60 ----------
