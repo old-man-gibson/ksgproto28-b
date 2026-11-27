@@ -99,7 +99,9 @@
 </nav>
 
 <style>
+  /* Positioned: a row's offsetTop is measured from the column, which scrolls to the row underfoot. */
   .tower-section {
+    position: relative;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;

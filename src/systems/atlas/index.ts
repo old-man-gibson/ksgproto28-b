@@ -15,7 +15,7 @@
  * line carries its `daypart` and `sky`, and `threatText` takes the hour and the
  * sky kind.
  */
-import { defineSystem, type DeepReadonly, type DerivedReads, type SystemDef, type Ctx } from '../../kernel';
+import { defineSystem, PLAYER, type DeepReadonly, type DerivedReads, type SystemDef, type Ctx } from '../../kernel';
 import { attrName } from '../attributes';
 import { DISCIPLINES } from '../benches';
 import clock, { clockOf, totalTicksOf } from '../clock';
@@ -307,7 +307,20 @@ const atlas = defineSystem<AtlasState, AtlasView>({
   migrations,
   initial: () => ({}),
 
-  view: (ctx) => {
+  view: (built) => {
+    // A player value is read once per build: the dynamic levels read six
+    // attributes per line, and the kernel records every read and checks each
+    // one on every later view (decision 38).
+    const memo = new Map<string, number>();
+    const ctx = Object.assign(Object.create(built) as typeof built, {
+      derived: (stat: string, entity?: string, variant?: string): number => {
+        if (entity !== undefined && entity !== PLAYER) return built.derived(stat, entity, variant);
+        const key = `${stat}|${variant ?? ''}`;
+        let value = memo.get(key);
+        if (value === undefined) memo.set(key, (value = built.derived(stat, entity, variant)));
+        return value;
+      },
+    });
     const shared = readsOf(ctx);
     const features: AtlasView['features'] = {};
     for (const spot of WITH_FEATURES) {
