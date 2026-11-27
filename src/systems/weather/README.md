@@ -354,7 +354,14 @@ forge does not call it (as for the ward, sea and festival lints).
   region is read as sheltered, so the chip shows `still` with the damped
   temperature where the open-sky `kind` is null. Null with no pin and before
   the seed is drawn.
-- The view's `dark`: the header's dark slot. `factor` is `darknessFactor`
-  (computed now, as the old header read it), `darkvision` the skill's level
-  and `moon` `moonlightOn`; the last two are read only while `factor` is
-  above 0. The view reads the clock already, so neither adds a rebuild.
+- The view's `dark`: the header's dark slot. `factor` is the share of the
+  stored place darkness the player pays (the formula of `darknessFactor` over
+  the slice's `darkness`, which follows the place on arrival and on each game
+  minute: what the fight charges). The old header computed it from the clock
+  at each frame; this is at most one game minute behind and costs no clock
+  read by day. `darkvision` is the skill's level and `moon` the moonlight
+  (`moonlightOn`, with the tick and the sky kind the view has read already),
+  both read only while `factor` is above 0.
+- The chip reuses the open sky's sample under an open sky and computes the
+  sheltered sample under a roof; `forecastView` takes the same sky
+  (`forecastView(ctx, known)`), so the view samples the sky at the spot once.

@@ -250,9 +250,18 @@ function placeDarknessNow(seed: number | null, spotId: string, totalTicks: numbe
 export function moonlightOn(ctx: Reads): { lit: number; kind: WeatherKind | null } | null {
   const { region, tags } = placeAt(ctx.read(world).spot);
   const totalTicks = totalTicksOf(ctx.read(clock));
-  const now = clockOf(totalTicks);
+  return moonlightAt(region, tags, clockOf(totalTicks), () => kindOver(ctx.read(weather).seed, region, totalTicks));
+}
+
+/** `moonlightOn` at a place, a clock and the sky kind over the place's region (asked only under the open night). */
+function moonlightAt(
+  region: RegionDef | undefined,
+  tags: ReadonlySet<string>,
+  now: ReturnType<typeof clockOf>,
+  kindOf: () => WeatherKind | null,
+): { lit: number; kind: WeatherKind | null } | null {
   if (tags.has('dark') || placeDarkness(region, tags, now.hour) === 0) return null;
-  const kind = kindOver(ctx.read(weather).seed, region, totalTicks);
+  const kind = kindOf();
   return { lit: moonlightThrough(now.moons, kind), kind };
 }
 
@@ -444,12 +453,13 @@ export interface ForecastView {
 }
 
 /** The forecast, or null below Weathersense level 1 and where `forecastSky` is null. */
-export function forecastView(ctx: Reads): ForecastView | null {
+export function forecastView(ctx: Reads, known?: ReturnType<typeof forecastSky>): ForecastView | null {
   const level = skillLevel(ctx.read(skills), WEATHERSENSE_ID);
   if (level < 1) return null;
   const seed = ctx.read(weather).seed;
   const totalTicks = totalTicksOf(ctx.read(clock));
-  const sky = forecastSky(seed, ctx.read(world).spot, totalTicks);
+  // `known`: the sky the caller already read at this spot and tick (the view's header sky).
+  const sky = known === undefined ? forecastSky(seed, ctx.read(world).spot, totalTicks) : known;
   if (!sky || seed === null) return null;
   const { region, weather: now } = sky;
   return {
@@ -495,11 +505,24 @@ export interface WeatherView {
   skies: Record<string, WeatherKind | null>;
 }
 
-/** The header's dark slot (`WeatherView.dark`). */
-function darkNow(ctx: Reads): WeatherView['dark'] {
-  const factor = darknessFactor(ctx);
+/**
+ * The header's dark slot (`WeatherView.dark`): the share of the stored place
+ * darkness the player pays, the darkness the fight charges (`weather/darkness`;
+ * the slice follows the place on arrival and on each game minute). The old
+ * header computed it at each frame from the clock (`darknessFactor`); this
+ * reads the same formula over the stored value, at most one game minute
+ * behind, and asks the clock and the moons only while it is above 0.
+ */
+function darkNow(
+  ctx: Reads & { state: DeepReadonly<WeatherState> },
+  place: ReturnType<typeof placeAt>,
+  ticks: number,
+  kindOf: () => WeatherKind | null,
+): WeatherView['dark'] {
+  const factor = factorOf(ctx.state.darkness, ctx);
   if (factor === 0) return { factor, darkvision: 0, moon: null };
-  return { factor, darkvision: skillLevel(ctx.read(skills), 'darkvision'), moon: moonlightOn(ctx) };
+  // `moonlightOn`, with the place, the tick and the sky kind the view has read already.
+  return { factor, darkvision: skillLevel(ctx.read(skills), 'darkvision'), moon: moonlightAt(place.region, place.tags, clockOf(ticks), kindOf) };
 }
 
 /**
@@ -577,21 +600,26 @@ const weather = defineSystem<WeatherState, WeatherView>({
   ],
 
   view: (ctx) => {
-    const { region, tags } = placeAt(ctx.read(world).spot);
+    const place = placeAt(ctx.read(world).spot);
+    const { region, tags } = place;
     const seed = ctx.state.seed;
     const open = region && !region.sheltered && !tags.has('indoor');
     const ticks = totalTicksOf(ctx.read(clock));
     const sample = open && seed !== null ? weatherAt(seed, region, ticks) : null;
-    const header = forecastSky(seed, ctx.read(world).spot, ticks)?.weather ?? null;
+    // The header's sky (`forecastSky`): under an open sky it is the sample above
+    // (the same region, `skyRegionOf`); under a roof the sheltered sample.
+    const headerSky = open ? (sample ? { region, weather: sample } : null) : forecastSky(seed, ctx.read(world).spot, ticks);
+    const header = headerSky?.weather ?? null;
     return {
       chip: header ? { kind: header.kind, icon: WEATHER_ICONS[header.kind], band: header.band, temp: Math.round(header.temp) } : null,
-      dark: darkNow(ctx),
+      // Under the open night the moonlight's sky is the sample's (the same region and tick).
+      dark: darkNow(ctx, place, ticks, () => (open ? (sample?.kind ?? null) : kindOver(seed, region, ticks))),
       kind: sample?.kind ?? null,
       icon: sample ? WEATHER_ICONS[sample.kind] : null,
       band: sample ? tempBand(sample.temp) : null,
       temp: sample ? Math.round(sample.temp) : null,
       darkness: ctx.state.darkness,
-      forecast: forecastView(ctx),
+      forecast: forecastView(ctx, headerSky),
       skies: Object.fromEntries(SKY_LINE_REGIONS.map((id) => [id, kindOver(seed, REGIONS[id], ticks)])),
     };
   },

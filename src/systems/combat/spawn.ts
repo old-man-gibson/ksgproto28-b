@@ -120,15 +120,41 @@ export function eligibleEncounters(ctx: C, site: DeepReadonly<EncounterSite>): D
         ctx.skip('combat/encounter', `line "${e.monsterId}" of "${site.id}" needs the sky and no weather system is registered`);
         return false;
       }
-      const kind = siteSky(ctx, site.id);
-      if (kind === null || !e.sky.includes(kind)) return false;
+      if (!lineUnder(e, false, siteSky(ctx, site.id), true)) return false;
     }
-    if (e.window) {
-      const ratio = encounterPowerRatio(ctx, e);
-      if (ratio < e.window.min || ratio > e.window.max) return false;
-    }
-    return !e.requires || conditionsMet(conditionReader(ctx), e.requires as EncounterLine['requires'] & object);
+    return lineStands(ctx, e);
   });
+}
+
+/** A line's `window` and `requires`: the tests of `eligibleEncounters` that ask neither the clock nor the sky. */
+function lineStands(ctx: C, e: DeepReadonly<EncounterLine>): boolean {
+  if (e.window) {
+    const ratio = encounterPowerRatio(ctx, e);
+    if (ratio < e.window.min || ratio > e.window.max) return false;
+  }
+  return !e.requires || conditionsMet(conditionReader(ctx), e.requires as EncounterLine['requires'] & object);
+}
+
+/**
+ * Whether a line rolls under the clock and the sky: its `daypart` against
+ * `night` (skipped with `skyOnly`), its `sky` against the sky kind over the
+ * site (null: no open sky). The reader's half of `eligibleEncounters`.
+ */
+export function lineUnder(e: { daypart?: string | null; sky?: readonly string[] | null }, night: boolean, sky: string | null, skyOnly = false): boolean {
+  if (!skyOnly && e.daypart && (e.daypart === 'night') !== night) return false;
+  if (e.sky && (sky === null || !e.sky.includes(sky))) return false;
+  return true;
+}
+
+/**
+ * The lines of a site that `eligibleEncounters` keeps before it asks the
+ * clock and the sky: a `once` line not slain, a `window` met, `requires`
+ * held. A view publishes these with their `daypart` and `sky`, and the reader
+ * decides with `lineUnder`, so the view is not tied to every tick.
+ */
+export function standingLines(ctx: C, site: DeepReadonly<EncounterSite>): DeepReadonly<EncounterLine>[] {
+  const counts = ctx.read(counters);
+  return site.encounters.filter((e) => !(e.once && counterValue(counts, slainKey(site.id, e.monsterId)) > 0) && lineStands(ctx, e));
 }
 
 /** True when the site's fight budget is spent. `extra` counts a win bumped in this handler and not yet in the counter. */

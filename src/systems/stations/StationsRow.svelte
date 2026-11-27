@@ -2,9 +2,12 @@
   import { send, viewOf } from '../../ui/game.svelte';
   import GoButton from '../atlas/GoButton.svelte';
   import { legTime } from '../atlas/route';
+  import clock from '../clock';
   import { stayHere } from '../knockout';
+  import weather from '../weather';
   import world from '../world';
-  import stations from './index';
+  import ladder from '../ladder';
+  import stations, { nightAt, returnLineText, stationRow, unlockedFloors } from './index';
 
   /**
    * The Stations row (old docs/NAVIGATION.md section 3.6): the places the
@@ -21,6 +24,13 @@
    */
   const view = $derived(viewOf(stations));
   const chart = $derived(viewOf(world).chart);
+  // The reader's half of the rule (stationRow): the chart's routes, the
+  // ladder's unlocked floors, the night flag and the skies. The night flag is a boolean, so the clock's ticks do
+  // not run the list again.
+  const night = $derived(nightAt(viewOf(clock).totalTicks));
+  const unlocked = $derived(unlockedFloors(viewOf(ladder)));
+  const list = $derived(stationRow(view, { chart, unlocked, night, skies: viewOf(weather).skies }));
+  const returnLine = $derived(view.returning ? returnLineText(view.returning, viewOf(clock).totalTicks) : null);
   let refused = $state<string | null>(null);
 
   function stay() {
@@ -31,7 +41,7 @@
   // What the row shows: a return, a walk, stations or nothing. When that
   // changes the row starts from its left end again.
   let scroller = $state<HTMLElement | null>(null);
-  const mode = $derived(`${view.returnLine ? 'return' : ''}:${view.walking ? 'walk' : view.list.length ? 'list' : 'none'}`);
+  const mode = $derived(`${returnLine ? 'return' : ''}:${view.walking ? 'walk' : list.length ? 'list' : 'none'}`);
   $effect(() => {
     void mode;
     if (scroller) scroller.scrollLeft = 0;
@@ -40,32 +50,32 @@
 
 <div class="row" role="group" aria-label="Stations" data-testid="stations-row">
   <div class="scroll" bind:this={scroller}>
-    {#if view.returnLine}
+    {#if returnLine}
       <div class="return">
         <span class="cap">Return</span>
-        <span class="line" data-testid="stations-return">{view.returnLine}</span>
+        <span class="line" data-testid="stations-return">{returnLine}</span>
         <button type="button" class="stay" onclick={stay}>{view.stayLabel}</button>
       </div>
     {/if}
     {#if view.walking}
       <span class="note">Stations open on arrival.</span>
-    {:else if view.list.length}
-      {#each view.list as st, i (st.spot)}
+    {:else if list.length}
+      {#each list as st, i (st.spot)}
         <!-- The newest is "Back"; with a return in flight the row has no "Back", the return owns it. -->
-        {#if i === 0 && !view.returnLine}
+        {#if i === 0 && !returnLine}
           <span class="cap">Back</span>
-        {:else if i === (view.returnLine ? 0 : 1)}
+        {:else if i === (returnLine ? 0 : 1)}
           <span class="cap">Stations</span>
         {/if}
         {@const at = chart.spots[st.spot]}
         <span class="item" data-testid="station-{st.spot}">
-          <GoButton spot={st.spot} activity={st.activity} mark={i === 0 && !view.returnLine}>
+          <GoButton spot={st.spot} activity={st.activity} mark={i === 0 && !returnLine}>
             <span class="what">{st.what} · {st.place}</span>
             <span class="time">{at?.route ? legTime(at.route.ticks) : ''}{at?.noExit ? ' ⚔️' : ''}{at?.route?.oneWay ? ' ⤵' : ''}</span>
           </GoButton>
         </span>
       {/each}
-    {:else if !view.returnLine}
+    {:else if !returnLine}
       <span class="note">No stations. A place where you start work is listed here once you leave it.</span>
     {/if}
     {#if refused}<span class="note">Not done: {refused}.</span>{/if}

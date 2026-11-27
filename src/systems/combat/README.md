@@ -642,6 +642,11 @@ Spec: `tests/facetAbilities.test.ts`, "Basilisk Hide" (old
 ## UI port U2
 
 - `eligibleEncounters` reads the clock only for a line with a `daypart`, on
-  first use. The result is the same; a view that asks about a site with no
-  such line (the Stations row's `stations` view) is not tied to every tick
-  (kernel decision 38).
+  first use. The result is the same.
+- Its tests are shared with two exports for a reader: `standingLines` (a
+  `once` line not slain, a `window` met, `requires` held: no clock, no sky)
+  and `lineUnder(line, night, sky)` (the `daypart` and `sky` tests). The
+  `stations` view publishes the standing lines of each hunt with their
+  daypart and sky, and the Stations row asks `lineUnder` with the clock
+  view's night flag and the weather view's `skies`, so the view is not tied
+  to every tick (kernel decision 38).

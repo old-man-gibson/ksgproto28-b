@@ -21,10 +21,24 @@ import { createKernel, TPS, type Kernel } from '../src/kernel';
 import { systems } from '../src/systems';
 import { festivalFloorOf } from '../src/systems/festival';
 import { stayHere, type PendingReturn } from '../src/systems/knockout';
-import { FLOORS } from '../src/systems/ladder';
-import stations, { returnLine, STATION_MAX, stationBlock, stationsOf, type StationsView } from '../src/systems/stations';
+import ladder, { FLOORS, type LadderView } from '../src/systems/ladder';
+import clock from '../src/systems/clock';
+import stations, {
+  nightAt,
+  returnLine,
+  STATION_MAX,
+  stationBlock,
+  stationRow,
+  stationsOf,
+  unlockedFloors,
+  type RowReads,
+  type StationsView,
+  type StationView,
+} from '../src/systems/stations';
+import weather, { type WeatherView } from '../src/systems/weather';
 import { skipTutorial } from '../src/systems/tutorial';
 import world, { goAndDoCommand, selectActivity, spotActivities, SPOTS, type WorldView } from '../src/systems/world';
+import { runJohn } from './john';
 import { patch, reads } from './helpers';
 import { makeGame } from './helpers';
 import { patchWorld, sent, worldOf } from './worldHelpers';
@@ -62,7 +76,24 @@ function standAt(k: Kernel, spot: string): void {
 }
 
 const viewOf = (k: Kernel): StationsView => k.view().systems[stations.id] as StationsView;
-const spotsOf = (k: Kernel): string[] => viewOf(k).list.map((s) => s.spot);
+
+/** What the reader brings: the chart, the unlocked floors, the night flag, the skies. */
+function readsOf(k: Kernel): RowReads {
+  const s = k.view().systems;
+  return {
+    chart: (s[world.id] as WorldView).chart,
+    unlocked: unlockedFloors(s[ladder.id] as LadderView),
+    night: nightAt((s[clock.id] as { totalTicks: number }).totalTicks),
+    skies: (s[weather.id] as WeatherView).skies,
+  };
+}
+
+/** The row as the reader builds it: the view's candidates through the chart, the night flag and the skies. */
+function rowOf(k: Kernel): StationView[] {
+  const s = k.view().systems;
+  return stationRow(s[stations.id] as StationsView, readsOf(k));
+}
+const spotsOf = (k: Kernel): string[] => rowOf(k).map((s) => s.spot);
 
 function walkUntilStill(k: Kernel, max = 5000): number {
   let n = 0;
@@ -77,7 +108,7 @@ describe('the list', () => {
     work(k, 'the_forges', 'train_str_forges');
     work(k, 'f4_woods_edge', 'hunt');
     standAt(k, 'granary_gate');
-    const list = viewOf(k).list;
+    const list = rowOf(k);
     expect(list.map((s) => s.spot)).toEqual(['f4_woods_edge', 'the_forges', 'the_sand']);
     expect(list[0]).toMatchObject({ spot: 'f4_woods_edge', activity: 'hunt', place: 'The Woods Edge' });
     expect(list[0].what).toContain('Hunt the Edge');
@@ -141,7 +172,7 @@ describe('the list', () => {
     const k = midgame(7);
     work(k, 'f4_woods_edge', 'hunt');
     standAt(k, 'granary_gate');
-    const [back] = viewOf(k).list;
+    const [back] = rowOf(k);
     expect(back.spot).toBe('f4_woods_edge');
     const ticks = (k.view().systems[world.id] as WorldView).chart.spots[back.spot].route!.ticks;
     // The Granary Gate to the Foot 1.2 s, the ride to floor 4 18 s, the landing to the Woods Edge 2 s.
@@ -149,7 +180,7 @@ describe('the list', () => {
 
     expect(sent(k, goAndDoCommand({ spot: back.spot, activity: back.activity }))).toBe(true);
     expect(viewOf(k).walking).toBe(true);
-    expect(viewOf(k).list).toEqual([]);
+    expect(rowOf(k)).toEqual([]);
     const took = walkUntilStill(k);
     expect(worldOf(k).spot).toBe('f4_woods_edge');
     expect(worldOf(k).activity).toBe('hunt');
@@ -284,7 +315,7 @@ describe('with a knockout return in flight', () => {
   it('offers the target again once the return is gone', () => {
     const k = withReturn(31);
     expect(sent(k, stayHere())).toBe(true);
-    expect(viewOf(k).returnLine).toBeNull();
+    expect(viewOf(k).returning).toBeNull();
     expect(spotsOf(k)[0]).toBe('f4_woods_edge');
   });
 
@@ -357,6 +388,64 @@ describe('the line the row prints', () => {
     const k = midgame(42);
     expect(worldOf(k).discovered).not.toContain('f4_ravine_floor');
     expect(lineWith(k, base({ target: { spot: 'f4_ravine_floor', activity: 'hunt' } }))).toBe('Returning to Unknown place');
+  });
+});
+
+describe('the two halves are the whole rule', () => {
+  /** The old list where the row shows one: none while walking. */
+  const whole = (k: Kernel): StationView[] => (viewOf(k).walking ? [] : stationsOf(reads(k)));
+
+  it('the row is the old list at the close of every segment of John’s climb through floor 7, and through 600 ticks of play after floors 6 and 7', { timeout: 120_000 }, () => {
+    let checked = 0;
+    const later: string[] = [];
+    runJohn({
+      seed: 42,
+      weapon: 'skip',
+      through: 7,
+      onRecord: (seg, _t, k) => {
+        expect(rowOf(k), seg).toEqual(whole(k));
+        checked++;
+        if (seg === 'floor6' || seg === 'floor7') later.push(JSON.stringify(k.save(0)));
+      },
+    });
+    expect(checked).toBeGreaterThan(8);
+    let nonEmpty = 0;
+    for (const json of later) {
+      const k = createKernel({ systems, seed: 1, validateContent: false });
+      expect(k.load(JSON.parse(json)).ok).toBe(true);
+      for (let i = 0; i < 600; i++) {
+        k.tick();
+        if (i % 20 === 0) {
+          const row = rowOf(k);
+          expect(row, `tick ${i}`).toEqual(whole(k));
+          if (row.length > 0) nonEmpty++;
+        }
+      }
+    }
+    expect(nonEmpty).toBeGreaterThan(10);
+  });
+
+  it('a hunt whose only lines wait for the night or a sky is offered when the reader says so', () => {
+    const k = midgame(60);
+    patchWorld(k, (w) => {
+      for (const id of ['f1_landing', 'f1_storerooms']) if (!w.discovered.includes(id)) w.discovered.push(id);
+    });
+    work(k, 'f1_storerooms', 'hunt');
+    standAt(k, 'granary_gate');
+    const spot = SPOTS.f1_storerooms as { encounters?: unknown[] };
+    const lines = spot.encounters;
+    try {
+      spot.encounters = (lines ?? []).map((e) => ({ ...(e as object), daypart: 'night' }));
+      const s = k.view().systems;
+      const view = s[stations.id] as StationsView;
+      const at = (night: boolean): RowReads => ({ ...readsOf(k), night, skies: {} });
+      expect(view.candidates.find((c) => c.spot === 'f1_storerooms')?.lines?.every((l) => l.daypart === 'night')).toBe(true);
+      expect(stationRow(view, at(true)).map((r) => r.spot)).toContain('f1_storerooms');
+      expect(stationRow(view, at(false)).map((r) => r.spot)).not.toContain('f1_storerooms');
+      expect(spotsOf(k).includes('f1_storerooms')).toBe(whole(k).some((r) => r.spot === 'f1_storerooms'));
+    } finally {
+      spot.encounters = lines;
+    }
   });
 });
 
