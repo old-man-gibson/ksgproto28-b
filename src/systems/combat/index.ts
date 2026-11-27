@@ -320,11 +320,26 @@ export interface CombatView {
   huntRest: HuntRest;
   lastFight: FightLedger | null;
   lastFightKept: boolean;
-  notebook: { id: number; keptAt: number; outcome: string; foes: string }[];
+  /** Kept fights, newest first. `worst`: the label of the source that hurt most, null when nothing did. */
+  notebook: { id: number; keptAt: number; outcome: string; foes: string; worst: string | null; ledger: FightLedger }[];
   rotation: string[];
 }
 
 const copy = <T>(value: DeepReadonly<T>): T => cloneJson(value as Json) as T;
+
+/**
+ * Copies of closed ledgers, by the ledger object in the slice. A closed
+ * ledger does not change, and the view is built on every tick of a fight:
+ * each ledger is copied once, not once per tick (UI port U4, the notebook).
+ * A load or a new run puts new objects in the slice, so a copy never
+ * outlives its ledger.
+ */
+const ledgerCopies = new WeakMap<object, FightLedger>();
+function ledgerCopy(led: DeepReadonly<FightLedger>): FightLedger {
+  let out = ledgerCopies.get(led);
+  if (!out) ledgerCopies.set(led, (out = copy<FightLedger>(led)));
+  return out;
+}
 
 // ---- the declaration ----
 
@@ -659,13 +674,15 @@ const combat = defineSystem<CombatState, CombatView>({
         };
       }),
       huntRest: { ...state.huntRest },
-      lastFight: state.lastFight ? copy<FightLedger>(state.lastFight) : null,
+      lastFight: state.lastFight ? ledgerCopy(state.lastFight) : null,
       lastFightKept: isKept(state, state.lastFight),
       notebook: state.notebook.map((entry) => ({
         id: entry.id,
         keptAt: entry.keptAt,
         outcome: entry.ledger.outcome,
-        foes: entry.ledger.foes.map((f) => (f.count > 1 ? `${f.name} x${f.count}` : f.name)).join(', '),
+        foes: entry.ledger.foes.map((f) => f.name).join(', '),
+        worst: entry.ledger.incoming[0]?.label ?? null,
+        ledger: ledgerCopy(entry.ledger),
       })),
       rotation: [...state.rotation],
     };

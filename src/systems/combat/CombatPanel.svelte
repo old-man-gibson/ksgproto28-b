@@ -1,16 +1,30 @@
 <script lang="ts">
   import Button from '../../ui/components/Button.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
-  import log from '../log';
   import { MONSTER_LIST } from '../monsters';
+  import world, { selectActivity, soleCombatActivity, SPOTS } from '../world';
   import BattleStage from './BattleStage.svelte';
-  import combat, { hunt, stopHunt, type EncounterSite } from './index';
+  import FightFeed from './FightFeed.svelte';
+  import combat, { hunt, setHuntRest, stopHunt, type EncounterSite } from './index';
 
-  // The combat panel. Layout rule: nothing here changes size or position with
-  // per-tick or per-fight state. The stage, the status line and the log are
-  // reserved at fixed heights whether a fight is open or not.
+  // The combat panel: the stage first (it is what the panel is for), the
+  // hunt row under it, the fight feed last. Port of the old CombatPanel.
+  // Layout rule: nothing here changes size or position with per-tick or
+  // per-fight state. The stage, the status line and the feed are reserved at
+  // fixed heights whether a fight is open or not.
   const view = $derived(viewOf(combat));
-  const feed = $derived(viewOf(log).combatFeed);
+  const place = $derived(viewOf(world));
+
+  /**
+   * The spot's one hunt (the old `soleCombatActivity`): the Location panel's
+   * activity, same toggle and locks, so a fight starts without leaving this
+   * panel. None while walking.
+   */
+  const soleHunt = $derived(place.travel ? null : soleCombatActivity(SPOTS[place.spot.id]));
+  const huntRunning = $derived(!!soleHunt && place.activity?.id === soleHunt.id);
+
+  /** The rest rule's thresholds: off, then 10% to 90%. */
+  const REST_AT = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
 
   // Dev encounter: a dev build only. The panel builds a site from a monster
   // and a level picked here. A production build has no picker; hunts start
@@ -22,6 +36,11 @@
 
   const monsters = DEV ? [...MONSTER_LIST].sort((a, b) => a.name.localeCompare(b.name)) : [];
 
+  /** Send, and keep the reason when it was not done. */
+  function run(result: { ok: boolean; reason?: string }): void {
+    lastReason = result.ok ? null : (result.reason ?? 'not done');
+  }
+
   function start() {
     const def = MONSTER_LIST.find((m) => m.id === monsterId);
     const lv = Math.max(1, Math.floor(level) || 1);
@@ -30,13 +49,7 @@
       name: `Dev: ${def?.name ?? monsterId}`,
       encounters: [{ monsterId, weight: 1, level: [lv, lv] }],
     };
-    const result = send(hunt({ site }));
-    lastReason = result.ok ? null : result.reason;
-  }
-
-  function stop() {
-    const result = send(stopHunt());
-    lastReason = result.ok ? null : result.reason;
+    run(send(hunt({ site })));
   }
 
   const status = $derived(
@@ -52,19 +65,59 @@
             ? `Hunting at ${view.site?.name ?? 'the site'}. Next fight in ${view.respawnIn.toFixed(1)} s.`
             : 'No hunt is on.',
   );
-
-  // The log scrolls inside its box. It follows the newest line.
-  let logBox: HTMLOListElement | undefined = $state();
-  $effect(() => {
-    void feed.length;
-    void feed[feed.length - 1]?.text;
-    if (logBox) logBox.scrollTop = logBox.scrollHeight;
-  });
 </script>
 
 <section class="panel" aria-label="Combat">
-  <div class="card controls">
-    {#if DEV}
+  <!-- The fight, drawn. Between fights it stays up, showing the place and what it waits on. -->
+  <BattleStage startBelow={soleHunt} />
+
+  <!-- The player's own rule between fights. It applies to hunts only: forced fights start regardless. -->
+  <div class="hunt-row" data-testid="hunt-row">
+    {#if soleHunt}
+      <Button
+        pressed={huntRunning}
+        disabled={place.recovering || view.forced}
+        title={huntRunning ? 'Running. Click to stop.' : 'Start this hunt.'}
+        onclick={() => run(send(selectActivity({ activity: huntRunning ? null : soleHunt.id })))}
+      >
+        {soleHunt.icon} {soleHunt.name}<span class="run-mark">{huntRunning ? ' · running' : ''}</span>
+      </Button>
+    {/if}
+    <label class="rest">
+      Rest before the next fight when HP is below
+      <select
+        value={String(view.huntRest.at)}
+        onchange={(e) => run(send(setHuntRest({ at: Number(e.currentTarget.value), toFull: view.huntRest.toFull })))}
+        data-testid="hunt-rest-at"
+      >
+        <option value="0">off</option>
+        {#each REST_AT as v (v)}
+          <option value={String(v)}>{Math.round(v * 100)}%</option>
+        {/each}
+      </select>
+    </label>
+    <label class="rest" class:unset={view.huntRest.at <= 0}>
+      until
+      <select
+        value={view.huntRest.toFull ? 'full' : 'at'}
+        disabled={view.huntRest.at <= 0}
+        onchange={(e) => run(send(setHuntRest({ at: view.huntRest.at, toFull: e.currentTarget.value === 'full' })))}
+        data-testid="hunt-rest-until"
+      >
+        <option value="full">full HP</option>
+        <option value="at">the threshold</option>
+      </select>
+    </label>
+    <span class="grow"></span>
+    <Button onclick={() => run(send(stopHunt()))}>Abandon</Button>
+  </div>
+
+  <p class="status" role="status" data-testid="combat-status">{status}</p>
+
+  <FightFeed />
+
+  {#if DEV}
+    <div class="card controls">
       <label class="field">
         <span class="dim">Monster (dev build)</span>
         <select bind:value={monsterId} data-testid="combat-monster">
@@ -77,32 +130,11 @@
         <span class="dim">Level</span>
         <input type="number" min="1" max="99" bind:value={level} data-testid="combat-level" />
       </label>
-    {/if}
-    <div class="buttons">
-      {#if DEV}
+      <div class="buttons">
         <Button variant="primary" onclick={start}>Start</Button>
-      {/if}
-      <Button onclick={stop}>Abandon</Button>
+      </div>
     </div>
-  </div>
-
-  <p class="status" role="status" data-testid="combat-status">{status}</p>
-
-  <BattleStage />
-
-  <h2>Fight log</h2>
-  <ol class="card log" aria-label="Fight log" bind:this={logBox}>
-    {#each feed as line, i (i)}
-      <li>
-        {line.text}
-        {#each line.afflictions ?? [] as run, j (j)}
-          <span class="dim"> · {run.prefix} {run.tally.map((t) => (t.style === 'amount' ? `${Math.round(t.qty)} ${t.label}` : `${t.label} x${t.qty}`)).join(', ')}</span>
-        {/each}
-      </li>
-    {:else}
-      <li class="dim">No fight yet.</li>
-    {/each}
-  </ol>
+  {/if}
 </section>
 
 <style>
@@ -110,12 +142,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    max-width: 48rem;
-  }
-
-  h2 {
-    margin: var(--space-2) 0 0;
-    font-size: var(--text-lg);
+    max-width: 56rem;
   }
 
   .card {
@@ -123,6 +150,38 @@
     border: var(--border);
     border-radius: var(--radius);
     background: var(--color-surface);
+  }
+
+  /* The rest rule, a slim row under the stage it governs. */
+  .hunt-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    font-size: var(--text-sm);
+  }
+
+  .rest {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  /* "until" is there with the rule off, greyed: setting the rule moves nothing. */
+  .rest.unset {
+    opacity: 0.5;
+  }
+
+  /* The button keeps its width running or not. */
+  .run-mark {
+    display: inline-block;
+    min-width: 5.5em;
+    opacity: 0.8;
+    text-align: left;
+  }
+
+  .grow {
+    flex: 1;
   }
 
   .controls {
@@ -154,6 +213,10 @@
     background: var(--color-surface-raised);
     color: var(--color-text);
     font: inherit;
+  }
+
+  .field select,
+  .field input {
     width: 100%;
   }
 
@@ -174,26 +237,8 @@
     white-space: nowrap;
   }
 
-  /* Fixed height, scrolling inside: a new line does not move the page. */
-  .log {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    height: 16rem;
-    margin: 0;
-    overflow-y: auto;
-    font-size: var(--text-sm);
-    list-style: none;
-  }
-
   .dim {
     color: var(--color-text-dim);
     font-size: var(--text-sm);
-  }
-
-  @media (max-width: 640px) {
-    .log {
-      height: 12rem;
-    }
   }
 </style>
