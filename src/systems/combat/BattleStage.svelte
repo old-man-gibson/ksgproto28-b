@@ -3,6 +3,7 @@
   import Tip from '../../ui/components/Tip.svelte';
   import { game, viewOf } from '../../ui/game.svelte';
   import ArtIcon from '../../ui/icons/ArtIcon.svelte';
+  import { enemyArtUrl } from '../../ui/licensed';
   import { sceneFor } from '../atlas/plan';
   import clock from '../clock';
   import counters from '../counters';
@@ -215,7 +216,7 @@
         spot: w.spot.id,
         spotName: w.spot.name,
         inFight: f.inFight,
-        foes: f.enemies.map((m) => (m ? { entity: m.entity, hp: m.hp, bar: m.bar, icon: m.icon, art: null, name: m.name } : null)),
+        foes: f.enemies.map((m) => (m ? { entity: m.entity, hp: m.hp, bar: m.bar, icon: m.icon, art: enemyArtUrl(m.art), name: m.name } : null)),
         hp: viewOf(resources).pools.find((p) => p.id === 'hp')?.value ?? 0,
         bar: f.playerBar,
         dodges: c['combat:dodges'] ?? 0,
@@ -267,9 +268,14 @@
   {/each}
 {/snippet}
 
-{#snippet body(defId: string, icon: string, range: string, name: string)}
-  {@const g = glyphOf(defId, icon, range)}
-  <div class="sprite emoji" role="img" aria-label={name}>{g.body}{#if g.badge}<span class="badge">{g.badge}</span>{/if}</div>
+<!-- The portrait (licensed art, src/ui/licensed.ts) or, without the file, the glyph. Either fills the same fixed box, so a portrait loading moves nothing. -->
+{#snippet body(defId: string, icon: string, range: string, name: string, art: string | null)}
+  {#if art}
+    <div class="sprite portrait"><img class="art" src={art} alt={name} draggable="false" /></div>
+  {:else}
+    {@const g = glyphOf(defId, icon, range)}
+    <div class="sprite emoji" role="img" aria-label={name}>{g.body}{#if g.badge}<span class="badge">{g.badge}</span>{/if}</div>
+  {/if}
 {/snippet}
 
 <div class="stage" class:fighting={fight.inFight} bind:clientWidth={stageWidth} data-testid="battle-stage" data-scene={scene}>
@@ -357,7 +363,7 @@
             </div>
             <div class="body">
               {#if hasAura(m.defId, m.modifier)}<div class="aura"></div>{/if}
-              {@render body(m.defId, m.icon, m.range, m.name)}
+              {@render body(m.defId, m.icon, m.range, m.name, enemyArtUrl(m.art))}
               {#if m.rarity !== 'common'}<div class="ring"></div>{/if}
               <div class="shadow"></div>
             </div>
@@ -373,7 +379,7 @@
     <div class="actor enemy dying" style:left="{at.x}%" style:bottom="{at.y}%" style="--s: {at.s}">
       <div class="hud spacer"></div>
       <div class="body">
-        {@render body(g.defId, g.icon, g.range, g.name)}
+        {@render body(g.defId, g.icon, g.range, g.name, g.art)}
       </div>
     </div>
   {/each}
@@ -597,17 +603,18 @@
     flex-direction: column;
     align-items: center;
     justify-content: flex-end;
-    width: 112px;
+    width: 132px;
     height: 104px;
   }
 
+  /* The body box: 132 x 92 for a portrait and for the glyph that stands in for one. */
   .sprite {
     position: relative;
     z-index: 2;
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    width: 112px;
+    width: 132px;
     height: 92px;
     filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6));
     animation: idle 2.6s ease-in-out infinite;
@@ -616,6 +623,15 @@
   .emoji {
     font-size: 58px;
     line-height: 92px;
+  }
+
+  /* A portrait keeps its proportions inside the box and stands on its floor. */
+  .art {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: bottom center;
   }
 
   .badge {

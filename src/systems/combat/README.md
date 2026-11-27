@@ -331,7 +331,10 @@ the old buff slot did for a spell and for a defensive form.
   there with or without a name, so nothing moves.
 - The battle stage (UI port U4): `BattleStage.svelte`, the painted place
   behind it (`SceneBackdrop.svelte`, the old one: five scenes picked by
-  `sceneFor` of atlas), the pure half in `stage.ts` (slot places, the idle line, the raid pips, `StageWatch`: the
+  `sceneFor` of atlas), the fight budget as pips (`RaidTrack.svelte`, also
+  on the Location panel's place line), a monster's portrait from the
+  licensed folder (`enemyArtUrl` of `src/ui/licensed.ts`; without the file
+  its glyph, in the same 132 x 92 box), the pure half in `stage.ts` (slot places, the idle line, the raid pips, `StageWatch`: the
   frame diff that turns two published views into the stage's motion). The stage reads the combat, resources,
   stats, styles, world, counters and statuses views; the combat view reads
   neither the clock nor the statuses slice. `EnemyView` carries `tier`,
