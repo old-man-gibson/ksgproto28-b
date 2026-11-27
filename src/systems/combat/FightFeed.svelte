@@ -5,7 +5,7 @@
   import { send, viewOf } from '../../ui/game.svelte';
   import log, { renderLine, type DamageReport } from '../log';
   import FightSummary from './FightSummary.svelte';
-  import { damageTipLines, tallied } from './feedText';
+  import { alignKeys, damageTipLines, tallied } from './feedText';
   import combat, { dropKeptFight, keepLastFight, type FightLedger } from './index';
 
   /**
@@ -21,7 +21,19 @@
    */
   const fights = $derived(viewOf(combat));
   const book = $derived(viewOf(log));
-  const feed = $derived([...book.combatFeed].reverse());
+
+  // Each line keeps its key while newer lines push in, so a card opened on
+  // a line stays on it (`alignKeys`). Plain variables: the last answer.
+  let lastTexts: string[] = [];
+  let lastKeys: number[] = [];
+  let keySeq = 0;
+  const feed = $derived.by(() => {
+    const texts = book.combatFeed.map((e) => e.text);
+    const keys = alignKeys(lastTexts, lastKeys, texts, () => ++keySeq);
+    lastTexts = texts;
+    lastKeys = keys;
+    return book.combatFeed.map((entry, i) => ({ entry, key: keys[i] })).reverse();
+  });
 
   let notebookOpen = $state(false);
   /** The ledger in the summary window, or null. */
@@ -100,7 +112,7 @@
           {/if}
         {/if}
       {/each}
-      {#each feed as entry, i (i)}
+      {#each feed as { entry, key } (key)}
         {#if entry.damage}
           <Tip block>
             <div class="line">{entry.text}</div>

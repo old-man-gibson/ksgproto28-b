@@ -67,6 +67,29 @@ export function tallied(tally: readonly DeepReadonly<LogTally>[]): DeepReadonly<
   return tally.filter((t) => Math.round(t.qty) !== 0);
 }
 
+/**
+ * Keys for the feed's lines that hold from one publish to the next, so a
+ * card opened on a line stays on that line while newer lines push in. The
+ * feed loses lines at its start, gains them at its end, and its last line
+ * may fold in place; the views are new objects on each publish, so the
+ * lines are matched by text. `prev` and `prevKeys` are the last call's
+ * texts and answer; a line with no match gets a new key from `next`.
+ */
+export function alignKeys(prev: readonly string[], prevKeys: readonly number[], texts: readonly string[], next: () => number): number[] {
+  // The lines the start lost: the smallest k with prev[k..] matching the new
+  // list's start, the last old line (which may have folded) not compared.
+  // With only the last old line left to match, it must match unchanged.
+  let shift = -1;
+  for (let k = 0; k < prev.length && shift < 0; k++) {
+    let ok = k < prev.length - 1 || (texts.length > 0 && prev[k] === texts[0]);
+    for (let i = 0; ok && k + i < prev.length - 1; i++) {
+      if (i >= texts.length || prev[k + i] !== texts[i]) ok = false;
+    }
+    if (ok) shift = k;
+  }
+  return texts.map((_, i) => (shift >= 0 && shift + i < prev.length ? prevKeys[shift + i] : next()));
+}
+
 /** "12.5s", "2m 5s": a fight's length (the old summary window's `duration`). */
 export function fightDuration(ticks: number): string {
   const s = Math.abs(ticks) / TPS;

@@ -176,7 +176,7 @@
 
   h3 {
     margin: 0 0 var(--space-2);
-    color: var(--color-accent-text);
+    color: var(--color-accent);
     font-size: var(--text-md);
   }
 

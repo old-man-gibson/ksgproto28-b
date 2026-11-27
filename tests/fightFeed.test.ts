@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { dropKeptFight, keepLastFight, type CombatView } from '../src/systems/combat';
-import { damageTipLines, fightDuration, summaryTitle, tallied } from '../src/systems/combat/feedText';
+import { alignKeys, damageTipLines, fightDuration, summaryTitle, tallied } from '../src/systems/combat/feedText';
 import type { DamageReport, DamageSlice } from '../src/systems/log';
 import { combatOf, huntingGame } from './combatHelpers';
 
@@ -78,6 +78,26 @@ describe('feed and window words', () => {
     expect(summaryTitle('dead')).toBe('💀 You died');
     expect(summaryTitle('knocked_out')).toBe('💫 You were knocked out');
     expect(summaryTitle('won')).toBe('⚔️ Fight over');
+  });
+});
+
+describe('feed line keys across publishes', () => {
+  const run = () => {
+    let n = 100;
+    return () => ++n;
+  };
+
+  it('a line keeps its key while lines drop at the start, fold at the end and arrive after it', () => {
+    const next = run();
+    expect(alignKeys([], [], ['a', 'b', 'c'], next)).toEqual([101, 102, 103]);
+    expect(alignKeys(['a', 'b', 'c'], [1, 2, 3], ['a', 'b', 'c'], next)).toEqual([1, 2, 3]);
+    expect(alignKeys(['a', 'b', 'c'], [1, 2, 3], ['a', 'b', 'c x2'], next)).toEqual([1, 2, 3]);
+    expect(alignKeys(['a', 'b', 'c'], [1, 2, 3], ['b', 'c', 'd'], next)).toEqual([2, 3, 104]);
+    expect(alignKeys(['a', 'b', 'c'], [1, 2, 3], ['b', 'c x2', 'd', 'e'], next)).toEqual([2, 3, 105, 106]);
+  });
+
+  it('a list with nothing in common gets new keys', () => {
+    expect(alignKeys(['a', 'b'], [1, 2], ['x', 'y'], run())).toEqual([101, 102]);
   });
 });
 
