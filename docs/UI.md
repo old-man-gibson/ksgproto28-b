@@ -108,6 +108,23 @@ screenshots.
   (match the old build's cause line); identical log lines in a row are not
   merged (match the old log's rule).
 
+### U4b Pause and step
+
+- Added 2026-11-27 after U4. This plan first listed pause under section 5
+  as absent from both builds; the old header has it as a player control.
+- The old transport controls beside the double speed control: Pause and
+  Resume (the whole world stops), +1 (one tick), +1s (one second), Next
+  (run until the fight's next line). Keys: Space or P, right arrow, Shift
+  and right arrow, N. The tick number shows while paused.
+- Old sources: `App.svelte` 240-330 (keys and buttons), `state.svelte.ts`
+  251-270 (`stepTicks`, `stepEvent`), `core/game.ts` 341
+  (`togglePause`), the Next button in `panels/CombatPanel.svelte` 1179,
+  `SystemMenu.svelte` 89, and the page loop in `lib/runtime.ts` and
+  `lib/pump.ts`.
+- Left from U4, also in U4b: the player's attack animation can play when a
+  poison or bleed tick wins the fight; fight lines print "the The Toll
+  Collector" (both builds).
+
 ### U5 Character and gear panels
 
 - A Skills panel (the rebuild has none), stat tooltips, Equipment with gear
@@ -220,7 +237,6 @@ panel and evolution pick; Knockout dialog (shorter, same role).
 
 - Music panel: step 5, on hold.
 - Walkable shop and boat scenes: an idea, not filed.
-- Pause and 1x controls: neither build has a pause.
 - Game rule changes of any kind.
 - The ten old themes other than gothic (D4).
 - B1 return report and B2 next-step line until parity (D7).
