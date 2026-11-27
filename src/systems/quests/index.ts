@@ -226,6 +226,15 @@ export interface ObjectiveView {
   desc: string;
   current: number;
   target: number;
+  /** Where it is done: the person to meet, the place to reach, or its `at` hint; null for none. The Quests panel's go link (UI port U1). */
+  spot: string | null;
+}
+
+/** Where an objective is done: a person to meet, a spot to reach, or its `at` hint. The old panel's `objectiveSpot`. */
+function objectiveSpot(o: QuestObjective): string | null {
+  if (o.type === 'talk') return NPCS[o.npcId ?? '']?.spotId ?? null;
+  if (o.type === 'reach') return o.spotId ?? null;
+  return o.at ?? null;
 }
 
 export interface QuestView {
@@ -282,7 +291,7 @@ function questView(ctx: ReadCtx, state: State, quest: QuestDef): QuestView {
     giverSpotName: SPOTS[spot]?.name ?? spot,
     objectives: quest.objectives.map((o, i) => {
       const p = known ? objectiveProgress(ctx, state, quest, i) : { current: 0, target: 1 };
-      return { desc: objectiveText(o), current: p.current, target: p.target };
+      return { desc: objectiveText(o), current: p.current, target: p.target, spot: objectiveSpot(o) };
     }),
     complete: known && questComplete(ctx, state, quest),
     canTurnIn: known && canTurnIn(ctx, state, quest),

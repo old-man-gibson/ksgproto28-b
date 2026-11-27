@@ -1,0 +1,95 @@
+<script lang="ts">
+  import { send, viewOf } from '../../ui/game.svelte';
+  import combat from '../combat';
+  import world, { goAndDoCommand, SPOTS, travelTo } from '../world';
+  import { ticksToTime } from './route';
+
+  /**
+   * A go link outside the map (the Quests panel): walk to `spot`, and with
+   * `activity` start it on arrival. The same commands the map's card sends.
+   * Disabled while walking, knocked out, in a fight with no way out, or with
+   * no open route. The label carries the route time and the warning; nothing
+   * opens on hover. Port of the old `ui/lib/GoButton.svelte`.
+   */
+  let { spot, activity }: { spot: string; activity?: string } = $props();
+
+  const view = $derived(viewOf(world));
+  const forced = $derived(viewOf(combat).forced);
+  const at = $derived(view.chart.spots[spot] ?? null);
+  const here = $derived(spot === view.spot.id && !view.chart.journey);
+  const route = $derived(here ? null : (at?.route ?? null));
+  const stuck = $derived(!!view.chart.journey || view.recovering || forced);
+  const running = $derived(here && !!activity && view.activity?.id === activity);
+  const name = $derived(at?.known ? SPOTS[spot].name : 'an unknown place');
+
+  const label = $derived(
+    here
+      ? activity
+        ? '▶ Start'
+        : '📍 Here'
+      : `${activity ? '🥾 Go & start' : '🥾 Go'}${route ? ` · ${ticksToTime(route.ticks)}` : ''}${at?.noExit ? ' ⚔️' : ''}${route?.oneWay ? ' ⤵' : ''}`,
+  );
+  const description = $derived(
+    here
+      ? `You are at ${name}`
+      : !route
+        ? `No open route to ${name}`
+        : `${name}, ${ticksToTime(route.ticks)}${at?.noExit ? ', no retreat on arrival' : ''}${route.oneWay ? ', one-way road' : ''}`,
+  );
+
+  let refused = $state<string | null>(null);
+
+  function go() {
+    const result = send(activity ? goAndDoCommand({ spot, activity }) : travelTo({ to: spot }));
+    refused = result.ok ? null : (result.reason ?? 'refused');
+  }
+</script>
+
+<span class="go-link">
+  <button
+    type="button"
+    class="go"
+    aria-label={description}
+    aria-pressed={running}
+    disabled={running || (here && !activity) || (!here && (stuck || !route))}
+    data-testid={`go-${spot}`}
+    onclick={go}
+  >
+    {label}
+  </button>
+  {#if refused}<span class="refused">Not done: {refused}.</span>{/if}
+</span>
+
+<style>
+  .go-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .go {
+    flex: none;
+    box-sizing: border-box;
+    height: 1.625rem;
+    padding: 0 var(--space-2);
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .go:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  .refused {
+    color: var(--color-text-dim);
+    font-size: var(--text-sm);
+  }
+</style>

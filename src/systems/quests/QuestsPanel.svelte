@@ -1,7 +1,10 @@
 <script lang="ts">
   import Button from '../../ui/components/Button.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
+  import GoButton from '../atlas/GoButton.svelte';
   import npcs, { talkTo } from '../npcs';
+  import prestige from '../prestige';
+  import { inMappedRegion } from '../world';
   import PeopleList from '../npcs/PeopleList.svelte';
   import type { DeepReadonly } from '../../kernel';
   import quests, { acceptQuest, turnInQuest, type QuestView } from './index';
@@ -13,6 +16,10 @@
   const book = $derived(viewOf(quests));
 
   let picked = $state<string | null>(null);
+
+  /** Go links: town places always (the city has no fog), everywhere else with the Wayfinding boon. */
+  const wayfinding = $derived(viewOf(prestige).wayfinding);
+  const linked = (spot: string | null | undefined): spot is string => !!spot && (wayfinding || inMappedRegion(spot));
 </script>
 
 {#snippet quest(q: DeepReadonly<QuestView>, kind: 'offer' | 'active')}
@@ -25,11 +32,15 @@
         <Button variant="primary" disabled={!q.canTurnIn} onclick={() => send(turnInQuest({ quest: q.id }))}>Turn in</Button>
       {/if}
     </div>
-    <div class="dim">Giver: {q.giverName}, {q.giverSpotName}</div>
+    <div class="row dim">
+      <span class="name">Giver: {q.giverName}, {q.giverSpotName}</span>
+      {#if kind === 'active' && linked(q.giverSpot)}<GoButton spot={q.giverSpot} />{/if}
+    </div>
     {#if kind === 'active'}
       {#each q.objectives as o, i (i)}
         <div class="row dim">
           <span class="name">{o.desc}</span>
+          {#if o.current < o.target && linked(o.spot)}<GoButton spot={o.spot} />{/if}
           <span class="num">{Math.min(o.current, o.target)} / {o.target}</span>
         </div>
       {/each}

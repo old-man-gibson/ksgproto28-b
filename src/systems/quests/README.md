@@ -112,3 +112,11 @@ The panel's people list is `npcs/PeopleList.svelte`: the same Talk control,
 and the line each person says now ("Says: “…”", the old people card's
 rotating line), where floor 17's lore line shows. The list box is 12rem
 high (it was 9rem) to hold the line.
+
+## UI port U1
+
+- `ObjectiveView.spot`: where an objective is done (the person to meet, the
+  place to reach, or its `at` hint; old panel `objectiveSpot`).
+- The panel's go links (`atlas/GoButton.svelte`): the giver of an active
+  quest and each unfinished objective, for a place in a mapped region (the
+  city) or anywhere with the Wayfinding boon (old `linked`).
