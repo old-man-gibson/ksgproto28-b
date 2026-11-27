@@ -1109,7 +1109,18 @@ export interface MartialView {
   lessons: LessonRow[];
   unlocked: boolean;
   sheathed: string | null;
+  /** The sheathed dagger itself, for the pack's spare marks (it beats a worse copy). The same object while the blade is unchanged. */
+  sheathedItem: ItemInstance | null;
   canSheathe: boolean;
+}
+
+/** A copy of the sheathed blade per slice object: a view build hands out the same copy while the blade is the same object. */
+const SHEATHED = new WeakMap<object, ItemInstance>();
+function sheathedCopy(item: DeepReadonly<ItemInstance> | null): ItemInstance | null {
+  if (!item) return null;
+  let copy = SHEATHED.get(item);
+  if (!copy) SHEATHED.set(item, (copy = JSON.parse(JSON.stringify(item)) as ItemInstance));
+  return copy;
 }
 
 function rowOf(ctx: ActionCtx, m: MState, c: CState, def: TechniqueDef, runes: readonly RuneTechniqueMod[]): TechniqueRow {
@@ -1384,6 +1395,7 @@ const martial: SystemDef<MartialState, MartialView> = defineSystem<MartialState,
       lessons,
       unlocked: counterValue(ctx.read(counters), MARTIAL_UNLOCK) >= 1,
       sheathed: sheathedDef?.name ?? null,
+      sheathedItem: sheathedCopy(m.sheathed),
       canSheathe: !!m.sheathed || (!!weapon && (itemDefOf(weapon)?.tags ?? []).includes('dagger')),
     };
   },

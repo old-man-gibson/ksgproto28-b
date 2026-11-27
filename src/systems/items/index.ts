@@ -90,6 +90,7 @@ export * from './defs';
 export * from './format';
 export * from './inventory';
 export * from './runeslots';
+export * from './spares';
 export * from './wield';
 
 // ---- slice ----
@@ -589,6 +590,8 @@ export interface ItemRow {
   requires: string;
   /** Slots it may go in, best fit first. Empty for a worn row. */
   options: EquipOption[];
+  /** The festival lends it for the attempt (its issued weapon, a royale find): never sold, never a spare mark. */
+  lent: boolean;
 }
 
 export interface SlotRow {
@@ -650,6 +653,7 @@ function rowOf(
   item: DeepReadonly<ItemInstance>,
   runesOpen: boolean,
   withOptions: boolean,
+  festivalHolds = false,
 ): ItemRow {
   const def = itemDefOf(item);
   const rank = wielderRank(state);
@@ -686,6 +690,8 @@ function rowOf(
     canEquip: canEquip(ctx, item),
     requires: condsText(def?.requirements),
     options,
+    // Only an attempt lends: outside one no per-item fact is read.
+    lent: festivalHolds && factValue(ctx, festivalLentFact(item.uid)) > 0,
   };
 }
 
@@ -965,6 +971,7 @@ const system: SystemDef<ItemsState, ItemsView> = defineSystem<ItemsState, ItemsV
   view: (ctx) => {
     const state = ctx.state;
     const runesOpen = hasFlag(ctx.read(counters), RUNECARVING_FLAG);
+    const holds = factValue(ctx, FESTIVAL_HOLDS_FACT) > 0;
     const grants = grantsOf(state);
     const arms = armsFrom(grants);
     // The hands the body has, any further hand that holds something, then the armour slots.
@@ -980,12 +987,12 @@ const system: SystemDef<ItemsState, ItemsView> = defineSystem<ItemsState, ItemsV
         return {
           slot,
           name: SLOT_NAMES[slot],
-          item: item ? rowOf(ctx, state, item, runesOpen, false) : null,
+          item: item ? rowOf(ctx, state, item, runesOpen, false, holds) : null,
           takenBy: taken ? itemName(taken) : null,
           note: def ? wieldNote(def, slot) : '',
         };
       }),
-      inventory: state.inventory.map((item) => rowOf(ctx, state, item, runesOpen, true)),
+      inventory: state.inventory.map((item) => rowOf(ctx, state, item, runesOpen, true, holds)),
       runesOpen,
       runes: RUNE_LIST.filter((r) => (state.runes[r.id] ?? 0) > 0).map((r) => ({
         id: r.id,

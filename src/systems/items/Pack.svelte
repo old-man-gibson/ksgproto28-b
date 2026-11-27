@@ -1,16 +1,20 @@
 <script lang="ts">
   import type { DeepReadonly } from '../../kernel';
   import Modal from '../../ui/components/Modal.svelte';
+  import Tip from '../../ui/components/Tip.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
-  import { packPrefs } from '../../ui/packPrefs.svelte';
+  import { packPrefs, setSpareView } from '../../ui/packPrefs.svelte';
+  import martial from '../martial';
   import { RARITIES } from '../monsters';
   import items, {
     allowedSlots,
     arrangeInventory,
     categoriesPresent,
     equipItem,
+    findSpares,
     fmt,
     isMaxRarity,
+    isSpareStack,
     itemCategory,
     itemDefOf,
     itemRarity,
@@ -20,7 +24,10 @@
     SLOT_NAMES,
     SORT_LABELS,
     SORT_MODES,
+    spareCount,
+    spareLot,
     stackKey,
+    tallySpares,
     type ItemRow,
     type ItemStack,
     type RarityId,
@@ -30,6 +37,7 @@
   import ItemDetail from './ItemDetail.svelte';
   import ItemTitle from './ItemTitle.svelte';
   import { fitNote, handName, optionFor, slotText } from './itemUi';
+  import { spareInputOf, spareLine, spareNote } from './spareMarks';
 
   /**
    * The pack as a grid of stacks: sort, stack identical items, select several
@@ -41,11 +49,51 @@
    *
    * A sale of gear that cannot roll better (an affix and every rune slot)
    * takes a second press: the old build asked with a confirm dialog.
+   *
+   * Spare marks (`spares.ts`): a stack whose every item a held or worn item
+   * beats is dashed and dimmed, or hidden; a stack partly spare says how
+   * many. Sell spares sells every spare item. The grid has a fixed height
+   * and scrolls inside, and the spare bar's row is always laid out, so loot
+   * that drops in a fight moves nothing below the pack.
    */
   type Row = DeepReadonly<ItemRow>;
 
   const view = $derived(viewOf(items));
   const stacks = $derived(arrangeInventory(view.inventory, packPrefs.sort, packPrefs.group));
+  /** The same object while the blade is unchanged (the martial view keeps it): the marks rerun with the pack, not with every tick. */
+  const sheathed = $derived(viewOf(martial).sheathedItem);
+
+  // ---- spare marks ----
+
+  const spareMap = $derived(findSpares(spareInputOf(view, sheathed)));
+  const tally = $derived(tallySpares(stacks, spareMap));
+  const spareItems = $derived(spareLot(view.inventory, spareMap));
+  const spareValue = $derived(spareItems.reduce((sum, i) => sum + i.sell, 0));
+  const wholeSpare = $derived(stacks.filter((s) => isSpareStack(s, spareMap)));
+  const wholeKeys = $derived(new Set(wholeSpare.map((s) => s.key)));
+  const shownStacks = $derived(packPrefs.spares === 'hide' ? stacks.filter((s) => !wholeKeys.has(s.key)) : stacks);
+  /** Items the grid is not drawing: select-all, the filters and Sell n skip them. */
+  const hiddenUids = $derived(new Set<number>(packPrefs.spares === 'hide' ? wholeSpare.flatMap((s) => s.items.map((i) => i.uid)) : []));
+
+  /** The item that beats a spare member of a stack. */
+  function beaterOf(stack: ItemStack<Row>) {
+    for (const item of stack.items) {
+      const by = spareMap.get(item.uid);
+      if (by) return by;
+    }
+    return null;
+  }
+
+  function toggleSpareView(): void {
+    const next = packPrefs.spares === 'dim' ? 'hide' : 'dim';
+    setSpareView(next);
+    // Hidden stacks must not stay ticked.
+    if (next === 'hide') {
+      picked = new Set();
+      filterCats = new Set();
+      filterRarity = null;
+    }
+  }
 
   let lastReason = $state<string | null>(null);
   /** The sale waiting for its second press, and what the first press said. */
@@ -107,7 +155,8 @@
   let filterRarity = $state<RarityId | null>(null);
   const filtersActive = $derived(filterCats.size > 0 || filterRarity !== null);
 
-  const pickedItems = $derived(view.inventory.filter((i) => picked.has(i.uid)));
+  // A ticked item whose stack the grid hides is not part of Sell n.
+  const pickedItems = $derived(view.inventory.filter((i) => picked.has(i.uid) && !hiddenUids.has(i.uid)));
   const pickedValue = $derived(pickedItems.reduce((sum, i) => sum + i.sell, 0));
   const categories = $derived(categoriesPresent(view.inventory));
   const rarities = $derived(RARITY_IDS.filter((r) => view.inventory.some((i) => itemRarity(i) === r)));
@@ -139,7 +188,7 @@
   function pickAll(): void {
     filterCats = new Set();
     filterRarity = null;
-    picked = new Set(view.inventory.map((i) => i.uid));
+    picked = new Set(view.inventory.filter((i) => !hiddenUids.has(i.uid)).map((i) => i.uid));
   }
 
   function clearPicks(): void {
@@ -149,6 +198,7 @@
   }
 
   function matches(i: Row): boolean {
+    if (hiddenUids.has(i.uid)) return false;
     if (filterCats.size && !filterCats.has(itemCategory(i).key)) return false;
     if (filterRarity && !rarityAtMost(i, filterRarity)) return false;
     return true;
@@ -211,6 +261,23 @@
     <button type="button" class="tb group" aria-pressed={packPrefs.group} onclick={() => (packPrefs.group = !packPrefs.group)}>⧉ Group duplicates</button>
     <button type="button" class="tb" aria-pressed={selecting} data-testid="pack-select" onclick={() => setSelecting(!selecting)}>☑ Select</button>
   </div>
+  <!-- Always laid out: a spare appearing in a fight moves nothing. Empty while nothing is spare. -->
+  <div class="toolbar spare-bar" data-testid="spare-bar">
+    {#if tally.items > 0}
+      <Tip>
+        <span class="num" data-testid="spare-line">{spareLine(tally, stacks.length, packPrefs.group)}</span>
+        {#snippet tip()}
+          <div>Spare: an item of the same base and size has every stat and rune slot at least as high.</div>
+          <div>Sell spares: every spare item, at its normal price. Socketed runes return to the pack.</div>
+        {/snippet}
+      </Tip>
+      <button type="button" class="tb spare-view" data-testid="spare-view" onclick={toggleSpareView}>Spares: {packPrefs.spares === 'dim' ? 'dimmed' : 'hidden'}</button>
+      {#if !selecting}
+        <button type="button" class="tb danger" data-testid="sell-spares" onclick={() => sell(spareItems, 'spares')}>Sell spares ({fmt(spareValue)} 🪙)</button>
+      {/if}
+    {/if}
+  </div>
+  <div class="armed" role="status">{armed?.key === 'spares' ? armed.question : ''}</div>
   {#if selecting}
     <div class="toolbar select-bar">
       <span class:dim={pickedItems.length === 0} class="num">{pickedItems.length} selected · {fmt(pickedValue)} 🪙</span>
@@ -236,12 +303,13 @@
     <div class="armed" role="status">{armed?.key === 'picked' ? armed.question : ''}</div>
   {/if}
   <div class="grid" data-testid="pack-grid">
-    {#each stacks as stack (stack.key)}
+    {#each shownStacks as stack (stack.key)}
       <ItemCell
         item={stack.item}
         count={stack.items.length}
         locked={!stack.item.canEquip}
         mark={selecting ? stackPicked(stack) : null}
+        spareN={spareCount(stack, spareMap)}
         runesOpen={view.runesOpen}
         testid="pack-{stack.item.uid}"
         onopen={() => (selecting ? togglePick(stack) : openOf(stack))}
@@ -261,6 +329,12 @@
     {#snippet title()}<ItemTitle {item} count={stack.items.length} />{/snippet}
     <ItemDetail {item} runesOpen={view.runesOpen} onreason={(r) => (lastReason = r)} />
     {#if def}{@render versusWorn(item, def.slot)}{/if}
+    {@const spareN = spareCount(stack, spareMap)}
+    {@const by = spareN > 0 ? beaterOf(stack) : null}
+    {#if by}
+      {#if spareN < stack.items.length}<div class="spare-note dim">Kept: {stack.items.length - spareN} of {stack.items.length}, for the hands or a Loadout.</div>{/if}
+      <div class="spare-note dim" data-testid="spare-note">{spareNote(by, view.runesOpen)}</div>
+    {/if}
     <div class="win-buttons">
       {#each hands as hand, i (hand)}
         <button type="button" class="btn" disabled={!item.canEquip} data-testid="equip-{hand}" onclick={() => equip(stack, hand)}>
@@ -272,7 +346,7 @@
         <button type="button" class="btn" data-testid="sell-all" onclick={() => sell(stack.items, `all:${item.uid}`)}>Sell all ×{stack.items.length}</button>
       {/if}
     </div>
-    <div class="armed" role="status">{armed && armed.key !== 'picked' ? armed.question : ''}</div>
+    <div class="armed" role="status">{armed && armed.key !== 'picked' && armed.key !== 'spares' ? armed.question : ''}</div>
     <div class="reason" role="status">{lastReason ?? ''}</div>
   </Modal>
 {/if}
@@ -370,10 +444,28 @@
     font-size: var(--text-sm);
   }
 
+  /* A fixed height that scrolls inside: a stack that comes or goes moves nothing below. */
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+    grid-auto-rows: max-content;
+    align-content: start;
     gap: var(--space-2);
+    height: 16rem;
+    padding: 2px;
+    overflow-y: auto;
+  }
+
+  .spare-bar {
+    min-height: 1.75rem;
+  }
+
+  .spare-view {
+    margin-left: auto;
+  }
+
+  .spare-note {
+    margin-top: var(--space-1);
   }
 
   .win-section {

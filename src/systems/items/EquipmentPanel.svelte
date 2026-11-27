@@ -6,7 +6,9 @@
   import ArtIcon from '../../ui/icons/ArtIcon.svelte';
   import { SLOT_ART } from '../../ui/icons/slotArt';
   import { packPrefs } from '../../ui/packPrefs.svelte';
-  import items, { allowedSlots, arrangeInventory, equipItem, itemDefOf, unequipSlot, type ItemRow, type SlotId } from './index';
+  import martial from '../martial';
+  import items, { allowedSlots, arrangeInventory, equipItem, findSpares, isSpareStack, itemDefOf, unequipSlot, type ItemRow, type SlotId } from './index';
+  import { spareInputOf } from './spareMarks';
   import ItemCell from './ItemCell.svelte';
   import ItemDetail from './ItemDetail.svelte';
   import ItemTitle from './ItemTitle.svelte';
@@ -26,6 +28,13 @@
 
   const view = $derived(viewOf(items));
   const stacks = $derived(arrangeInventory(view.inventory, packPrefs.sort, packPrefs.group));
+  const sheathed = $derived(viewOf(martial).sheathedItem);
+  /** The stacks spare whole, which the slot picker folds away: read while the picker is open only. */
+  const spareKeys = $derived.by(() => {
+    if (selected?.kind !== 'picker') return new Set<string>();
+    const spare = findSpares(spareInputOf(view, sheathed));
+    return new Set(stacks.filter((s) => isSpareStack(s, spare)).map((s) => s.key));
+  });
 
   let selected = $state<Selection | null>(null);
   let lastReason = $state<string | null>(null);
@@ -129,6 +138,7 @@
     {stacks}
     worn={slotRow(selected.slot)?.item ?? null}
     runesOpen={view.runesOpen}
+    spare={spareKeys}
     onequip={equipInto}
     onclose={() => (selected = null)}
   />

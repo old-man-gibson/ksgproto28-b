@@ -5,6 +5,8 @@ import { conditionIssues, conditionMet, setCounter } from '../src/systems/counte
 import {
   itemValue,
   affixOfId,
+  beats,
+  findSpares,
   canEquip,
   carriedStash,
   compareToWorn,
@@ -33,7 +35,9 @@ import {
   type ItemsState,
   type ItemsView,
   type SlotId,
+  type SpareInput,
 } from '../src/systems/items';
+import { classifyPlacement, partsOf, type Placement } from '../src/systems/smithing';
 import type { LogView } from '../src/systems/log';
 import { conditionReader, SKILL_LIST, SKILLS } from '../src/systems/skills';
 import { attrValue, effectiveAttr, fuseFact, hasWieldTag, namedFact, statBlockOf, targetIssue } from '../src/systems/stats';
@@ -53,9 +57,11 @@ import { ask, emit, equip, giveItem, makeGame, patch, reads, setMods, slice, une
  *
  * Changed: the call shape. `g.equip(uid)` is the `items/equip` command.
  *
- * Left behind, as `it.todo`: spare marks (`beats`, `findSpares`: they sell,
- * port 7), forged items (modular smithing). Festival tokens are in
- * tests/festival.test.ts (step 4 port C4).
+ * - spare marks (`beats`, `findSpares`, UI port U5): three cases here that
+ *   name the rule, the vest example, the hands, the rune shutter and forged
+ *   items; the old spare cases whole are in tests/spares.test.ts.
+ *
+ * Festival tokens are in tests/festival.test.ts (step 4 port C4).
  */
 
 const items = (kernel: Kernel) => slice<ItemsState>(kernel, 'items');
@@ -475,9 +481,64 @@ describe('compareToWorn', () => {
     expect(lowerIsBetter('damage')).toBe(false);
   });
 
-  it.todo('beats: the rule (spare marks are part of selling: port 7)');
-  it.todo('findSpares: the vest example, hands, rune slots with runecarving shut (port 7)');
-  it.todo('a forged item is never compared (spare marks, `beats` and `spareUids`: UI step)');
+  // Spare marks (UI port U5, `spares.ts`): the old gearcompare cases whole are in tests/spares.test.ts.
+  const spareInput = (pack: ItemInstance[], worn: Equipment = {}, runesOpen = true): SpareInput => ({
+    pack,
+    worn,
+    sheathed: null,
+    grants: new Set(),
+    runesOpen,
+  });
+  const spareUids = (input: SpareInput) => [...findSpares(input).keys()].sort((a, b) => a - b);
+
+  it('beats: the rule', () => {
+    const plain = vest({ slots: 2 });
+    const sturdy = vest({ slots: 2, affix: STURDY });
+    const sharp = vest({ slots: 2, affix: SHARP });
+    expect(beats(sturdy, plain)).toBe(true);
+    expect(beats(plain, sturdy)).toBe(false);
+    // Two different affixes: each has a stat the other lacks.
+    expect(beats(sturdy, sharp)).toBe(false);
+    expect(beats(sharp, sturdy)).toBe(false);
+    // More rune slots beat fewer when nothing else is worse; socketed runes are not compared.
+    expect(beats(vest({ slots: 4, affix: STURDY }), sturdy)).toBe(true);
+    expect(beats(vest({ slots: 2, runes: ['minor_rune_might'] }), plain)).toBe(false);
+    // Another base or another size never compares.
+    expect(beats(item('cloth_tunic', { affix: STURDY }), item('cloth_tunic'))).toBe(true);
+    expect(beats(vest({ affix: SHARP, size: 'large' }), vest())).toBe(false);
+  });
+
+  it('findSpares: the vest example, hands, rune slots with runecarving shut', () => {
+    const plain2 = vest({ slots: 2 });
+    const sturdy2 = vest({ slots: 2, affix: STURDY });
+    const sturdy4 = vest({ slots: 4, affix: STURDY });
+    const sharp3 = vest({ slots: 3, affix: SHARP });
+    expect(spareUids(spareInput([plain2, sturdy2, sturdy4, sharp3]))).toEqual([plain2.uid, sturdy2.uid].sort((a, b) => a - b));
+    expect(findSpares(spareInput([plain2, sturdy2, sturdy4, sharp3])).get(plain2.uid)).toBe(sturdy4);
+    // Hands: two daggers fit two hands, so a beaten copy is kept until a third.
+    const best = item('iron_dagger', { affix: SHARP });
+    const mid = item('iron_dagger');
+    const last = item('iron_dagger');
+    expect(spareUids(spareInput([best, mid]))).toEqual([]);
+    expect(spareUids(spareInput([best, mid, last]))).toEqual([last.uid]);
+    // Runecarving shut: a slot difference decides nothing.
+    const hands = { weapon: item('rapier'), offhand: item('wooden_shield') };
+    const bare = item('iron_sword');
+    const sharpSlotted = item('iron_sword', { slots: 3, affix: SHARP });
+    expect(spareUids(spareInput([bare, sharpSlotted], hands, true))).toEqual([bare.uid]);
+    expect(spareUids(spareInput([bare, sharpSlotted], hands, false))).toEqual([]);
+  });
+
+  it('a forged item is never compared', () => {
+    const sword: Placement = { head: { kind: 'long', mat: 'iron_ingot' }, haft: { kind: 'h3', mat: 'hardwood' } };
+    const forge = (extra: Partial<ItemInstance>): ItemInstance =>
+      item(`forged:${classifyPlacement(sword).id}`, { forged: { parts: partsOf(sword), q: 'c' }, ...extra });
+    const plain = forge({});
+    const better = forge({ affix: SHARP });
+    expect(itemDefOf(better)).toBeTruthy();
+    expect(beats(better, plain)).toBe(false);
+    expect(spareUids(spareInput([plain, better], { weapon: item('rapier'), offhand: item('wooden_shield') }))).toEqual([]);
+  });
 });
 
 describe('minting an item', () => {
