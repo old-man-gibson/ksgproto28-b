@@ -64,8 +64,10 @@ import {
   type StatusDef,
   type StatusEvent,
   type StatusInstance,
+  type StatusRemoval,
 } from './defs';
 import * as engine from './engine';
+export { immuneText, resistanceTipLines, statusTipLines } from './tipLines';
 import {
   effectiveIntensity,
   escalationChance,
@@ -604,6 +606,16 @@ export interface StatusView {
   becomes: string | null;
   /** "Label: fact" lines. The first is the description from the data. */
   facts: string[];
+  /** Ticks left, or null when it has no timer (the condition card's "remaining"). */
+  ticksLeft: number | null;
+  /** The ledgers the condition card reads: damage dealt and healed past a heal cap, the spend debt, the surplus. 0 when unset. */
+  ledger: { dealt: number; healed: number; debt: number; surplus: number };
+  /** The pool a spend debt lowers, when the instance names one. */
+  debtPool: string | null;
+  /** The removal rules the source set on this instance, or null for the def's own. */
+  removal: StatusRemoval[] | null;
+  /** How the bearer stands against it (`conditionReadout`): the condition card's resistance line. */
+  resistance: ConditionResistance;
 }
 
 export interface StatusesView {
@@ -616,7 +628,7 @@ export interface StatusesView {
 const percent = (share: number) => `${Math.round(share * 1000) / 10}%`;
 const amount = (value: number) => String(Math.round(value * 100) / 100);
 
-function viewOne(list: HeldList, held: DeepReadonly<StatusInstance>): StatusView {
+function viewOne(list: HeldList, held: DeepReadonly<StatusInstance>, resistance: (def: StatusDef) => ConditionResistance): StatusView {
   const def = STATUSES[held.id];
   const chance = escalationChance(list, held);
   const next = def?.escalatesTo ? STATUSES[def.escalatesTo] : undefined;
@@ -646,10 +658,27 @@ function viewOne(list: HeldList, held: DeepReadonly<StatusInstance>): StatusView
     escalation: chance,
     becomes: next?.name ?? null,
     facts,
+    ticksLeft: held.ticksLeft,
+    ledger: {
+      dealt: held.data?.dealt ?? 0,
+      healed: held.data?.healed ?? 0,
+      debt: held.data?.debt ?? 0,
+      surplus: held.data?.surplus ?? 0,
+    },
+    debtPool: held.debtPool ?? null,
+    removal: held.removal ? (JSON.parse(JSON.stringify(held.removal)) as StatusRemoval[]) : null,
+    resistance: def ? resistance(def) : { kind: 'none' },
   };
 }
 
-const viewList = (list: HeldList): StatusView[] => visibleStatuses(list).map((held) => viewOne(list, held));
+/**
+ * The visible conditions of one bearer. The resistance reading is the
+ * bearer's (`conditionReadout`): a monster's reads its own stat block, so a
+ * view with a monster that holds a condition is built on every call (kernel
+ * decision 38); it is built on every tick of a fight already.
+ */
+const viewList = (reads: Reads, state: DeepReadonly<StatusesState>, entity: string, list: HeldList): StatusView[] =>
+  visibleStatuses(list).map((held) => viewOne(list, held, (def) => conditionReadout(reads, state, def, entity)));
 
 // ---- the declaration ----
 
@@ -770,8 +799,8 @@ export default defineSystem<StatusesState, StatusesView>({
   view: (ctx) => {
     const entities: Record<string, StatusView[]> = {};
     for (const [entity, list] of Object.entries(ctx.state.held)) {
-      if (entity !== PLAYER) entities[entity] = viewList(list);
+      if (entity !== PLAYER) entities[entity] = viewList(ctx, ctx.state, entity, list);
     }
-    return { player: viewList(heldOf(ctx.state)), entities };
+    return { player: viewList(ctx, ctx.state, PLAYER, heldOf(ctx.state)), entities };
   },
 });

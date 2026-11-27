@@ -12,7 +12,7 @@
   import { RARITIES, TIERS } from '../monsters';
   import resources from '../resources';
   import stats from '../stats';
-  import statuses from '../statuses';
+  import statuses, { statusTipLines } from '../statuses';
   import styles from '../styles';
   import weather, { openSkyRegion } from '../weather';
   import world, { SPOTS } from '../world';
@@ -272,10 +272,11 @@
   <!-- What it carries, in full: the stage shows the icons only. -->
   {#each held[m.entity] ?? [] as s (s.id)}
     <div class="tip-line tip-base cond" class:primed={s.escalation > 0}>
-      <ArtIcon of={s} /> {s.name}{s.stacks > 1 ? ` ×${s.stacks}` : ''}{s.seconds !== null ? `, ${Math.ceil(s.seconds)} s` : ''}
+      <ArtIcon of={s} /> {s.name}{s.stacks > 1 ? ` ×${s.stacks}` : ''}
     </div>
-    {#each s.facts as line, i (i)}
-      <div class="tip-line" class:tip-sub={i > 0}>{line}</div>
+    <!-- The old card (statusTipLines) after its header: the foe's own resistance and max HP. -->
+    {#each statusTipLines(s, m.maxHp).slice(1) as line, i (i)}
+      <div class="tip-line" class:tip-sub={line.startsWith('—')}>{line}</div>
     {/each}
   {/each}
 {/snippet}

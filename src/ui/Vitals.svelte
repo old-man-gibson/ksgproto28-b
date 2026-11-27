@@ -14,25 +14,28 @@
     STAMINA_RESERVE,
     type PoolView,
   } from '../systems/resources';
-  import stats from '../systems/stats';
-  import statuses from '../systems/statuses';
+  import stats, { STAMINA_EFF_FLOOR, STAT_NAMES, type AttributeId, type StatKey } from '../systems/stats';
+  import statuses, { statusTipLines } from '../systems/statuses';
   import superattrs from '../systems/superattrs';
   import titles from '../systems/titles';
   import type { DeepReadonly } from '../kernel';
   import Box from './components/Box.svelte';
   import Tip from './components/Tip.svelte';
+  import TipLines, { type TipLine } from './components/TipLines.svelte';
   import { poolText } from './format';
   import { viewOf } from './game.svelte';
   import ArtIcon from './icons/ArtIcon.svelte';
   import RailDishes from './RailDishes.svelte';
   import { attackSeconds } from './statSummary';
+  import { attrTipLines, effLines, MANA_EFF_FACTORS, STAMINA_EFF_FACTORS, statTipLines } from './statTips';
 
   // The level, the five pools, the action bar, the run's ability readouts,
   // the conditions, the dishes and the attributes, read from the published
   // views. Port of the old sidebar's resource panel (`panels/ResourceBars.svelte`)
   // and attribute chips (`panels/Sidebar.svelte`). Each bar and chip opens a
-  // card on a click. The stat breakdowns of the old cards (max, regen and
-  // efficiency by source) are the stat tooltips of UI port U5.
+  // card on a click: a pool's card has the old breakdowns (max, regen,
+  // efficiency and power by source, `statTips.ts`), an attribute's the old
+  // `attrTipLines`, a condition's the old `statusTipLines` (UI port U5).
   //
   // Layout rule: every row has a fixed height and every value a fixed width,
   // so a pool changing never moves anything. The conditions are one row of
@@ -142,6 +145,41 @@
     }
   }
 
+  /** A pool card's breakdowns, as the old `resTip` and `poolTip` laid them out. */
+  function poolSections(id: string): { title: string; lines: TipLine[]; ends: boolean }[] {
+    const stat = (key: StatKey): TipLine[] => statTipLines(block, key);
+    const s = block.stats;
+    const eff = (factors: typeof STAMINA_EFF_FACTORS, value: number, floor: number) =>
+      effLines(block, factors, value, floor, (a) => ({ icon: attrDef(a).icon, name: attrDef(a).name }));
+    switch (id) {
+      case 'hp':
+        return [
+          { title: `${STAT_NAMES.maxHp}:`, lines: stat('maxHp'), ends: true },
+          { title: 'Regen (per second):', lines: stat('hpRegen'), ends: true },
+        ];
+      case 'stamina':
+        return [
+          { title: 'Max pool:', lines: stat('maxStamina'), ends: true },
+          { title: 'Regen (per second):', lines: stat('staminaRegen'), ends: true },
+          { title: `Efficiency (cost ×${s.staminaEff.toFixed(3)}):`, lines: eff(STAMINA_EFF_FACTORS, s.staminaEff, STAMINA_EFF_FLOOR), ends: false },
+          { title: `Power (payoff ×${s.staminaPower.toFixed(3)}):`, lines: [{ text: 'Every point of cost you no longer pay comes back as payoff', kind: 'line' }], ends: false },
+          { title: '', lines: stat('staminaPower'), ends: true },
+        ];
+      case 'mana':
+        return [
+          { title: 'Max pool:', lines: stat('maxMana'), ends: true },
+          { title: 'Regen (per second):', lines: stat('manaRegen'), ends: true },
+          { title: `Efficiency (cost ×${s.manaEff.toFixed(3)}):`, lines: eff(MANA_EFF_FACTORS, s.manaEff, 0), ends: false },
+        ];
+      case 'spirit':
+        return [{ title: `${STAT_NAMES.maxSpirit}:`, lines: stat('maxSpirit'), ends: true }];
+      case 'focus':
+        return [{ title: `${STAT_NAMES.maxFocus}:`, lines: stat('maxFocus'), ends: true }];
+      default:
+        return [];
+    }
+  }
+
   const attackTime = $derived(attackSeconds(block.stats).toFixed(1));
 
   /** An ability cell's value. Port of the old `abilityValue`. */
@@ -157,6 +195,13 @@
   const fusedParts = $derived(new Set(fused.flatMap((f) => f.components.map((c) => c.id))));
   const solo = $derived(attrs.filter((a) => !fusedParts.has(a.id)));
   const attrDef = (id: string) => ATTRIBUTE_LIST.find((a) => a.id === id)!;
+  /** The names the attribute card prints. */
+  const attrNames = $derived({
+    attr: (id: AttributeId) => attrDef(id).name,
+    fusion: (id: AttributeId) => fused.find((f) => f.components.some((c) => c.id === id))?.name ?? '',
+  });
+  /** An attribute's card lines: the first is its base line. */
+  const attrLines = (id: AttributeId): TipLine[] => attrTipLines(block, id, attrNames).map((text, i) => ({ text, kind: i === 0 ? 'base' : 'line' }));
 </script>
 
 <Box title="Vitals" data-testid="vitals">
@@ -210,6 +255,10 @@
             <div class="tip-head">{pool.name} {valueOf(pool)}</div>
             {#each poolNotes(pool) as line, i (i)}
               <div>{line}</div>
+            {/each}
+            {#each poolSections(pool.id) as section, i (i)}
+              {#if section.title}<TipLines lines={[{ text: section.title, kind: 'sub' }]} />{/if}
+              <TipLines lines={section.lines} ends={section.ends} />
             {/each}
           {/snippet}
         </Tip>
@@ -286,13 +335,10 @@
           <ArtIcon of={held} />{held.name}{#if held.stacks > 1}<span class="stacks">×{held.stacks}</span>{/if}
         </span>
         {#snippet tip()}
-          <div class="tip-head">{held.icon} {held.name}</div>
-          {#each held.facts as fact, i (i)}
-            <div>{fact}</div>
+          <!-- The old card (statusTipLines): what it does per second, its modifiers, the resistance, the ceilings, how it ends. -->
+          {#each statusTipLines(held, block.stats.maxHp) as line, i (i)}
+            <div class:tip-head={i === 0} class:tip-sub={line.startsWith('—')}>{#if i === 0}<ArtIcon of={held} /> {held.name}{:else}{line}{/if}</div>
           {/each}
-          {#if held.becomes}
-            <div>Next dose: {pct(held.escalation, 0)} chance to turn into {held.becomes}</div>
-          {/if}
         {/snippet}
       </Tip>
     {:else}
@@ -306,7 +352,7 @@
   <ul class="attrs">
     {#each fused as sup (sup.id)}
       {@const capped = sup.formula < sup.value - 1e-9}
-      <li data-testid="vitals-attr-{sup.id}">
+      <li class="pair" data-testid="vitals-attr-{sup.id}">
         <Tip block>
           <span class="attr fused">
             <ArtIcon of={sup} />
@@ -314,12 +360,18 @@
             <span class="n num" class:capped>{capped ? Math.round(sup.formula) : Math.round(sup.value)}</span>
           </span>
           {#snippet tip()}
-            <div class="tip-head">{sup.desc}</div>
+            <!-- The old super-attribute card, then each component's breakdown (attrTipLines). -->
+            <TipLines
+              lines={[
+                { text: sup.desc, kind: 'base' },
+                ...sup.components.map((part) => ({ text: `${part.icon} ${part.name}: ${fmt(part.effective)}`, kind: 'line' as const })),
+                { text: `${sup.name}: ${fmt(sup.value)}`, kind: 'total' },
+              ]}
+            />
             {#each sup.components as part (part.id)}
-              <div>{part.icon} {part.name}: {fmt(part.effective)}</div>
+              <TipLines lines={[{ text: `${part.name}:`, kind: 'sub' }]} />
+              <TipLines lines={attrLines(part.id as AttributeId)} ends={false} />
             {/each}
-            <div>{sup.name}: {fmt(sup.value)}</div>
-            {#if capped}<div>Formulas read {fmt(sup.formula)}: the attribute ceiling holds it.</div>{/if}
           {/snippet}
         </Tip>
       </li>
@@ -340,9 +392,7 @@
           </span>
           {#snippet tip()}
             <div class="tip-head">{attr.name}</div>
-            <div>Trained {attr.level} (base level from XP)</div>
-            <div>Effective {attr.name}: {fmt(effective)}</div>
-            {#if capped}<div>Formulas read {fmt(formula)}: the attribute ceiling holds it.</div>{/if}
+            <TipLines lines={attrLines(attr.id)} ends={false} />
           {/snippet}
         </Tip>
       </li>
@@ -593,6 +643,11 @@
   .attr.fused {
     border-color: var(--color-accent);
     color: var(--color-accent);
+  }
+
+  /* A fused pair stands for two attributes: it takes two cells, so its name is not cut. */
+  .pair {
+    grid-column: span 2;
   }
 
   .key {

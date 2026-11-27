@@ -134,6 +134,8 @@ import {
   type StatusTickInput,
   type StatusesState,
 } from '../src/systems/statuses';
+import type { StatusesView } from '../src/systems/statuses';
+import { statusTipLines } from '../src/systems/statuses/tipLines';
 import {
   SITES,
   combatOf,
@@ -709,7 +711,7 @@ describe('arcane syntax', () => {
     expect(escalationPrimed(held(g2), find(g2, 'poison')!)).toBe(false);
   });
 
-  // The tooltip assertions of the old case (`statusTipLines`) are the todo below.
+  // The tooltip assertions of the old case (`statusTipLines`) are the case after this one.
   it('a capped condition says it is one dose from turning', () => {
     // Below the ceiling: a stable equilibrium, and it says nothing.
     const mild = fresh(11);
@@ -734,9 +736,18 @@ describe('arcane syntax', () => {
     const rotting = find(primed, 'rotting')!;
     expect(escalationPrimed(held(primed), rotting)).toBe(false);
   });
-  it.todo(
-    'a capped condition says it is one dose from turning (not ported: the tooltip line of statusTipLines, the format library of the interface)',
-  );
+  it('a capped condition says it on its card, one dose from turning (statusTipLines, UI port U5)', () => {
+    const card = (g: Kernel) => {
+      const shown = (g.view().systems.statuses as StatusesView).player.find((s) => s.id === 'poison')!;
+      return statusTipLines(shown, 0).join(' ');
+    };
+    const mild = fresh(11);
+    apply(mild, PLAYER, { id: 'poison', intensity: 2, chance: 1 });
+    expect(card(mild)).not.toMatch(/next application/);
+    const primed = fresh(11);
+    apply(primed, PLAYER, { id: 'poison', intensity: 4, chance: 1 });
+    expect(card(primed)).toMatch(/next application becomes .*Rotting/);
+  });
 
   it('a ward reads every dial the rest of the grammar does', () => {
     const res = (words: string[]) =>
