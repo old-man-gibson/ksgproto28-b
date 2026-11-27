@@ -488,6 +488,8 @@ export interface PrestigeView {
   spentThisReview: number;
   lastHarvest: HarvestReport | null;
   wayfinding: boolean;
+  /** The level a run starts at (Head Start). */
+  startLevel: number;
 }
 
 // ---- the declaration ----
@@ -628,6 +630,7 @@ const system: SystemDef<PrestigeState, PrestigeView> = defineSystem<PrestigeStat
       spentThisReview: state.spentThisReview,
       lastHarvest: state.lastHarvest ? (JSON.parse(JSON.stringify(state.lastHarvest)) as HarvestReport) : null,
       wayfinding: hasWayfinding(state),
+      startLevel: startingLevel(state),
     };
   },
 });

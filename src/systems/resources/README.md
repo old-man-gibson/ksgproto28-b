@@ -146,3 +146,11 @@ that reads either declares `dependsOn: [LOCKS_SOURCE]`.
   available max, or with a negative amount take, never under 0 (a
   refuse-grade consumable: the old direct write). Answers the signed change.
   Health that is taken this way does not knock out, as in the old build.
+
+## UI port U2
+
+- The view's `regen`: the health trickle now, for the HP bar's card.
+  `perSecond` is the hpRegen stat times `mult`, the pace's `hpMult` times
+  `combatRegenMult`; `strained` is true while a fight halves it; `resting`
+  is the pace's. The old card computed the same from `RECOVERY_MULT` and the
+  activity.

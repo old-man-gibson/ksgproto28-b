@@ -8,6 +8,7 @@
   import { panels } from '../systems/panels';
   import Box from './components/Box.svelte';
   import Button from './components/Button.svelte';
+  import CombatStats from './CombatStats.svelte';
   import DevLog from './DevLog.svelte';
   import { MODE } from './env';
   import { game, setAsideBrokenSave, viewOf } from './game.svelte';
@@ -93,6 +94,8 @@
   <div class="area vitals">
     <div class="stack"><Vitals /></div>
     <div class="stack"><Worn /></div>
+    <!-- Last: an open group that gains a row grows the column at its foot. -->
+    <div class="stack"><CombatStats /></div>
   </div>
 
   <main class="area main">

@@ -146,6 +146,8 @@ export interface StatsView {
   /** Attributes as checks read them. */
   attrs: Record<AttributeId, number>;
   effective: Record<AttributeId, number>;
+  /** Attributes as the stat formulas read them: fused, held to the attribute ceiling (`formulaAttr`). */
+  formula: Record<AttributeId, number>;
 }
 
 export default defineSystem<Record<string, never>, StatsView>({
@@ -157,7 +159,11 @@ export default defineSystem<Record<string, never>, StatsView>({
   resolve: ({ mods, variant }) => tableOf(computeBlock(mods, variant, false)),
   view: (ctx) => {
     const effective = {} as Record<AttributeId, number>;
-    for (const a of ATTRIBUTE_IDS) effective[a] = effectiveAttr(ctx, a);
-    return { stats: { ...statBlockOf(ctx) }, attrs: finalAttributes(ctx), effective };
+    const formula = {} as Record<AttributeId, number>;
+    for (const a of ATTRIBUTE_IDS) {
+      effective[a] = effectiveAttr(ctx, a);
+      formula[a] = formulaAttr(ctx, a);
+    }
+    return { stats: { ...statBlockOf(ctx) }, attrs: finalAttributes(ctx), effective, formula };
   },
 });

@@ -112,3 +112,8 @@ Difference from the old build: the old automatic prestige took the whole
 tick (no other system moved, the clock did not advance). Here the prestige
 tick ends the run, and the systems after it in the same kernel tick run in
 the new run: the new run starts one tick earlier.
+
+## UI port U2
+
+- The view's `startLevel`: the level a run starts at (`startingLevel`, Head
+  Start). The level bar's card in the Vitals box reads it.

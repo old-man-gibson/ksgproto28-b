@@ -140,3 +140,10 @@ where the clamp changed it; condition immunity reads it.
 - Modifiers are summed in source order, which is system order here and was
   the order of one function there. A sum of the same numbers in another order
   can differ in the last binary digit.
+
+## UI port U2
+
+- The view's `formula`: each attribute as the stat formulas read it
+  (`formulaAttr`: fused, held to the attribute ceiling). The attribute chips
+  of the Vitals box show it in place of the effective value when it is
+  lower (the old chip's Weakest Weapon Master ceiling).

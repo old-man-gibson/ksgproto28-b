@@ -280,6 +280,13 @@ export interface PoolView {
 export interface ResourcesView {
   pools: PoolView[];
   exerting: boolean;
+  /**
+   * The health trickle now, for the HP bar's card: `perSecond` is the hpRegen
+   * stat times `mult`, how restful the activity is times the fight's halving;
+   * `strained`: the fight halves it (stamina off full); `resting`: the rest
+   * rate runs.
+   */
+  regen: { perSecond: number; mult: number; strained: boolean; resting: boolean };
 }
 
 const pool = (id: ResourceId): boolean => (RESOURCE_IDS as readonly string[]).includes(id);
@@ -417,7 +424,10 @@ export default defineSystem<ResourcesState, ResourcesView>({
   view: (ctx) => {
     const block = statBlockOf(ctx);
     const hooks = poolHooks(ctx);
+    const { pace } = ctx.state;
+    const halving = combatRegenMult({ state: ctx.state, stats: block, hooks } as Pools);
     return {
+      regen: { perSecond: block.hpRegen * pace.hpMult * halving, mult: pace.hpMult * halving, strained: halving < 1, resting: pace.resting },
       pools: RESOURCE_LIST.map((def) => {
         const lock = resourceLock(ctx.state, def.id);
         return {
