@@ -74,6 +74,8 @@ The context (`ctx`) given to `tick`, command handlers and event handlers:
 
 - The kernel owns one plain object: `{ kernel: { tick, rng }, slices: { <id>: ... } }`.
 - State changes in two ways only: `kernel.dispatch(command)` and `kernel.tick()`.
+  `kernel.step()`, the hand step of the pause, is a tick of the systems
+  with no second tick (decision 40).
 - A command is `{ type, payload }`. `defineCommand<P>('counter/buy')` gives a
   typed builder. A handler returns `OK` or `skipped(reason)`.
 - The UI never holds the state. It holds `kernel.view()`: a new object per
@@ -99,6 +101,9 @@ The context (`ctx`) given to `tick`, command handlers and event handlers:
   ticks; the remainder is dropped.
 - A gap longer than 3 seconds goes to catch-up (section 8), not to the
   accumulator.
+- The pause is the page's (`src/ui/pace.ts`, decision 40): a paused page
+  runs no tick and drops the frame's time, however long. `kernel.step(n)`
+  runs `n` ticks of the systems by hand.
 - The random generator is mulberry32. Its whole state is `state.kernel.rng`,
   so a save holds it.
 - Kernel and system code may not use `Math.random`, `Date` or
@@ -284,6 +289,9 @@ An answer returns copies, never a reference into its slice.
   offline summary (`src/ui/offline.ts`), built from the published views
   before and after.
 - Offline time is capped at 8 hours (`OFFLINE_CAP_MS`).
+- A paused page asks no catch-up, and a save while paused stamps the wall
+  clock, so the next boot owes only the time the page was closed (decision
+  40). The pause is not saved.
 - The offline budgets are in `tests/budgets.test.ts`, the vitest project
   `budget`. `npm test` and `npm run verify` run the project `unit` (every
   other test file, in parallel workers) and then `budget` alone, so a budget
@@ -993,3 +1001,71 @@ point. Each took the simpler option.
     bank's answer.
     `tests/secondTick.test.ts` (toy systems), `tests/navigation.test.ts`
     and `tests/wards.test.ts` (the old cases), `tests/offlineSummary.test.ts`.
+
+40. **The pause and the hand step (UI step port U4b).** The old header had
+    Pause and Resume, +1, +1s and Next, and the keys Space or P, the right
+    arrow, Shift and the right arrow, and N (old `App.svelte`,
+    `state.svelte.ts` `stepTicks` and `stepEvent`, `core/game.ts`
+    `togglePause`, `step` and `stepToEvent`, `lib/pump.ts`). The old rules,
+    as ported:
+    - The pause is the page's, not the state's: `src/ui/pace.ts` (`Pace`,
+      owned by `game.svelte.ts`). A paused page runs no tick, so the whole
+      world stops: activities, benches, travel, fights. Commands still run.
+      The old `Game.tick` returned at once while `state.paused`, before the
+      automatic prestige, the play holds and the bonus bank.
+    - Time that passes while paused is dropped. A paused frame owes
+      nothing, however long, and asks no catch-up (the old pump dropped the
+      gap and the carried sleep). Nothing is banked as bonus time. A save
+      while paused stamps the wall clock as `savedAt` (decision 12), so the
+      next boot owes only the time the page was closed: the old autosave
+      kept moving `lastSaved` forward through a pause.
+    - The pause is not saved (the old `serialize` and `deserialize` wrote
+      `paused: false`). A reload runs, and its catch-up is the time since
+      the last save.
+    - `kernel.step(count)` is the old `Game.step`, which called `advance`
+      and not `Game.tick`: each step runs the systems once and asks no
+      second tick (decision 39). A step spends no bonus time; an idle step
+      banks one tick, as the old `advance` did. While a play hold holds
+      (decision 36) nothing runs, not the holder's `held` either: the old
+      `advance` returned at once, so a step banked nothing. The kernel logs
+      the skip (`kernel`, `step`, "play is held by ...") and answers the
+      ticks run. The page pauses before it steps (the old `stepTicks`: a
+      step while running would be free time).
+    - Next (`src/ui/step.ts` `stepToLine`) steps one tick at a time until
+      the live fight feed gains a line, at most 100 ticks (ten seconds, the
+      old `maxTicks`). With no fight, or in a lull (a respawn timer, a bar
+      filling), it runs all 100 ticks and the world moves on by them. A
+      line is the old test: the feed's length or its newest line object
+      changed, so a repeat folded into the newest line is not one. The log
+      system says `log/feed-added` when one of its feed doors adds a line;
+      the page listens through `kernel.onEvent`.
+    - On floor 0 the buttons wait for the end of the tutorial (the tutorial
+      view's `step` is null); the keys work there.
+    Differences from the old build: a step runs `prestige`'s tick at -200,
+    so a stronghold wave held while stepping ends the run on the next step,
+    where the old step (`advance`) did not check the automatic prestige and
+    the run went on until Resume (decision 39 has the same difference for
+    the second tick). Next while a play hold holds stops at once and answers
+    0 ticks; the old loop ran 100 empty iterations and answered 100, which
+    the old feed showed as "+10.0s".
+    Alternatives: (a) a `paused` field in the kernel slice, read by `tick()`:
+    the save would carry it unless excluded, and the runner and catch-up
+    would each need the rule; the old flag was transient by design. (b) The
+    pause as a play hold: a held tick banks bonus time and catch-up asks
+    it; the old pause banked nothing. (c) Steps through `kernel.tick()`: the
+    second tick would run while spending is on, and a held step would bank.
+    (d) Next by comparing the published log view after each tick: a view per
+    tick, up to 100, and a fold changes the newest line's text, so a fold
+    and a new line read alike.
+    Cost: `log/feed-added` is one more event per new feed line in every
+    run, catch-up included; no system listens. On John's floor 6 save, 5.06
+    events per tick before and 5.18 after; ticks alone there, four
+    alternating pairs, 64.5 to 68.5 microseconds before and 64.9 to 69.8
+    after. The `floor6` speed state alone in fresh processes, four
+    alternating pairs: ratio medians 58.13 before and 57.03 after, 11,622
+    kills in every run. The pause costs nothing per tick: the page runs no
+    tick while paused.
+    Tests: `tests/pause.test.ts` (the old pause and stepping cases, the
+    paused case of the old pump test, the kernel's step with toy systems,
+    the keys), `tests/training.test.ts` (the step buttons do nothing while
+    the dare holds).

@@ -17,7 +17,8 @@
  * - The old `Game.tick` that banked a tick and returned while a dare waited
  *   is `kernel.tick()` under the dare's play hold (docs/KERNEL.md decision
  *   36); `state.totalTicks` is the kernel's tick number. The old step
- *   buttons (`step`, `stepToEvent`) have no counterpart.
+ *   buttons (`step`, `stepToEvent`) are `stepTicks` and `stepToLine` of
+ *   `src/ui/step.ts` over `kernel.step` (decision 40).
  *
  * New here: the hold's kernel cases (a held tick moves nothing, the answer
  * gets through, catch-up with a dare waiting and with one posed mid-way, the
@@ -52,6 +53,7 @@ import {
 } from '../src/systems/training';
 import DareReadout from '../src/systems/training/DareReadout.svelte';
 import { selectActivity, siteOf, SPOTS } from '../src/systems/world';
+import { stepTicks, stepToLine } from '../src/ui/step';
 import { combatOf, feedOf, logOf, setHp } from './combatHelpers';
 import { ask, emit, makeGame, patch, reads, run, slice } from './helpers';
 
@@ -156,7 +158,12 @@ describe("the keeper's dare holds play", () => {
     expect(bankOf(g)).toBe(banked + 50);
     // No other system ticked: every slice but the bank is as it was.
     expect(withoutBonus(g)).toEqual(before);
-    // The old step buttons (`step`, `stepToEvent`) have no counterpart here.
+    // The step buttons do nothing at all: no tick and no bank (decision 40).
+    expect(stepTicks(g, 50)).toMatchObject({ ok: false, ticks: 0 });
+    expect(stepToLine(g)).toMatchObject({ ok: false, ticks: 0, reason: 'play is held by "training"' });
+    expect(g.tickCount).toBe(ticks);
+    expect(bankOf(g)).toBe(banked + 50);
+    expect(withoutBonus(g)).toEqual(before);
   });
 
   it('fleeing lifts the hold and the cages carry on', () => {

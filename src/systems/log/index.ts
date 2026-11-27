@@ -414,6 +414,19 @@ export const feedSettle = defineEvent<{ group: string }>('log/feed-settle');
 export const transcriptOpen = defineEvent<void>('log/transcript-open');
 /** Request: close the open transcript. The fight record copies it before asking. */
 export const transcriptClose = defineEvent<void>('log/transcript-close');
+/**
+ * Said by this system: the live fight feed gained a line. A repeat folded
+ * into the newest line is not one. No system listens; the page's Next
+ * (`src/ui/step.ts`) runs until it hears one, as the old `stepToEvent` ran
+ * until the feed's length or its newest line object changed.
+ */
+export const feedAdded = defineEvent<void>('log/feed-added');
+
+/** The live feed holds other lines than the `length` lines ending in `last` it held: the old Next's test. */
+function gained(state: LogState, length: number, last: FeedEntry | undefined): boolean {
+  const feed = state.combatFeed;
+  return feed.length !== length || feed[feed.length - 1] !== last;
+}
 
 // ---- the system ----
 
@@ -442,12 +455,28 @@ export default defineSystem<LogState, LogView>({
         ...(ev.group ? { group: ev.group, prefix: ev.prefix, tally: ev.tally } : {}),
       });
     }),
-    on(feedLine, (ctx, event) => appendFeed(ctx.state, event.payload)),
-    on(feedRepeatLine, (ctx, event) => feedRepeat(ctx.state, event.payload)),
+    // The three doors that can add a line to the live feed say so (`feedAdded`).
+    on(feedLine, (ctx, event) => {
+      const s = ctx.state;
+      const length = s.combatFeed.length;
+      const last = s.combatFeed[length - 1];
+      appendFeed(s, event.payload);
+      if (gained(s, length, last)) ctx.emit(feedAdded, undefined);
+    }),
+    on(feedRepeatLine, (ctx, event) => {
+      const s = ctx.state;
+      const length = s.combatFeed.length;
+      const last = s.combatFeed[length - 1];
+      feedRepeat(s, event.payload);
+      if (gained(s, length, last)) ctx.emit(feedAdded, undefined);
+    }),
     on(feedFloatingRun, (ctx, event) => feedFloating(ctx.state, event.payload)),
     on(feedSettle, (ctx, event) => {
-      if (!settleFloating(ctx.state, event.payload.group))
-        ctx.skip('log/feed-settle', `no floating run "${event.payload.group}" is open`);
+      const s = ctx.state;
+      const length = s.combatFeed.length;
+      const last = s.combatFeed[length - 1];
+      if (!settleFloating(s, event.payload.group)) ctx.skip('log/feed-settle', `no floating run "${event.payload.group}" is open`);
+      else if (gained(s, length, last)) ctx.emit(feedAdded, undefined);
     }),
     on(transcriptOpen, (ctx) => {
       ctx.state.transcript = [];

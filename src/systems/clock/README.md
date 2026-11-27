@@ -55,7 +55,10 @@ calendar except through the sense.
 - Weather, climate tables and the sky (the rest of `data/climate.data.ts`):
   ported in `weather` (spine port 6).
 - Pause, the keeper's dare and bonus time, which stop or double the clock:
-  the ports of those systems. Nothing holds the clock yet.
+  ported since. The dare holds play (kernel decision 36), bonus time runs a
+  second tick (decision 39), and the page's pause runs no tick (decision
+  40, UI port U4b). The header shows this clock's `totalTicks` while paused,
+  as the old header showed `t{totalTicks}`.
 - The header clock chip and its short form (old `shortClock`, the 7.1em slot
   of `tests/skySlots.test.ts`): the UI step.
 

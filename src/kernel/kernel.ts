@@ -86,6 +86,13 @@ export interface Kernel {
    * number then moves by two.
    */
   tick(count?: number): void;
+  /**
+   * Hand-step game time by `count` ticks (default 1): the pause's +1, +1s and
+   * Next (decision 40). Each step runs the systems once and asks no second
+   * tick. While a play hold holds, nothing runs, not the holder's `held`
+   * either: the step is logged as skipped and stops. Answers the ticks run.
+   */
+  step(count?: number): number;
   view(): PublishedView;
   /** A derived value. `entity` defaults to the player, `variant` to the plain block. */
   derived(stat: string, entity?: string, variant?: string): number;
@@ -553,6 +560,19 @@ export function createKernel(options: KernelOptions): Kernel {
         if (heldBy === null) advance();
         else runHeld(heldBy);
       }
+    },
+
+    step(count = 1) {
+      // The old step called `advance` past the pause: no second tick, and a
+      // held question stopped it before anything ran (decision 40).
+      for (let i = 0; i < count; i++) {
+        if (heldBy !== null) {
+          logSkip('kernel', 'step', `play is held by "${heldBy.id}"`);
+          return i;
+        }
+        tickOnce();
+      }
+      return count;
     },
 
     view() {

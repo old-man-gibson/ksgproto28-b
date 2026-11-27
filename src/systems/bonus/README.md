@@ -44,6 +44,10 @@ Banked idle time, spent as double speed. Port of the old
   hold check). It does run `prestige`'s tick at -200: the old second
   `advance` did not check the automatic prestige, so a stronghold wave held
   in the first of two ticks ends the run one tick sooner here.
+- A hand step (the pause's +1, +1s and Next, `kernel.step`, kernel decision
+  40) is the old `step`, which called `advance` and not `Game.tick`: no
+  second tick, so it spends nothing, and an idle step banks one tick. While
+  paused, no tick runs, so nothing is banked.
 
 Slice version 2: `{ banked, spending }`. Version 1 had `banked` only; the
 step adds `spending: false`. Fixtures `tests/fixtures/bonus/v1.json` and

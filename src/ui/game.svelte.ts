@@ -7,10 +7,8 @@
 import {
   createKernel,
   MAX_TICKS_PER_FRAME,
-  MS_PER_TICK,
   offlineTicks,
   SaveStore,
-  TickAccumulator,
   type Command,
   type CommandResult,
   type DeepReadonly,
@@ -22,10 +20,10 @@ import { systems } from '../systems';
 import { runCatchUp } from './catchup';
 import { browserStorage, MODE } from './env';
 import { offlineSummary, OFFLINE_MIN_MS, type OfflineSummary } from './offline';
+import { Pace } from './pace';
+import { stepTicks as stepKernel, stepToLine as stepKernelToLine, type StepResult } from './step';
 
 const AUTOSAVE_MS = 10_000;
-/** A gap longer than one frame may tick goes to catch-up. */
-const CATCH_UP_AFTER_MS = MAX_TICKS_PER_FRAME * MS_PER_TICK;
 const EVENT_LOG_SIZE = 30;
 
 function newSeed(): number {
@@ -34,7 +32,8 @@ function newSeed(): number {
 
 const kernel = createKernel({ systems, seed: newSeed(), freezeViews: import.meta.env.DEV });
 const store = new SaveStore(browserStorage(), MODE);
-const acc = new TickAccumulator();
+/** Frame time, the pause and the save stamp (docs/KERNEL.md decision 40). */
+const pace = new Pace(performance.now(), Date.now());
 const eventLog: GameEvent[] = [];
 kernel.onEvent((event) => {
   eventLog.push(event);
@@ -53,15 +52,17 @@ class Game {
   /** The last problem with saving or catch-up, or null. */
   problem = $state<string | null>(null);
   savedAt = $state<number | null>(null);
+  /**
+   * The world is paused: the frame loop runs no tick and the time is dropped
+   * (docs/KERNEL.md decision 40). Not saved: a reload runs.
+   */
+  paused = $state(false);
   readonly storageKey = store.key;
 }
 
 export const game = new Game();
 
 let busy = false;
-let lastFrame = 0;
-/** Wall-clock time the kernel state is simulated up to. Stamped on saves. */
-let simulatedAt = Date.now();
 let started = false;
 
 function publish(): void {
@@ -82,6 +83,52 @@ export function closeOffline(): void {
   game.offline = null;
 }
 
+/**
+ * Pause or resume the whole world: activities, benches, travel, fights. The
+ * old `setPaused`. Commands still run while paused.
+ */
+export function setPaused(on: boolean): void {
+  if (game.paused === on) return;
+  game.paused = on;
+  pace.setPaused(on, performance.now(), Date.now());
+}
+
+/** The old `togglePause`. Answers the state it landed in. */
+export function togglePause(): boolean {
+  setPaused(!game.paused);
+  return game.paused;
+}
+
+/**
+ * +1 and +1s: pause, then step `ticks` ticks (the old `stepTicks`: a step
+ * while running would be free time). Refused while a catch-up runs.
+ */
+export function stepTicks(ticks: number): StepResult {
+  if (busy) return { ok: false, ticks: 0, reason: 'catch-up is running' };
+  setPaused(true);
+  const result = stepKernel(kernel, ticks);
+  publish();
+  return result;
+}
+
+/** Next: pause, then step until the fight's next line, ten seconds at most (the old `stepEvent`). */
+export function stepToLine(): StepResult {
+  if (busy) return { ok: false, ticks: 0, reason: 'catch-up is running' };
+  setPaused(true);
+  const result = stepKernelToLine(kernel);
+  publish();
+  return result;
+}
+
+/**
+ * Hear the page kernel's events, after the systems have (`kernel.onEvent`):
+ * for a reader that needs what happened between two publishes. Answers the
+ * remover.
+ */
+export function onGameEvent(listener: (event: GameEvent) => void): () => void {
+  return kernel.onEvent(listener);
+}
+
 /** The published view of one system, typed by its declaration. */
 export function viewOf<V>(system: SystemDef<any, V>): DeepReadonly<V> {
   return game.view.systems[system.id] as DeepReadonly<V>;
@@ -90,9 +137,11 @@ export function viewOf<V>(system: SystemDef<any, V>): DeepReadonly<V> {
 export function save(): void {
   // During catch-up the kernel still holds the state from before the gap.
   if (busy || !started) return;
-  const result = store.write(kernel.save(simulatedAt));
+  // While paused the stamp is now: paused time is not owed at the next boot.
+  const at = pace.stamp(Date.now());
+  const result = store.write(kernel.save(at));
   if (result.ok) {
-    game.savedAt = simulatedAt;
+    game.savedAt = at;
     if (game.loadError === null) game.problem = null;
   } else {
     game.problem = result.reason;
@@ -130,9 +179,7 @@ async function catchUpFor(elapsedMs: number): Promise<void> {
   } finally {
     busy = false;
     game.catchUp = null;
-    acc.reset();
-    lastFrame = performance.now();
-    simulatedAt = Date.now();
+    pace.restart(performance.now(), Date.now());
     publish();
   }
 }
@@ -140,17 +187,15 @@ async function catchUpFor(elapsedMs: number): Promise<void> {
 function frame(now: number): void {
   requestAnimationFrame(frame);
   if (busy) return;
-  const elapsed = now - lastFrame;
-  lastFrame = now;
-  if (elapsed > CATCH_UP_AFTER_MS) {
+  // Paused, the frame owes nothing, however long it was (decision 40).
+  const due = pace.frame(now, Date.now());
+  if (due.catchUpMs > 0) {
     // The tab was hidden or stalled. Same path as time away between sessions.
-    void catchUpFor(elapsed);
+    void catchUpFor(due.catchUpMs);
     return;
   }
-  const ticks = acc.advance(elapsed);
-  simulatedAt = Date.now();
-  if (ticks > 0) {
-    kernel.tick(ticks);
+  if (due.ticks > 0) {
+    kernel.tick(due.ticks);
     publish();
   }
 }
@@ -170,12 +215,11 @@ export async function boot(): Promise<void> {
       await catchUpFor(Date.now() - read.envelope.savedAt);
     }
   }
-  simulatedAt = Date.now();
+  pace.restart(performance.now(), Date.now());
   started = true;
   publish();
   // Store the caught-up state now, so a second reload does not repeat the gap.
   if (game.loadError === null) save();
-  lastFrame = performance.now();
   requestAnimationFrame(frame);
   setInterval(save, AUTOSAVE_MS);
   document.addEventListener('visibilitychange', () => {

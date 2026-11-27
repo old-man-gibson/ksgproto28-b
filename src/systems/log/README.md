@@ -29,6 +29,13 @@ port opens and closes it and copies it into its fight record.
 | `log/transcript-open` | Opens an empty transcript. |
 | `log/transcript-close` | Closes the transcript. |
 
+Said by this system: `log/feed-added` (no payload), after `log/feed`,
+`log/feed-repeat` or `log/feed-settle` when the live feed gained a line: its
+length or its newest line object changed. A repeat folded into the newest
+line is not one. No system listens. The page's Next (`src/ui/step.ts`, UI
+port U4b, docs/KERNEL.md decision 40) runs until it hears one, as the old
+`stepToEvent` ran until the feed's length or newest line changed.
+
 `repeatLine(...)` and `huntLine(tally)` build `log/line` payloads. The hunt
 group closes its line after `HUNT_WINDOW` (300 ticks) and shows at most
 `LOG_LABELS_MAX` (4) labels.
