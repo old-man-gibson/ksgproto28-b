@@ -40,7 +40,7 @@ import bonus, { bankTicks } from '../bonus';
 import { fightWon, startStaged } from '../combat';
 import counters, { bumpCounter, clearCounter, counterValue, setCounter } from '../counters';
 import items, { SIZE_LADDER, wielderRank } from '../items';
-import { fillText, logLine, textSchema, type TextRecord } from '../log';
+import { fillText, logLine, textSchema, the, type TextRecord } from '../log';
 import { MONSTERS, monsterSizeRank } from '../monsters';
 import resources, { healNow, resourceValue } from '../resources';
 import { statOf } from '../stats';
@@ -295,7 +295,7 @@ const training = defineSystem<TrainingState, TrainingView>({
     return {
       dare: view,
       actions: [
-        { id: 'fight', label: `⚔️ Fight the ${view.foe.name}`, command: answerDare({ accept: true }) },
+        { id: 'fight', label: `⚔️ Fight ${the(view.foe.name)}`, command: answerDare({ accept: true }) },
         { id: 'flee', label: '🏃 Flee: back to normal cages', command: answerDare({ accept: false }) },
       ],
     };

@@ -22,6 +22,8 @@ import log, {
   renderLine,
   repeatLine,
   settleFloating,
+  the,
+  The,
   TRANSCRIPT_MAX,
   transcriptClose,
   transcriptForSave,
@@ -31,6 +33,7 @@ import log, {
   type LogState,
   type LogTally,
 } from '../src/systems/log';
+import { feedOf, hardenFoes, huntingGame, stage } from './combatHelpers';
 import { emit, makeGame, slice } from './helpers';
 
 /**
@@ -557,5 +560,30 @@ describe('log templates', () => {
     });
     const labels = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ label: `L${n}`, qty: 1 }));
     expect(renderLine('x', labels, 4)).toBe('x L1, L2, L3, L4, +3 more');
+  });
+});
+
+describe('the article before a name (UI step port U4b)', () => {
+  it('writes "the" before a name, and a name with its own article as it is', () => {
+    expect(the('Forest Rat')).toBe('the Forest Rat');
+    expect(The('Forest Rat')).toBe('The Forest Rat');
+    expect(the('The Toll Collector')).toBe('The Toll Collector');
+    expect(The('The Toll Collector')).toBe('The Toll Collector');
+    expect(the('Theodore')).toBe('the Theodore');
+  });
+
+  it('a fight with The Toll Collector prints no "the The"; a fight with a rat keeps its lines', () => {
+    const lines = (monsterId: string): string[] => {
+      const g = huntingGame(7);
+      hardenFoes(g);
+      stage(g, [{ monsterId, level: 3 }]);
+      for (let i = 0; i < 300; i++) g.tick();
+      return feedOf(g).map((e) => e.text);
+    };
+    const golem = lines('toll_collector_golem');
+    expect(golem.some((t) => t.includes('The Toll Collector'))).toBe(true);
+    expect(golem.filter((t) => /\bthe The\b|\bThe The\b/.test(t))).toEqual([]);
+    const rat = lines('forest_rat');
+    expect(rat.some((t) => t.includes('the Forest Rat') || t.includes('The Forest Rat'))).toBe(true);
   });
 });

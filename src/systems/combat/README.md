@@ -359,6 +359,9 @@ the old buff slot did for a spell and for a defensive form.
   `combat/bar-filled` between two publishes (`onGameEvent` of the page)
   and passes it as `StageFrame.acted`. A fight a poison or a bleed wins
   shows no lunge.
+- Fight lines name a combatant through `the` and `The` of `log` (UI port
+  U4b): "the The Toll Collector" is "The Toll Collector"; every other line
+  is unchanged.
 - The tick reads the player's stat block again after a buff-slot active
   ran: a buff or a new position changes it.
 - `statBlockOf` of `stats` builds the stat ids once, not per block: measured

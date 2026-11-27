@@ -46,7 +46,11 @@ The functions behind the requests (`appendLog`, `appendFeed`, `feedRepeat`,
 ## Text
 
 `fillText(template, params)` fills `{name}` placeholders and leaves an unknown
-one as written. A system that logs keeps its templates in a registry of its
+one as written. `the(name)` and `The(name)` put the article before a name in
+a line: "the Forest Rat", and a name that carries its own ("The Toll
+Collector") as it is. Both builds wrote "the The Toll Collector"; every
+fight line that names a combatant after "the" goes through them (UI port
+U4b). A system that logs keeps its templates in a registry of its
 own with `textSchema` (`levels_text`, `skills_text`). The `log_text` registry
 holds the two templates this system uses.
 

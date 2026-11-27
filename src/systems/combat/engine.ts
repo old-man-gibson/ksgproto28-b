@@ -35,6 +35,8 @@ import {
   floatingRun,
   huntLine,
   logLine,
+  the,
+  The,
   transcriptClose,
   transcriptOpen,
   type DamageReport,
@@ -481,7 +483,7 @@ function enemyTookDamage(ctx: C, monster: Enemy, dealt: Map<DamageType, number>)
         heaviest = h.amount;
         monster.lastHit = h.type;
       }
-      feed(ctx, `${h.icon} The ${monster.name}'s ${h.name} is destroyed and deals ${Math.round(h.amount)} ${h.type} damage.`);
+      feed(ctx, `${h.icon} ${The(monster.name)}'s ${h.name} is destroyed and deals ${Math.round(h.amount)} ${h.type} damage.`);
     }
     ctx.request(tendOnDamage, { entity: monster.entity, type });
     ctx.request(fireStatusEvent, { entity: monster.entity, on: 'damageTaken', detail: { damageType: type, amount } });
@@ -593,7 +595,7 @@ function applyMonsterBarDamage(ctx: C, e: Enemy, when: 'onFill' | 'onDeplete'): 
     const slice = monsterSlice(statsOf(ctx, e), hit.type, hit.name, hit.amount, 0);
     e.hp -= slice.dealt;
     e.lastHit = hit.type;
-    feed(ctx, `${hit.icon} ${hit.name} discharges through the ${e.name} for ${slice.dealt} ${hit.type}.`);
+    feed(ctx, `${hit.icon} ${hit.name} discharges through ${the(e.name)} for ${slice.dealt} ${hit.type}.`);
     if (e.hp <= 0) return true;
   }
   return false;
@@ -615,7 +617,7 @@ function applyRetaliation(ctx: C, when: 'onAttack' | 'onContact', attacker?: num
       const slice = monsterSlice(statsOf(ctx, e), r.type, r.name, r.amount, 0);
       e.hp -= slice.dealt;
       e.lastHit = r.type;
-      feed(ctx, `${r.icon} ${r.name} hits the ${e.name} for ${slice.dealt} ${r.type}.`);
+      feed(ctx, `${r.icon} ${r.name} hits ${the(e.name)} for ${slice.dealt} ${r.type}.`);
       for (const app of r.inflicts ?? []) ctx.request(applyStatus, { entity: e.entity, app, source: r.name });
       if (e.hp <= 0) {
         sweepDead(ctx);
@@ -645,7 +647,7 @@ function applyMonsterRetaliation(ctx: C, index: number, when: 'onAttack' | 'onCo
       const stats = statBlockOf(ctx);
       const dealt = incomingSlice(stats, r.type, r.name, r.amount).dealt;
       damagePlayer(ctx, dealt);
-      feed(ctx, `${r.icon} The ${e.name}'s ${r.name} hits you for ${dealt} ${r.type}.`);
+      feed(ctx, `${r.icon} ${The(e.name)}'s ${r.name} hits you for ${dealt} ${r.type}.`);
       for (const app of r.inflicts ?? []) ctx.request(applyStatus, { entity: PLAYER, app, source: r.name, resist: true });
       if (!alive(ctx)) {
         onDefeat(ctx);
@@ -656,7 +658,7 @@ function applyMonsterRetaliation(ctx: C, index: number, when: 'onAttack' | 'onCo
     const slice = monsterSlice(statsOf(ctx, e), r.type, r.name, r.amount, 0);
     e.hp -= slice.dealt;
     e.lastHit = r.type;
-    feed(ctx, `${r.icon} ${r.name} hits the ${e.name} for ${slice.dealt} ${r.type}.`);
+    feed(ctx, `${r.icon} ${r.name} hits ${the(e.name)} for ${slice.dealt} ${r.type}.`);
     for (const app of r.inflicts ?? []) ctx.request(applyStatus, { entity: e.entity, app, source: r.name });
     if (e.hp <= 0) {
       sweepDead(ctx);
@@ -952,7 +954,7 @@ function throwRubble(ctx: C, statue: { name: string; maxHp: number }, index: num
     total += dealt;
     for (const hook of fightHooks()) hook.rocks?.(ctx as ActionCtx, j, dealt);
   }
-  feed(ctx, `🪨 The ${statue.name} statue ${verb}: rocks hit ${behind.length} ${behind.length === 1 ? 'enemy' : 'enemies'} behind it for ${total}.`);
+  feed(ctx, `🪨 ${The(statue.name)} statue ${verb}: rocks hit ${behind.length} ${behind.length === 1 ? 'enemy' : 'enemies'} behind it for ${total}.`);
 }
 
 /**
@@ -1034,7 +1036,7 @@ function onKill(ctx: C, index: number, gone: StatueRule | null = null): void {
   if (statue) {
     const how = !gone ? 'is broken' : rocks > 0 ? 'bursts' : 'crumbles away';
     ctx.emit(logLine, {
-      msg: `🗿 The ${monster.name} (level ${monster.level}) ${how}${gold > 0 ? `: Stone Chunks worth ${gold} gold.` : '.'}`,
+      msg: `🗿 ${The(monster.name)} (level ${monster.level}) ${how}${gold > 0 ? `: Stone Chunks worth ${gold} gold.` : '.'}`,
       kind: 'combat',
     });
   } else {
@@ -1302,7 +1304,7 @@ function burnMind(ctx: C, e: Enemy, mind: ReturnType<typeof monsterMind>, result
     e.hp -= dealt;
     e.lastHit = boom.type;
     noteOutgoing(ctx.state, now(ctx), dealt);
-    feed(ctx, `${boom.icon} ${boom.name} detonates on the ${e.name} for ${dealt} ${boom.type}!`);
+    feed(ctx, `${boom.icon} ${boom.name} detonates on ${the(e.name)} for ${dealt} ${boom.type}!`);
   }
   return result.detonations.length > 0;
 }
@@ -1348,7 +1350,7 @@ function tickEnemyStatuses(ctx: C, c: Fight): void {
         reached += 1;
       }
       if (reached > 0) {
-        feed(ctx, `🌳 Rootbound on the ${e.name} spreads its recorded conditions to ${reached} other ${reached === 1 ? 'enemy' : 'enemies'}.`);
+        feed(ctx, `🌳 Rootbound on ${the(e.name)} spreads its recorded conditions to ${reached} other ${reached === 1 ? 'enemy' : 'enemies'}.`);
       }
     }
 
@@ -1822,7 +1824,7 @@ function playerPhase(ctx: C, c: Fight, monster: Enemy, stats: Readonly<DerivedSt
   if ((evaded || fumbled) && landGraze(ctx, monster, active)) return true;
 
   if (evaded) {
-    feed(ctx, `${monster.icon} The ${monster.name} evades your attack.`);
+    feed(ctx, `${monster.icon} ${The(monster.name)} evades your attack.`);
     ctx.emit(attackThrown, { attacker: PLAYER, target: monster.entity, outcome: 'evaded' });
   } else if (fumbled) {
     feed(
@@ -2066,7 +2068,7 @@ function swing(
   }
   feed(
     ctx,
-    `⚔️ ${label} the ${monster.name} for ${dealt}${hits > 1 ? ` (×${hits} hits)` : ''}${isCrit ? ' — CRIT!' : ''}${note}`,
+    `⚔️ ${label} ${the(monster.name)} for ${dealt}${hits > 1 ? ` (×${hits} hits)` : ''}${isCrit ? ' — CRIT!' : ''}${note}`,
     { label: hitLabel, target: monster.name, steps, slices: [...slices.values()], hits, crit: isCrit, total: dealt },
   );
   ctx.emit(attackThrown, { attacker: PLAYER, target: monster.entity, outcome: 'hit' });
@@ -2090,7 +2092,7 @@ function swing(
       ctx.request(applyStatus, { entity: monster.entity, app, source: hitLabel, penetration: vs.penetration });
     // An execute measures against the blow that just landed, not the level.
     if (body.execute && monster.hp <= dealt * body.execute) {
-      feed(ctx, `☠️ ${hitLabel} kills the ${monster.name}: its HP was at or below ${Math.round(body.execute * 100)}% of the damage this hit dealt.`);
+      feed(ctx, `☠️ ${hitLabel} kills ${the(monster.name)}: its HP was at or below ${Math.round(body.execute * 100)}% of the damage this hit dealt.`);
       monster.hp = 0;
     }
   }
@@ -2129,7 +2131,7 @@ function swing(
       const spill = Math.max(1, Math.round(slice.dealt));
       other.hp -= spill;
       other.lastHit = dmgType;
-      feed(ctx, `↯ The blow carries into the ${other.name} for ${spill}`, {
+      feed(ctx, `↯ The blow carries into ${the(other.name)} for ${spill}`, {
         label: 'Spill from your blow',
         target: other.name,
         steps: [
@@ -2147,7 +2149,7 @@ function swing(
         for (const app of body.inflicts?.(other) ?? [])
           ctx.request(applyStatus, { entity: other.entity, app, source: hitLabel, penetration: vs.penetration });
         if (body.execute && other.hp <= spill * body.execute) {
-          feed(ctx, `☠️ ${hitLabel} kills the ${other.name}: its HP was at or below ${Math.round(body.execute * 100)}% of the spill damage.`);
+          feed(ctx, `☠️ ${hitLabel} kills ${the(other.name)}: its HP was at or below ${Math.round(body.execute * 100)}% of the spill damage.`);
           other.hp = 0;
         }
       }
@@ -2301,11 +2303,11 @@ export function healEnemy(
       ctx.request(writeSurplus, { entity: target.entity, id: swollen.id, set: left });
       if (left <= 0) {
         ctx.request(removeStatus, { entity: target.entity, id: swollen.id });
-        feed(ctx, `🌿 The ${target.name} loses ${STATUSES[swollen.id]?.name ?? 'overgrowth'}: its overgrowth total is 0.`);
+        feed(ctx, `🌿 ${The(target.name)} loses ${STATUSES[swollen.id]?.name ?? 'overgrowth'}: its overgrowth total is 0.`);
       }
     }
     if (mending > 0) target.hp += mending;
-    feed(ctx, `💚 ${source} heals the ${target.name} for ${Math.round(mending)} HP.`);
+    feed(ctx, `💚 ${source} heals ${the(target.name)} for ${Math.round(mending)} HP.`);
     return;
   }
 
@@ -2337,7 +2339,7 @@ export function healEnemy(
     // so a poison-resistant body is not billed twice.
     const next = ctx.request(reform, { entity: target.entity, app: { id: def.escalatesTo, intensity }, source });
     if (next) ctx.request(writeSurplus, { entity: target.entity, id: next.id, set: surplus });
-    feed(ctx, `🧬 The ${target.name}'s overgrowth escalates to ${STATUSES[def.escalatesTo]?.name ?? def.escalatesTo}.`);
+    feed(ctx, `🧬 ${The(target.name)}'s overgrowth escalates to ${STATUSES[def.escalatesTo]?.name ?? def.escalatesTo}.`);
     return;
   }
   if (cfg?.detonateAt !== undefined && surplus >= maxHp * cfg.detonateAt) {
@@ -2346,20 +2348,20 @@ export function healEnemy(
     const type = (cfg.detonateType ?? 'poison') as DamageType;
     target.hp -= surplus;
     target.lastHit = type;
-    feed(ctx, `💥 The ${target.name}'s overgrowth bursts: it takes ${Math.round(surplus)} ${type} damage.`);
+    feed(ctx, `💥 ${The(target.name)}'s overgrowth bursts: it takes ${Math.round(surplus)} ${type} damage.`);
     for (const other of c.enemies) {
       if (!other || other === target) continue;
       const slice = monsterSlice(statsOf(ctx, other), type, source, surplus * (cfg.detonateShare ?? 0.5), 0);
       const dealt = Math.max(1, Math.round(slice.dealt));
       other.hp -= dealt;
       other.lastHit = type;
-      feed(ctx, `💥 The burst hits the ${other.name} for ${dealt} ${type}.`);
+      feed(ctx, `💥 The burst hits ${the(other.name)} for ${dealt} ${type}.`);
     }
     return;
   }
   feed(
     ctx,
-    `🌿 ${source} heals the ${target.name} for ${Math.round(mending)} HP and adds ${Math.round(amount)} to its overgrowth (total ${Math.round(surplus)}).`,
+    `🌿 ${source} heals ${the(target.name)} for ${Math.round(mending)} HP and adds ${Math.round(amount)} to its overgrowth (total ${Math.round(surplus)}).`,
   );
 }
 
@@ -2423,7 +2425,7 @@ function enemyPhase(ctx: C, c: Fight, stats: Readonly<DerivedStats>): void {
     ctx.request(fireStatusEvent, { entity: e.entity, on: 'barFill' });
     ctx.emit(barFilled, { entity: e.entity });
     if (consumeSkippedAction(heldBy(ctx, e))) {
-      feed(ctx, `😵 The ${e.name} loses this action to a condition.`);
+      feed(ctx, `😵 ${The(e.name)} loses this action to a condition.`);
       continue;
     }
 
@@ -2432,7 +2434,7 @@ function enemyPhase(ctx: C, c: Fight, stats: Readonly<DerivedStats>): void {
     const action = pickMonsterAction(ctx, e);
 
     if (!action && statusBlocks(heldBy(ctx, e), 'swing')) {
-      feed(ctx, `🕳️ The ${e.name} does not reach for you.`);
+      feed(ctx, `🕳️ ${The(e.name)} does not reach for you.`);
       continue;
     }
 
@@ -2456,7 +2458,7 @@ function enemyPhase(ctx: C, c: Fight, stats: Readonly<DerivedStats>): void {
     // Its own conditions can spoil the swing. Rolled only when there is a chance.
     const selfMiss = statusMissChance(heldBy(ctx, e));
     if (selfMiss > 0 && ctx.rng.chance(selfMiss)) {
-      feed(ctx, `🙈 The ${e.name}'s attack misses: a condition on it adds a miss chance.`);
+      feed(ctx, `🙈 ${The(e.name)}'s attack misses: a condition on it adds a miss chance.`);
       ctx.emit(attackThrown, { attacker: e.entity, target: PLAYER, outcome: 'fumbled' });
       continue;
     }
@@ -2469,10 +2471,10 @@ function enemyPhase(ctx: C, c: Fight, stats: Readonly<DerivedStats>): void {
       feed(
         ctx,
         grazed > 0
-          ? `💢 You dodge the ${e.name}'s attack, but its graze still hits you for ${grazed}.`
+          ? `💢 You dodge ${the(e.name)}'s attack, but its graze still hits you for ${grazed}.`
           : guard.dodge > 0
-            ? `💨 You dodge the ${e.name}'s attack (your stance spent stamina to add dodge chance).`
-            : `💨 You dodge the ${e.name}'s attack.`,
+            ? `💨 You dodge ${the(e.name)}'s attack (your stance spent stamina to add dodge chance).`
+            : `💨 You dodge ${the(e.name)}'s attack.`,
       );
       markCombatEvent(ctx, 'onDodge');
       bump(ctx, 'combat:dodges');
@@ -2485,13 +2487,13 @@ function enemyPhase(ctx: C, c: Fight, stats: Readonly<DerivedStats>): void {
     }
     // A shroud on top of footwork: rolled after dodge has failed.
     if (ctx.rng.chance(statusIncomingMissChance(mine(ctx)))) {
-      feed(ctx, `🌑 The ${e.name}'s attack misses you: a condition on you gives enemies a miss chance.`);
+      feed(ctx, `🌑 ${The(e.name)}'s attack misses you: a condition on you gives enemies a miss chance.`);
       ctx.emit(attackThrown, { attacker: e.entity, target: PLAYER, outcome: 'shrouded' });
       continue;
     }
     // A standing wall stops anything thrown.
     if (e.range === 'ranged' && statusBlocksRangedType(mine(ctx), kit.damageType)) {
-      feed(ctx, `🛡️ The ${e.name}'s ranged attack is blocked by your Kinetic Bulwark.`);
+      feed(ctx, `🛡️ ${The(e.name)}'s ranged attack is blocked by your Kinetic Bulwark.`);
       ctx.emit(attackThrown, { attacker: e.entity, target: PLAYER, outcome: 'blocked' });
       continue;
     }
@@ -2511,7 +2513,7 @@ function enemyPhase(ctx: C, c: Fight, stats: Readonly<DerivedStats>): void {
       markCombatEvent(ctx, 'onParry');
       bump(ctx, 'combat:parries');
       noteParry(state, now(ctx), weight, riposte);
-      feed(ctx, `🛡️ You parry the ${e.name} and cut back for ${riposte}`, {
+      feed(ctx, `🛡️ You parry ${the(e.name)} and cut back for ${riposte}`, {
         label: 'Riposte',
         target: e.name,
         steps:
@@ -2540,7 +2542,7 @@ function enemyPhase(ctx: C, c: Fight, stats: Readonly<DerivedStats>): void {
     }
     // Training equipment swings, and nothing it does can hurt.
     if (MONSTERS[e.defId]?.passive) {
-      feed(ctx, `🎯 The ${e.name} thumps against your guard — no harm done.`);
+      feed(ctx, `🎯 ${The(e.name)} thumps against your guard — no harm done.`);
       ctx.emit(attackThrown, { attacker: e.entity, target: PLAYER, outcome: 'harmless' });
       continue;
     }
@@ -2550,7 +2552,7 @@ function enemyPhase(ctx: C, c: Fight, stats: Readonly<DerivedStats>): void {
     if (move) {
       stampMonsterAction(ctx, e, action!.index, move.cooldown ?? TECHNIQUE_MONSTER_COOLDOWN, move);
       e.position = statusDisplacedExit(roller(ctx), heldBy(ctx, e)) ?? move.to;
-      feed(ctx, `${move.icon} The ${e.name} moves into ${move.name}.`);
+      feed(ctx, `${move.icon} ${The(e.name)} moves into ${move.name}.`);
       if (move.watchKey) bump(ctx, move.watchKey);
     } else {
       e.position = NEUTRAL_POSITION;
@@ -2619,8 +2621,8 @@ function enemyPhase(ctx: C, c: Fight, stats: Readonly<DerivedStats>): void {
     if (heavy && cutHits === hits) {
       c.prevented = { ...c.prevented, onHit: thrown };
       noteAbsorbed(state, now(ctx), thrown);
-      feed(ctx, `🪨 You take the ${e.name}'s blow on your guard. No damage.`, {
-        label: `The ${e.name}`,
+      feed(ctx, `🪨 You take ${the(e.name)}'s blow on your guard. No damage.`, {
+        label: The(e.name),
         target: 'You',
         steps: [
           { label: 'Its blow', value: thrown },
@@ -2650,11 +2652,11 @@ function enemyPhase(ctx: C, c: Fight, stats: Readonly<DerivedStats>): void {
     bump(ctx, 'combat:hitsTaken');
     feed(
       ctx,
-      `🩸 The ${e.name} ${critted ? 'CRITS you' : 'hits you'} for ${dmg} ${type}${guard.armor > 0 ? ' — braced' : ''}${
+      `🩸 ${The(e.name)} ${critted ? 'CRITS you' : 'hits you'} for ${dmg} ${type}${guard.armor > 0 ? ' — braced' : ''}${
         res >= 0.1 ? ' (resisted)' : ''
       }${critted && stats.critTaken < 1 ? ' (blunted)' : ''}.`,
       {
-        label: `The ${e.name}`,
+        label: The(e.name),
         target: 'You',
         steps: [
           { label: 'Its damage', value: es.damage },

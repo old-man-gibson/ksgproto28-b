@@ -33,7 +33,7 @@ import benches, {
 import combat, { landBurstRequest, monsterSlice, registerBlowRider, sweepRequest, type RiderSlice, type TypedSlice } from '../combat';
 import counters, { counterValue } from '../counters';
 import items, { itemName } from '../items';
-import { feedLine, fillText, logLine, repeatLine } from '../log';
+import { feedLine, fillText, logLine, repeatLine, the } from '../log';
 import materials, { grantGraded, MATERIALS, QUALITY_TIERS, takeGraded } from '../materials';
 import resources, { healNow, resourceValue, RESOURCES, restoreNow } from '../resources';
 import skills, { checkDiscovery, grantSkillXp, skillLevel } from '../skills';
@@ -257,9 +257,10 @@ function hurl(ctx: A, spec: BrewSpec): void {
     }
     if (total > 0) {
       const dealt = ctx.request(landBurstRequest, { entity: target.entity, slices: landed });
-      if (dealt !== null) ctx.emit(feedLine, { text: say('throw_hit', { icon: spec.icon, name: spec.name, target: target.name, dealt }) });
+      // `target` carries its article: "the Rat", "The Toll Collector".
+      if (dealt !== null) ctx.emit(feedLine, { text: say('throw_hit', { icon: spec.icon, name: spec.name, target: the(target.name), dealt }) });
     } else if (spec.inflicts.length) {
-      ctx.emit(feedLine, { text: say('throw_lands', { icon: spec.icon, name: spec.name, target: target.name }) });
+      ctx.emit(feedLine, { text: say('throw_lands', { icon: spec.icon, name: spec.name, target: the(target.name) }) });
     }
   });
   ctx.emit(grantSkillXp, { tags: ['combat', 'craft', 'alchemy'], amount: 4 });

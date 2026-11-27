@@ -120,6 +120,22 @@ export function placeholdersOf(template: string): string[] {
   return [...template.matchAll(/\{([a-zA-Z0-9_]+)\}/g)].map((m) => m[1]);
 }
 
+/** A name that carries its own article: "The Toll Collector". */
+const OWN_ARTICLE = /^the\s/i;
+
+/**
+ * A name after "the" in a line: "the Rat". A name with its own article is
+ * written as it is: "The Toll Collector", not "the The Toll Collector".
+ */
+export function the(name: string): string {
+  return OWN_ARTICLE.test(name) ? name : `the ${name}`;
+}
+
+/** `the` at the start of a sentence: "The Rat", "The Toll Collector". */
+export function The(name: string): string {
+  return OWN_ARTICLE.test(name) ? name.charAt(0).toUpperCase() + name.slice(1) : `The ${name}`;
+}
+
 const TEXT = Object.fromEntries((logTextData as TextRecord[]).map((r) => [r.id, r.text]));
 
 // ---- limits ----

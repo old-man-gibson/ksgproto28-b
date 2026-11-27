@@ -36,7 +36,7 @@ import combat, {
   type TypedSlice,
 } from '../combat';
 import { setCounter } from '../counters';
-import { feedLine, type DamageReport, type DamageStep } from '../log';
+import { feedLine, the, The, type DamageReport, type DamageStep } from '../log';
 import { rollProcChance } from '../mercy';
 import { kitOf, MONSTERS, monsterTagSet, penetrationOf } from '../monsters';
 import resources, { drawNow, healNow, hitPlayer, isAlive, resourceValue, spendNow } from '../resources';
@@ -177,8 +177,8 @@ export function castMonsterWorking(ctx: ActionCtx, e: Foe, source: SpellSource, 
     feed(
       ctx,
       refusal.sealed
-        ? `🚫 Your body negates the ${e.name}'s ${spec.name}; it cannot cast it again this fight.`
-        : `🚫 Your body negates the ${e.name}'s ${spec.name}.`,
+        ? `🚫 Your body negates ${the(e.name)}'s ${spec.name}; it cannot cast it again this fight.`
+        : `🚫 Your body negates ${the(e.name)}'s ${spec.name}.`,
     );
     return;
   }
@@ -204,12 +204,12 @@ export function castMonsterWorking(ctx: ActionCtx, e: Foe, source: SpellSource, 
     const fell = living(now) !== standing;
     if (e.hp <= 0 || !now.enemies.some((m) => m?.entity === e.entity)) return;
     if (remaining <= 0) {
-      feed(ctx, `↩️ The ${e.name}'s ${spec.name} is fully undone by your counterspell.`);
+      feed(ctx, `↩️ ${The(e.name)}'s ${spec.name} is fully undone by your counterspell.`);
       return;
     }
     working = undoWorking(spec, remaining);
     if (fell) {
-      feed(ctx, `${spec.icon} The ${e.name} casts ${spec.name} at ${pctOf(remaining)} strength (reduced by your counterspell).`);
+      feed(ctx, `${spec.icon} ${The(e.name)} casts ${spec.name} at ${pctOf(remaining)} strength (reduced by your counterspell).`);
       resolveMonsterWorking(ctx, e, working);
       return;
     }
@@ -218,8 +218,8 @@ export function castMonsterWorking(ctx: ActionCtx, e: Foe, source: SpellSource, 
   feed(
     ctx,
     remaining < 1
-      ? `${spec.icon} The ${e.name} casts ${spec.name} at ${pctOf(remaining)} strength (reduced by your counterspell).`
-      : `${spec.icon} The ${e.name} casts ${spec.name}.`,
+      ? `${spec.icon} ${The(e.name)} casts ${spec.name} at ${pctOf(remaining)} strength (reduced by your counterspell).`
+      : `${spec.icon} ${The(e.name)} casts ${spec.name}.`,
   );
   resolveMonsterWorking(ctx, e, working);
 }
@@ -594,7 +594,7 @@ export function castCraftedAttack(ctx: ActionCtx, id: string, spec: SpellSpec, a
       const landed = ctx.request(landSlices, { entity: target.entity, slices: [...slices.values()], crit: anyCrit });
       if (landed) {
         if (landed.bite !== 1) steps.push({ label: 'Conditions on the target', mult: landed.bite });
-        feed(ctx, `${spec.icon} ${spec.name} strikes the ${target.name} for ${landed.dealt}${anyCrit ? ' — CRIT!' : ''}.`, {
+        feed(ctx, `${spec.icon} ${spec.name} strikes ${the(target.name)} for ${landed.dealt}${anyCrit ? ' — CRIT!' : ''}.`, {
           label: spec.name,
           target: target.name,
           steps,
@@ -615,7 +615,7 @@ export function castCraftedAttack(ctx: ActionCtx, id: string, spec: SpellSpec, a
       const slice = monsterSlice(statsOf(ctx, other), spec.strikes[0]?.type ?? 'arcane', spec.name, mainRaw * (spec.splash ?? 0));
       const spill = Math.max(1, Math.round(slice.dealt));
       ctx.request(hurtEnemy, { entity: other.entity, amount: spill, type: slice.type });
-      feed(ctx, `↯ ${spec.name} spills into the ${other.name} for ${spill}`);
+      feed(ctx, `↯ ${spec.name} spills into ${the(other.name)} for ${spill}`);
     }
   }
 
@@ -623,7 +623,7 @@ export function castCraftedAttack(ctx: ActionCtx, id: string, spec: SpellSpec, a
   // after the strike, so the miracle's own fresh poison counts too.
   if (spec.amplify && aimed) {
     const touched = ctx.request(amplifyStatuses, { entity: aimed.entity, ids: spec.amplify.statuses, mult: spec.amplify.mult });
-    if (touched > 0) feed(ctx, `${spec.icon} ${spec.name} multiplies the poison on the ${aimed.name} by ${spec.amplify.mult}.`);
+    if (touched > 0) feed(ctx, `${spec.icon} ${spec.name} multiplies the poison on ${the(aimed.name)} by ${spec.amplify.mult}.`);
   }
 
   // A mending that was addressed pours into the enemy; otherwise it tends the caster.
@@ -753,7 +753,7 @@ function springCounterspell(ctx: ActionCtx, armed: ArmedCounterspell, caster: Fo
   const undone = reading.efficiency >= 1 ? 'undone entirely' : `${pctOf(reading.efficiency)} of it undone`;
   feed(
     ctx,
-    `🪤 ${spec.name} springs on the ${caster.name}'s ${working.name}: ${pctOf(reading.efficiency)} efficiency, ${undone}, manaburn ${Math.round(burn)}.`,
+    `🪤 ${spec.name} springs on ${the(caster.name)}'s ${working.name}: ${pctOf(reading.efficiency)} efficiency, ${undone}, manaburn ${Math.round(burn)}.`,
   );
 
   ctx.emit(grantAttrXp, { attr: 'int', amount: 3 });
@@ -821,7 +821,7 @@ function springEnemyCounter(
     if (refusal.backlash > 0) {
       ctx.request(hurtEnemy, { entity: e.entity, amount: Math.max(1, Math.round(refusal.backlash)), type: 'arcane', outgoing: true });
     }
-    feed(ctx, `🚫 Your body negates the ${e.name}'s counterspell against your ${working.name}.`);
+    feed(ctx, `🚫 Your body negates ${the(e.name)}'s counterspell against your ${working.name}.`);
     return { remaining: 1, fatal: false };
   }
 
@@ -841,7 +841,7 @@ function springEnemyCounter(
   const undone = reading.efficiency >= 1 ? 'undone entirely' : `${pctOf(reading.efficiency)} of it undone`;
   feed(
     ctx,
-    `🪤 The ${e.name}'s ${spec.name} springs on your ${working.name}: ${pctOf(reading.efficiency)} efficiency, ${undone}, manaburn ${Math.round(burn)}.`,
+    `🪤 ${The(e.name)}'s ${spec.name} springs on your ${working.name}: ${pctOf(reading.efficiency)} efficiency, ${undone}, manaburn ${Math.round(burn)}.`,
   );
 
   const payload = counterPayload(spec);

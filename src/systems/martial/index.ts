@@ -54,7 +54,7 @@ import combat, {
 } from '../combat';
 import counters, { conditionsMet, counterChanged, counterValue, setCounter, type Condition } from '../counters';
 import items, { giveBack, itemDefOf, runeEffectAt, runeRefKey, takeWeapon, type ItemInstance } from '../items';
-import { feedLine, fillText, logLine, textSchema, type DamageReport, type DamageStep, type TextRecord } from '../log';
+import { feedLine, fillText, logLine, textSchema, the, type DamageReport, type DamageStep, type TextRecord } from '../log';
 import { NPCS } from '../npcs';
 import prestige, { legacyTechniqueSlots } from '../prestige';
 import resources, { availableMax, drawNow, poolHooks, resourceValue, spendNow, type ResourceId } from '../resources';
@@ -916,7 +916,7 @@ function fireCounter(
     kind: 'strike',
   });
   if (landed) {
-    feed(ctx, `${def.icon} ${def.name} answers the ${target.name} for ${landed.dealt}`, {
+    feed(ctx, `${def.icon} ${def.name} answers ${the(target.name)} for ${landed.dealt}`, {
       label: def.name,
       target: target.name,
       steps,
