@@ -15,6 +15,10 @@ export const ICONS = {
   coin: 'M5 2h6l3 3v6l-3 3H5l-3-3V5z M8 5v6',
   close: 'M3 3l10 10 M13 3L3 13',
   sun: 'M5 5h6v6H5z M8 1v2 M8 13v2 M1 8h2 M13 8h2',
+  // The header's pause and step buttons (Transport.svelte).
+  pause: 'M5 3v10 M11 3v10',
+  play: 'M5 3l7 5-7 5z',
+  next: 'M3 3l7 5-7 5z M13 3v10',
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -55,9 +55,10 @@ step adds `spending: false`. Fixtures `tests/fixtures/bonus/v1.json` and
 
 ## Shown
 
-The header's double speed control (`src/ui/BonusControl.svelte`): the bank
-as time, "2×" while spending, a click toggles; the mark beside it opens the
-rule on a click. The offline summary (`src/ui/offline.ts`) reads the bank
+The header's double speed control (`src/ui/BonusControl.svelte`): one row,
+the bank as time, "2×" while spending, a click toggles; the mark beside it
+opens the rule on a click, and the pause rules and keys after it. The pause
+and step buttons stand under it (UI port U4b). The offline summary (`src/ui/offline.ts`) reads the bank
 before and after the festival's catch-up hold. `view`: `banked`, `cap`,
 `spending`.
 

@@ -12,7 +12,7 @@
   import GlyphText from './icons/GlyphText.svelte';
   import { darkLabel, darkLines, type SkyReading } from './sky';
   import { theme, themeLabel } from './theme.svelte';
-  import Transport from './Transport.svelte';
+  import Transport, { rules as pauseRules } from './Transport.svelte';
 
   interface Props {
     sky: SkyReading;
@@ -25,13 +25,14 @@
 
   let { sky, open, onclock, button = $bindable() }: Props = $props();
 
-  // Layout rule: every box here has a fixed size. The clock button is one
-  // width whatever it reads, and its time has a column of its own width; the
-  // weather chip and the dark slot are as wide as their widest text whether
-  // they show or not; the gold figure has room for nine digits and their
-  // commas. Text that
-  // outgrows its box is cut with an ellipsis; the orrery and the cards hold
-  // the full reading.
+  // Layout rule: every box here has a fixed size. The time controls are one
+  // block of two rows, the double speed control over the pause and step
+  // buttons, both rows laid out whether the buttons show or not. The clock
+  // button is one width whatever it reads, and its time has a column of its
+  // own width; the weather chip and the dark slot are as wide as their widest
+  // text whether they show or not; the gold figure has room for nine digits
+  // and their commas. Text that outgrows its box is cut with an ellipsis; the
+  // orrery and the cards hold the full reading.
   const spot = $derived(viewOf(world).spot);
   const purse = $derived(viewOf(gold).gold);
   const wx = $derived(viewOf(weather));
@@ -59,12 +60,13 @@
       <p class="floor">{spot.region} · {spot.area}</p>
     </div>
 
-    <!-- The time controls side by side, as the old header's group. -->
-    <div class="time">
+    <!-- The time controls, the old header's group, in one block as wide as the double speed control:
+         that control on the first row, pause and step on the second. The mark's card holds both rules. -->
+    <div class="controls" data-testid="header-time">
+      <BonusControl more={pauseRules} />
       {#if stepping}
         <Transport />
       {/if}
-      <BonusControl />
     </div>
 
     <button
@@ -175,11 +177,15 @@
     min-width: 0;
   }
 
-  .time {
+  /* Two rows of 1.5rem and the gap: 3.25rem, the row's own height, so the
+     header is as tall as without the buttons. 10rem: the double speed control's
+     width. */
+  .controls {
     flex: none;
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
+    display: grid;
+    grid-template-rows: 1.5rem 1.5rem;
+    row-gap: var(--space-1);
+    width: 10rem;
   }
 
   .where,
@@ -369,6 +375,17 @@
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--color-text-dim);
+  }
+
+  /* Under 1,400 px the brand gives its room to the place box; the browser tab
+     keeps the name. The old header hid its title under 1,370 px while the
+     transport showed. 1,400 here: in Iron Threshold the place box with the
+     brand holds the widest band 1 name ("The Quartermaster’s Cage", 244 px)
+     from 1,391 px up. */
+  @media (max-width: 1399px) {
+    .brand {
+      display: none;
+    }
   }
 
   /* Phone: two rows. Place and gold on the first, the clock on the second. */
