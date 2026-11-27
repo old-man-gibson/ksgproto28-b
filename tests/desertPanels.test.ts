@@ -13,11 +13,12 @@
 import { render } from 'svelte/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Command, Kernel } from '../src/kernel';
-import { FLOORS } from '../src/systems/ladder';
+import { stopOf, towerSection, type LadderInput } from '../src/systems/atlas/stops';
+import { FLOORS, type LadderView } from '../src/systems/ladder';
 import npcs, { NPCS, talkTo, type NpcsView } from '../src/systems/npcs';
 import PeopleList from '../src/systems/npcs/PeopleList.svelte';
 import LocationPanel from '../src/systems/world/LocationPanel.svelte';
-import { climb, selectActivity, travelTo } from '../src/systems/world';
+import { climb, selectActivity, travelTo, type WorldView } from '../src/systems/world';
 import { logOf } from './combatHelpers';
 import { counterOf, gameAt, setCounters, worldOf } from './worldHelpers';
 
@@ -70,17 +71,34 @@ const buttons = (html: string): { label: string; disabled: boolean }[] =>
   }));
 const button = (html: string, label: string) => buttons(html).find((b) => b.label === label);
 
+/** The ride the tower section offers for a stop, from the published views. */
+function rideOf(k: Kernel, key: string) {
+  const views = k.view().systems as { world: WorldView; ladder: LadderView; festival: { lockoutLeft: number } };
+  const input: LadderInput = {
+    ladder: views.ladder,
+    here: views.world.spot.id,
+    towerHere: views.world.tower,
+    verdicts: views.world.rideVerdicts,
+    lockoutLeft: views.festival.lockoutLeft,
+  };
+  return stopOf(input, towerSection(input, 'the_ascent', () => true)!, key)?.action ?? null;
+}
+
 describe('the desert in the Location panel', () => {
+  // UI port U1: the ladder card's ride buttons are the map's: the tower
+  // section and the picked stop's detail (`atlas/stops.ts`). The Ascent panel
+  // and the section draw the floors.
   it('draws floors 18 to 20 on the ladder with their gates, and each ride button sends its climb', () => {
     const k = at('f18_well_head');
     const html = panel();
-    expect(html).toContain('Floor 18: The Necropolis Road');
-    expect(html).toContain('Floor 19: The Pyramid');
-    expect(html).toContain('Floor 20: The Delta Port');
-    // Floor 18's landing is here: its ride is drawn disabled; 19 and 20 are open.
-    expect(button(html, 'Ride to floor 18')?.disabled).toBe(true);
-    expect(button(html, 'Ride to floor 19')?.disabled).toBe(false);
-    expect(button(html, 'Ride to floor 20')?.disabled).toBe(false);
+    expect(html).toContain('The Necropolis Road');
+    expect(html).toContain('The Pyramid');
+    expect(html).toContain('The Delta Port');
+    for (const n of [18, 19, 20]) expect(html).toContain(`data-testid="stop-ascent_f${n}"`);
+    // Floor 18's landing is here: it has no ride; 19 and 20 have one.
+    expect(rideOf(k, 'ascent_f18')).toBeNull();
+    expect(rideOf(k, 'ascent_f19')).not.toBeNull();
+    expect(rideOf(k, 'ascent_f20')).not.toBeNull();
     // The ladder stops at 20: no rung past it, and no notice while 20 is open.
     expect(html).not.toContain('Floor 21');
     // The button's command: one rung up is an ordinary climb.
@@ -93,9 +111,11 @@ describe('the desert in the Location panel', () => {
     const k = at('f18_well_head', 18);
     setCounters(k, { 'kills:tag:desert': 42 });
     const html = panel();
-    expect(html).toMatch(/Gate: [^<]*\(42 of 60\)/);
-    expect(html).toMatch(/Gate: [^<]*\(42 of 150\)/);
-    expect(button(html, 'Ride to floor 19')?.disabled).toBe(true);
+    expect(html).toMatch(/🔒 [^<]*\(42 of 60\)/);
+    // Floor 20 is sealed while 19 is not cleared: the old `rungTerms` says only that.
+    expect(html).not.toMatch(/\(42 of 150\)/);
+    expect(html).toContain('The way up is not cleared.');
+    expect(rideOf(k, 'ascent_f19')).toBeNull();
   });
 
   it('says floor 21 is not in this build once floor 20 is cleared', () => {
