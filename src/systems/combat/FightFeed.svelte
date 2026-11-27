@@ -30,10 +30,13 @@
   const keptIds = $derived(new Set(fights.notebook.map((e) => e.id)));
   const isKept = (led: DeepReadonly<FightLedger>) => keptIds.has(led.endedAt);
 
-  /** The old keep button: a kept fight is dropped, the last fight is kept. */
+  /** The keep command keeps the last fight: a window over an older fight can only drop it. */
+  const keepable = (led: DeepReadonly<FightLedger>) => isKept(led) || fights.lastFight?.endedAt === led.endedAt;
+
+  /** The old keep button: a toggle. A kept fight is dropped, the last fight is kept. */
   function toggleKeep(led: DeepReadonly<FightLedger>): void {
     if (isKept(led)) send(dropKeptFight({ id: led.endedAt }));
-    else if (fights.lastFight && fights.lastFight.endedAt === led.endedAt) send(keepLastFight());
+    else send(keepLastFight());
   }
 
   // The notebook closes when its last entry is dropped.
@@ -125,7 +128,7 @@
 </section>
 
 {#if shown}
-  <FightSummary ledger={shown} kept={isKept(shown)} onkeep={() => toggleKeep(shown!)} onclose={() => (shown = null)} />
+  <FightSummary ledger={shown} kept={isKept(shown)} onkeep={keepable(shown) ? () => toggleKeep(shown!) : undefined} onclose={() => (shown = null)} />
 {/if}
 
 <style>

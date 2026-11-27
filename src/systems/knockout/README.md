@@ -101,7 +101,9 @@ Sent: `resources/defeat`, `counters/bump`, `raise`, `set`, `clear`,
 - Spine port 7: a prestige ends the return, because the new run starts
   this slice new (kernel decision 30). The defeat summary is the overlay
   `DefeatDialog.svelte` (`overlay.ts`): it opens once per lost fight when
-  `defeatDialogDue` holds, and shows the combat system's `lastFight` ledger.
+  `defeatDialogDue` holds, and shows the combat system's `lastFight` ledger
+  in the old summary window (`combat/FightSummary.svelte`, the old
+  `DefeatModal`, UI port U4): the cause line only when the ledger has one.
 
 ## Differences from the old build
 
