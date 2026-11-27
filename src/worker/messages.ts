@@ -1,4 +1,4 @@
-import type { SaveEnvelope, ScheduledCommand } from '../kernel';
+import type { CatchUpResult, SaveEnvelope, ScheduledCommand } from '../kernel';
 
 /** Main thread to catch-up worker. Plain JSON. */
 export interface CatchUpRequest {
@@ -12,5 +12,5 @@ export interface CatchUpRequest {
 /** Catch-up worker to main thread. */
 export type CatchUpReply =
   | { kind: 'progress'; done: number }
-  | { kind: 'done'; envelope: SaveEnvelope }
+  | { kind: 'done'; result: CatchUpResult }
   | { kind: 'error'; error: string };

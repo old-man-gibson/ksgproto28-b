@@ -21,6 +21,7 @@ import {
 import { systems } from '../systems';
 import { runCatchUp } from './catchup';
 import { browserStorage, MODE } from './env';
+import { offlineSummary, OFFLINE_MIN_MS, type OfflineSummary } from './offline';
 
 const AUTOSAVE_MS = 10_000;
 /** A gap longer than one frame may tick goes to catch-up. */
@@ -45,8 +46,10 @@ class Game {
   events = $state.raw<readonly GameEvent[]>([]);
   /** Set when the stored save could not be read or loaded. Saving is locked while set. */
   loadError = $state<string | null>(null);
-  /** Progress of a running catch-up, or null. */
-  catchUp = $state.raw<{ done: number; total: number } | null>(null);
+  /** Progress of a running catch-up and the time away it simulates, or null. */
+  catchUp = $state.raw<{ done: number; total: number; awayMs: number } | null>(null);
+  /** The summary of the last catch-up of a minute or more, until the player closes it. */
+  offline = $state.raw<OfflineSummary | null>(null);
   /** The last problem with saving or catch-up, or null. */
   problem = $state<string | null>(null);
   savedAt = $state<number | null>(null);
@@ -74,6 +77,11 @@ export function send(command: Command): CommandResult {
   return result;
 }
 
+/** The player closed the offline summary. */
+export function closeOffline(): void {
+  game.offline = null;
+}
+
 /** The published view of one system, typed by its declaration. */
 export function viewOf<V>(system: SystemDef<any, V>): DeepReadonly<V> {
   return game.view.systems[system.id] as DeepReadonly<V>;
@@ -99,14 +107,23 @@ async function catchUpFor(elapsedMs: number): Promise<void> {
     return;
   }
   busy = true;
-  game.catchUp = { done: 0, total: ticks };
+  game.catchUp = { done: 0, total: ticks, awayMs: elapsedMs };
+  // The state from before the gap under the catch-up window (at boot the
+  // page still shows the new game the kernel started with), and the views
+  // the summary compares with.
+  publish();
   try {
+    const before = elapsedMs >= OFFLINE_MIN_MS ? game.view.systems : null;
     const now = Date.now();
-    const envelope = await runCatchUp({ envelope: kernel.save(now), ticks, now }, (done) => {
-      game.catchUp = { done, total: ticks };
+    const result = await runCatchUp({ envelope: kernel.save(now), ticks, now }, (done) => {
+      game.catchUp = { done, total: ticks, awayMs: elapsedMs };
     });
-    const loaded = kernel.load(envelope);
+    const loaded = kernel.load(result.envelope);
     if (!loaded.ok) throw new Error(loaded.error);
+    if (before) {
+      const summary = offlineSummary({ elapsedMs, asked: ticks, run: result, before, after: kernel.view().systems });
+      if (summary) game.offline = summary;
+    }
   } catch (err) {
     // The kernel state is unchanged: the gap is not simulated.
     game.problem = `catch-up failed: ${(err as Error).message}`;

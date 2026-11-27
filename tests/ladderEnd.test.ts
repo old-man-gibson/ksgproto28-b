@@ -20,15 +20,15 @@
  * - "floor 20 clearing during an absence": the old catch-up suppressed the
  *   log and the welcome-back summary carried the notice
  *   (`OfflineSummary.ladderEnd`). Here catch-up keeps log lines, so the
- *   notice is in the log after it, once; the summary dialog is the UI step
- *   (as the first-calm line, docs/CONTENT.md section 14). Ten minutes of
+ *   notice is in the log after it, once, and the summary carries it as well
+ *   (`src/ui/offline.ts`, UI step port U3; `awayFor` runs the page's
+ *   catch-up). Ten minutes of
  *   fights push a line out of the log's 60, so a recorder system (this file
  *   only) keeps every notice line, as `tests/malgeriCatchup.test.ts` does.
  *   The pocket world is mounted with `mountSpots`.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { catchUp, defineSystem, on, type Kernel } from '../src/kernel';
-import { systems } from '../src/systems';
+import { defineSystem, on, type Kernel } from '../src/kernel';
 import { checkClears, FLOORS, floorsReachedThisRun, floorUnlocked, ladderEnded, rideStops, TOWERS, topRung, type LadderView } from '../src/systems/ladder';
 import { floorXpKey } from '../src/systems/levels';
 import { logLine } from '../src/systems/log';
@@ -37,6 +37,8 @@ import { AREAS, climb, selectActivity, type SpotDef } from '../src/systems/world
 import { logOf } from './combatHelpers';
 import { emit, makeGame, makeKernel, patch, probe, slice } from './helpers';
 import { counterOf, gameAt, ladderOf, mountSpots, patchWorld, setCounters, worldOf } from './worldHelpers';
+import type { OfflineSummary } from '../src/ui/offline';
+import { awayFor } from './offlineHelpers';
 
 const ASCENT = TOWERS.the_ascent;
 const NOTICE = 'Floor 21: not in this build.';
@@ -214,11 +216,11 @@ describe('floor 20 clearing during an absence', () => {
     return k;
   }
 
-  /** Ten minutes away, through the kernel's catch-up. The old `runOfflineProgress(g, 10 min)`. */
-  function away(k: Kernel): Kernel {
-    const back = game(1);
-    expect(back.load(catchUp({ systems: [...systems, probe, recorder], envelope: k.save(0), ticks: 6000, now: 0 })).ok).toBe(true);
-    return back;
+  /** Ten minutes away, through the page's catch-up and its summary, in place. The old `runOfflineProgress(g, 10 min)`. */
+  function away(k: Kernel): { back: Kernel; summary: OfflineSummary | null } {
+    const { summary, result } = awayFor(k, 10 * 60 * 1000);
+    expect(result.ticks).toBe(6000);
+    return { back: k, summary };
   }
 
   it('control: cleared during live play, the log says it once', () => {
@@ -231,8 +233,9 @@ describe('floor 20 clearing during an absence', () => {
   it('cleared while away: the summary carries the notice, and the ladder says it too', () => {
     const k = start();
     clearFloors(k, ['ascent_f20']);
-    const back = away(k);
-    // The summary's line: the log after catch-up holds it once.
+    const { back, summary } = away(k);
+    expect(summary?.ladderEnd).toBe(NOTICE);
+    // Catch-up keeps log lines: the log after it holds the line once.
     expect(told(back)).toBe(1);
     expect(counterOf(back, floorXpKey('ascent_f20'))).toBe(1);
     expect(towerView(back).endNotice).toBe(NOTICE);
@@ -246,14 +249,16 @@ describe('floor 20 clearing during an absence', () => {
     clearFloors(k, ['ascent_f20']);
     for (let i = 0; i < 3000 && !counterOf(k, floorXpKey('ascent_f20')); i++) k.tick();
     expect(told(k)).toBe(1);
-    const back = away(k);
+    const { back, summary } = away(k);
     // Nothing new: the one line is the live clear's.
+    expect(summary?.ladderEnd).toBeUndefined();
     expect(told(back)).toBe(1);
   });
 
   it('an absence that does not clear floor 20 carries nothing', () => {
     const k = start();
-    const back = away(k);
+    const { back, summary } = away(k);
+    expect(summary?.ladderEnd).toBeUndefined();
     expect(told(back)).toBe(0);
   });
 });

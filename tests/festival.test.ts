@@ -58,8 +58,9 @@
  * and banked the rest: the festival's `catchUpHold` here (kernel decision
  * 35). A gap longer than one frame's 30 ticks goes to `catchUp`, so the old
  * quiet path of short gaps is the same call. The offline summary's fields
- * (`festivalSkipped`, `festivalBanked`) are the UI step: the cases read the
- * bank.
+ * (`festivalSkipped`, `festivalBanked`, UI step port U3) are read from
+ * `awayFor` (`tests/offlineHelpers.ts`), the page's catch-up with its
+ * summary.
  *
  * Left out: "an attempt started before the door took flasks returns its gear
  * all the same" was a save from before the door held flasks; this save
@@ -127,6 +128,7 @@ import { TITLES, type TitlesState } from '../src/systems/titles';
 import { climb as climbCommand, SPOTS, travelTo, type WorldView } from '../src/systems/world';
 import { hpOf, logOf, playerStats, setHp } from './combatHelpers';
 import { equip, giveItem, makeGame, patch, probe, reads, run as runIn, slice, unequip } from './helpers';
+import { awayFor } from './offlineHelpers';
 import { counterOf, setCounters, worldOf } from './worldHelpers';
 
 const FOOT = TOWERS.the_ascent.hubSpot;
@@ -146,7 +148,8 @@ const bankOf = (k: Kernel): number => slice<BonusState>(k, 'bonus').banked;
 /** The counters as written: a key never written is undefined, as the old `s.stats[key]`. */
 const countsOf = (k: Kernel): Record<string, number> => slice<CountersState>(k, 'counters').counts;
 const goldOf = (k: Kernel): number => slice<{ gold: number }>(k, 'gold').gold;
-const TWO_HOURS = offlineTicks(2 * 60 * 60 * 1000);
+const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
+const TWO_HOURS = offlineTicks(TWO_HOURS_MS);
 
 /**
  * Offline catch-up of `ticks` over the kernel's save, loaded back into the
@@ -529,12 +532,15 @@ describe('the festival clock', () => {
     const clock = runOf(k)!.clock;
     const now = nowOf(k);
     const kills = counterOf(k, 'kills');
-    const r = away(k, TWO_HOURS);
-    expect(r.simulated).toBe(0);
+    const bank = bankOf(k);
+    const { summary, result } = awayFor(k, TWO_HOURS_MS);
+    expect(result.ticks).toBe(0);
     expect(nowOf(k)).toBe(now);
     expect(runOf(k)!.clock).toBe(clock);
     expect(counterOf(k, 'kills')).toBe(kills);
-    expect(r.banked).toBe(TWO_HOURS);
+    expect(bankOf(k) - bank).toBe(TWO_HOURS);
+    expect(summary!.festivalBanked).toBe(TWO_HOURS);
+    expect(summary!.ticks).toBe(0);
   });
 
   it('banks at most the cap, and a short gap banks too (the quiet path, catchUpTicks)', () => {
@@ -543,24 +549,27 @@ describe('the festival clock', () => {
       (s.bonus as BonusState).banked = 0;
     });
     // A gap past one frame's ticks goes to catch-up here, a short one too.
-    expect(away(k, 300)).toEqual({ simulated: 0, banked: 300 });
+    // Under a minute there is no summary.
+    const short = awayFor(k, 30 * 1000);
+    expect(short.summary).toBeNull();
+    expect(short.result.ticks).toBe(0);
     expect(bankOf(k)).toBe(300);
     away(k, offlineTicks(24 * 60 * 60 * 1000));
     expect(bankOf(k)).toBe(BONUS_CAP_TICKS);
   });
 
   it('the summary reports what the bank took, not the time skipped', () => {
-    // The offline summary is the UI step: what the bank took is read off the bank.
     const k = inHall();
     patch(k, (s) => {
       (s.bonus as BonusState).banked = BONUS_CAP_TICKS - 100;
     });
-    const r = away(k, TWO_HOURS);
-    expect(r.simulated).toBe(0);
-    expect(r.banked).toBe(100);
+    const { summary, result } = awayFor(k, TWO_HOURS_MS);
+    expect(result.ticks).toBe(0);
+    expect(summary!.festivalSkipped).toBe(TWO_HOURS);
+    expect(summary!.festivalBanked).toBe(100);
     expect(bankOf(k)).toBe(BONUS_CAP_TICKS);
-    // A full bank takes nothing.
-    expect(away(k, TWO_HOURS).banked).toBe(0);
+    // A full bank takes nothing, and the summary says so.
+    expect(awayFor(k, TWO_HOURS_MS).summary!.festivalBanked).toBe(0);
   });
 
   it('a catch-up whose climb lands in the dark room stops at the door and banks the rest', () => {

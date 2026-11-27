@@ -261,7 +261,7 @@ An answer returns copies, never a reference into its slice.
   JSON in, JSON out. `catchUpRun` takes the same input and returns the
   envelope with the ticks run, the system whose catch-up hold stopped the
   run, and what an `atHold` probe read at that stop, before the holder's
-  `held` (decision 39).
+  `held` (decision 39). The page and the worker call `catchUpRun`.
 - `catchUp` creates its kernel with `catchingUp: true`: `ctx.catchingUp`
   is true in every handler of that run and false in every other kernel
   (decision 34).
@@ -277,9 +277,12 @@ An answer returns copies, never a reference into its slice.
   stops, the holder's `held` runs with the ticks left, and its events are
   delivered (decision 35). `runHeadless` asks only with the option `hold`,
   which `catchUp` sets; a run that stopped reports `ticks` run and `heldBy`.
-- `src/worker/catchup.worker.ts` calls `catchUp` and nothing else. The page
-  sends `kernel.save(now)` and loads the reply with `kernel.load`. If a worker
-  cannot be created, `src/ui/catchup.ts` calls `catchUp` on the main thread.
+- `src/worker/catchup.worker.ts` calls `catchUpRun` and nothing else. The
+  page sends `kernel.save(now)` and loads the reply's envelope with
+  `kernel.load`. If a worker cannot be created, `src/ui/catchup.ts` calls
+  `catchUpRun` on the main thread. A catch-up of a minute or more opens the
+  offline summary (`src/ui/offline.ts`), built from the published views
+  before and after.
 - Offline time is capped at 8 hours (`OFFLINE_CAP_MS`).
 - The offline budgets are in `tests/budgets.test.ts`, the vitest project
   `budget`. `npm test` and `npm run verify` run the project `unit` (every

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { TPS } from '../kernel';
+  import { OFFLINE_CAP_MS, TPS } from '../kernel';
   import clockSystem from '../systems/clock';
   import skills, { timeSenseAt } from '../systems/skills';
   import weather from '../systems/weather';
@@ -12,14 +12,17 @@
   import CombatStats from './CombatStats.svelte';
   import DevLog from './DevLog.svelte';
   import { MODE } from './env';
-  import { game, setAsideBrokenSave, viewOf } from './game.svelte';
+  import { msToTime } from './format';
+  import { closeOffline, game, setAsideBrokenSave, viewOf } from './game.svelte';
   import Header from './Header.svelte';
+  import GlyphText from './icons/GlyphText.svelte';
   import LogDrawer from './LogDrawer.svelte';
   import { logPlace } from './logPlace.svelte';
   import LogRail from './LogRail.svelte';
   import LogTicker from './LogTicker.svelte';
   import { navSections, pickPanel, sectionOf } from './nav';
   import NavBar from './NavBar.svelte';
+  import OfflineSummary from './OfflineSummary.svelte';
   import { clearPanelRequest, panelRequest } from './panelRequest.svelte';
   import Orrery from './Orrery.svelte';
   import { readSky } from './sky';
@@ -210,12 +213,23 @@
   </footer>
 
   {#if game.catchUp}
-    <div class="catch-up" role="alertdialog" aria-label="Catching up">
+    <!-- The old "Catching up" window, with the rebuild's progress bar: the run is in a worker. -->
+    <div class="catch-up" role="alertdialog" aria-label="Catching up" data-testid="catch-up">
       <div class="catch-up-box">
-        <p>Simulating time away: {percent}%</p>
+        <h2><GlyphText text="⏳ Catching up" /></h2>
+        <p class="dim">
+          You were away for {msToTime(game.catchUp.awayMs)}. Simulating
+          {game.catchUp.awayMs > OFFLINE_CAP_MS ? `the first ${msToTime(OFFLINE_CAP_MS)}` : 'that time'}. This can take a
+          while on a long-running save.
+        </p>
+        <p class="percent">Simulated: <span class="num">{percent}%</span></p>
         <progress max={game.catchUp.total} value={game.catchUp.done}></progress>
       </div>
     </div>
+  {/if}
+
+  {#if game.offline && !game.catchUp}
+    <OfflineSummary summary={game.offline} onclose={closeOffline} />
   {/if}
 
   {#if orreryOpen}
@@ -479,8 +493,26 @@
     box-shadow: var(--shadow);
   }
 
+  .catch-up-box h2 {
+    margin: 0 0 var(--space-2);
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+  }
+
   .catch-up-box p {
     margin: 0 0 var(--space-2);
+  }
+
+  .catch-up-box .dim {
+    color: var(--color-text-dim);
+  }
+
+  /* "100%" is the widest figure: the line does not move as it counts. */
+  .percent .num {
+    display: inline-block;
+    min-width: 4ch;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
 
   progress {

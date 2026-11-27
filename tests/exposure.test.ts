@@ -108,6 +108,7 @@ import { AREAS, arrived as arrivedEvent, cycleDone, REGIONS, selectActivity, sky
 import { spawn, stage } from './combatHelpers';
 import { CAVE, HUT, mountMalgeri, PLAIN, RIDGE, STILL, WINDY } from './fixtures/malgeri';
 import { ask, emit, equip, listFiles, makeGame, patch, readJson, reads, setMods, slice } from './helpers';
+import { awayFor } from './offlineHelpers';
 
 const CREATED = 1_754_000_000_000;
 const SEED = worldSeedOf(CREATED);
@@ -1488,7 +1489,8 @@ describe('the first calm', () => {
   it('stamps the flag during offline catch-up as live play does, and the log keeps the line (step 4 port C6)', () => {
     // The old summarised catch-up suppressed the log and the summary carried
     // the line (`OfflineSummary.firstCalm`). Here catch-up keeps log lines,
-    // so the line is in the log after it; there is no summary dialog (the UI step).
+    // so the line is in the log after it, and the summary (UI step port U3)
+    // carries it as well.
     const kernel = gameAt(RIDGE, calmStart() * TICKS_PER_MINUTE - 5);
     const away = makeGame();
     expect(away.load(catchUp({ systems, envelope: kernel.save(0), ticks: 600, now: 0 })).ok).toBe(true);
@@ -1498,6 +1500,15 @@ describe('the first calm', () => {
     const again = makeGame();
     expect(again.load(catchUp({ systems, envelope: away.save(0), ticks: 600, now: 0 })).ok).toBe(true);
     expect(calmLines(again)).toEqual([firstCalmLine()]);
+  });
+
+  it('the offline summary carries the first calm once (the old summary case)', () => {
+    const kernel = gameAt(RIDGE, calmStart() * TICKS_PER_MINUTE - 5);
+    const first = awayFor(kernel, 60 * 1000);
+    expect(counter(kernel, CALM_SEEN_KEY)).toBe(1);
+    expect(first.summary!.firstCalm).toBe(firstCalmLine());
+    // Already stamped: a later absence reports nothing.
+    expect(awayFor(kernel, 60 * 1000).summary!.firstCalm).toBeUndefined();
   });
 
   it('the first calm opens the pending bestiary entries at the stamp (step 4 port C6)', () => {

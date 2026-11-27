@@ -614,7 +614,8 @@ describe('offline: the convoy coarsens', () => {
 
   it('the UI runs every catch-up gap through catchUp, never a bare tick loop', () => {
     const src = readText('src/ui/catchup.ts');
-    expect(src).toContain('catchUp(');
+    // `catchUpRun`: `catchUp` with the run's report (kernel decision 39).
+    expect(src).toContain('catchUpRun(');
     expect(src).not.toMatch(/\.tick\(\)/);
   });
 });
