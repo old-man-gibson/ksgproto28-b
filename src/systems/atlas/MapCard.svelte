@@ -42,8 +42,8 @@
   import StopDetail from './StopDetail.svelte';
   import {
     defaultStackArea,
+    BESIDE_HEIGHT,
     DETAIL_GAP,
-    DETAIL_H,
     stackAreas,
     stopKeyOfArea,
     stopOf,
@@ -217,13 +217,20 @@
     return threatCache;
   });
 
-  /** A region with no tower section draws its plan as tall as a tower region's plan and detail, so a ride moves nothing below. */
-  const planHeight = $derived(!stackTower && !tiled ? PLAN_HEIGHT + DETAIL_H + DETAIL_GAP : PLAN_HEIGHT);
+  // A diagram is as tall as the plan and the detail row once were: in a tower
+  // region the section and the detail stand beside it (UI port U2), so every
+  // diagram region has one height (BESIDE_HEIGHT) and a ride moves nothing.
+  const planHeight = $derived(!tiled ? BESIDE_HEIGHT : PLAN_HEIGHT);
+  /** The route line's height, px (`.route-line`). */
+  const ROUTE_LINE_H = 22;
+  /** The stop detail's height in the side column, px. */
+  const SIDE_DETAIL_H = 232;
 
   const plan = $derived(
     buildPlan(
       { chart, features: atlasView.features, threats, here: view.spot.id },
-      { region: shownRegion, area: shownArea, width, height: planHeight, tiled, focus: focusId, target: null },
+      // A tower floor beside its section is under 560 px: every pin is named (tests/map.test.ts holds it to no overlap).
+      { region: shownRegion, area: shownArea, width, height: planHeight, tiled, focus: focusId, target: null, everyName: !!stackTower },
     ),
   );
 
@@ -484,6 +491,8 @@
   </div>
 
   {#if mapOpen}
+    <!-- In a tower region the section and the stop detail stand beside the plan (UI port U2). -->
+    <div class="beside" class:tower={!!sectionView}>
     <div class="stackpane">
       <!-- One line, always there, so a route appearing never moves the map. -->
       <div class="route-line" role="status" data-testid="map-route">
@@ -510,12 +519,16 @@
       {/if}
     </div>
     {#if sectionView}
-      <!-- The section and the picked stop's detail share one row under the plan, so the plan has the column's width. -->
-      <div class="lower" style:height="{DETAIL_H}px" style:margin-top="{DETAIL_GAP}px">
-        <TowerSection section={sectionView} height={DETAIL_H} shownKey={shownStop} speed={chart.speed} onpick={pickRow} />
-        <StopDetail stop={shownStopView} here={view.spot.id} travelling={!!chart.journey} blocked={stuck} speed={chart.speed} />
+      <!-- The section over the picked stop's detail, as tall as the route line and the plan together. -->
+      {@const sideH = ROUTE_LINE_H + plan.frame.h + 2}
+      <div class="side" style:height="{sideH}px">
+        <TowerSection section={sectionView} height={sideH - SIDE_DETAIL_H - DETAIL_GAP} shownKey={shownStop} speed={chart.speed} onpick={pickRow} />
+        <div class="side-detail" style:height="{SIDE_DETAIL_H}px">
+          <StopDetail stop={shownStopView} here={view.spot.id} travelling={!!chart.journey} blocked={stuck} speed={chart.speed} />
+        </div>
       </div>
     {/if}
+    </div>
   {:else}
     <!-- Folded map: the roads out of here stay one click away. -->
     <div class="roads">
@@ -718,21 +731,39 @@
     opacity: 0.5;
   }
 
-  /* The route line and the plan. */
-  .stackpane {
+  /* The route line and the plan; in a tower region the section column beside them. */
+  .beside {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .lower {
-    display: grid;
-    grid-template-columns: 15rem minmax(0, 1fr);
+  .beside.tower {
+    grid-template-columns: minmax(0, 1fr) 13rem;
     gap: var(--space-2);
+  }
+
+  .stackpane {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .side-detail {
+    flex: none;
+    min-height: 0;
   }
 
   /* One fixed height, whether it holds a route or nothing. A long route is cut; the whole of it is read out to a screen reader. */
   .route-line {
     height: 22px;
+    min-width: 0;
     overflow: hidden;
     font-size: var(--text-sm);
     line-height: 22px;

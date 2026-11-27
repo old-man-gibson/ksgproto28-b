@@ -23,6 +23,7 @@ import {
   type TowerDef,
 } from '../ladder';
 import { AREAS, SPOTS, type WorldView } from '../world';
+import { PLAN_HEIGHT } from './geom';
 import { ticksToTime } from './route';
 
 /**
@@ -33,6 +34,12 @@ import { ticksToTime } from './route';
  */
 export const DETAIL_H = 160;
 export const DETAIL_GAP = 6;
+/**
+ * The height of a tower floor's plan with the section and the detail beside
+ * it (UI port U2): the plan and the detail row as they stood one over the
+ * other, so a tower region and any other have one height.
+ */
+export const BESIDE_HEIGHT = PLAN_HEIGHT + DETAIL_H + DETAIL_GAP;
 
 /** The region a tower's floors stand in (all of a tower's floors share one). */
 export function regionOfTower(tower: DeepReadonly<TowerDef>): string | null {

@@ -8,7 +8,8 @@
    * What the tower section has picked, under the map: the stop's name and
    * status, its terms (the Ascent panel's lines) and its ride button. The slot
    * has one height whatever it holds, so picking another stop or a ride
-   * starting moves nothing below it; the row under the plan sets the height.
+   * starting moves nothing below it; the side column beside the plan sets
+   * the height.
  * Port of the old `ui/StopDetail.svelte`.
    */
   let {
@@ -46,8 +47,8 @@
 
 <div class="stop-detail" data-testid="stop-detail">
   {#if stop}
+    <b class="title">{title}</b>
     <div class="head">
-      <b class="title">{title}</b>
       <span class="dim">{stop.word}</span>
       {#if stop.current}<span class="here">you are here</span>{/if}
       {#if stop.action}
@@ -100,9 +101,15 @@
     white-space: nowrap;
   }
 
+  /* The title on its own line over the word, the mark and the ride: the
+     detail stands in a narrow column beside the plan (UI port U2). */
   .title {
+    flex: none;
+    height: 1.25rem;
     overflow: hidden;
+    line-height: 1.25rem;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .here {

@@ -204,6 +204,12 @@ export interface PlanOptions {
   tiled: boolean;
   /** The spot the map is about; a frame too narrow for every name labels it and its neighbours. */
   focus: string;
+  /**
+   * Name every pin whatever the width: a tower floor beside its section (UI
+   * port U2). A floor holds few pins, and tests/map.test.ts holds every floor
+   * to zero overlaps at the widths that layout gives.
+   */
+  everyName?: boolean;
   /** The tutorial's pointer (`spot:<id>`, `exit:<id>`), or null. */
   target: string | null;
 }
@@ -377,7 +383,7 @@ export function buildPlan(src: PlanSource, opts: PlanOptions): MapPlan {
 
   // ---------- Names: every pin, or the pin underfoot and its neighbours in a narrow frame ----------
   const near = new Set<string>([opts.focus, ...chart.roads.flatMap((road) => (road.a === opts.focus ? [road.b] : road.b === opts.focus ? [road.a] : []))]);
-  const labelled = frame.tiled || frame.w >= FULL_LABELS_MIN_W ? null : near; // null: label every pin
+  const labelled = frame.tiled || frame.w >= FULL_LABELS_MIN_W || opts.everyName ? null : near; // null: label every pin
   const textOf = (n: PlanNode) => ({ name: n.known ? SPOTS[n.id].name : '???', threat: src.threats.get(n.id) ?? null });
   const labelText = (n: PlanNode) => {
     const t = textOf(n);

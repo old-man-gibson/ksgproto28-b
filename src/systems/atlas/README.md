@@ -65,3 +65,14 @@ side-benches `flag:unlock_prep`.
   the character stands in one (the world view's `office`).
 - `GoButton` takes `children` in place of its label and `mark` (the accent
   border of the newest station). The Stations row uses both.
+- In a tower region the tower section and the stop detail stand beside the
+  plan, in a 13 rem column (the section over a 232 px detail), not under it
+  (the user's decision after U1). At 1440 x 900 the plan is 470 px wide.
+  Means: label sizing. A tower floor's plan names every pin under 560 px
+  (`everyName` of `buildPlan`, 11 px names and 22 px pins, the narrow frame
+  of `diagramFrame`); `tests/map.test.ts` holds every tower floor to no name
+  on a name, a pin, a chip or the frame's edge at 440 to 520 px. Every
+  diagram is `BESIDE_HEIGHT` (the plan and the old detail row together)
+  tall, so a tower region and any other have one height and a ride moves
+  nothing. The stop detail's title has its own line over the word, the mark
+  and the ride button.

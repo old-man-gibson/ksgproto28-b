@@ -14,7 +14,7 @@ import type { Kernel } from '../src/kernel';
 import { nightAt, type AtlasView } from '../src/systems/atlas';
 import { DEFAULT_W, diagramFrame, labelBox, pinBox, placeLabels, tiledFrame, type LabelPin, type MapBox } from '../src/systems/atlas/geom';
 import { buildPlan, mapNodes, planThreats } from '../src/systems/atlas/plan';
-import { defaultStackArea } from '../src/systems/atlas/stops';
+import { BESIDE_HEIGHT, defaultStackArea } from '../src/systems/atlas/stops';
 import { FLOOR_BY_AREA } from '../src/systems/ladder';
 import { openSkyRegion, type WeatherView } from '../src/systems/weather';
 import world, { AREAS, climb, REGIONS, SPOTS, visibleEdges, type WorldView } from '../src/systems/world';
@@ -212,6 +212,39 @@ describe('names at the widths the layout gives', () => {
         }
       }
     }
+    expect(problems).toEqual([]);
+  });
+
+  /**
+   * UI port U2: in a tower region the section and the stop detail stand
+   * beside the plan, so the plan of a floor is narrower than 560 px and as
+   * tall as the plan and the detail row were together. Every pin is named
+   * (`everyName`); widths every 10 px from 440 to 520 around the 1440 x 900
+   * layout's measured width.
+   */
+  it('names every pin of every tower floor beside the section, touching nothing', () => {
+    const problems: string[] = [];
+    const counts: number[] = [];
+    for (const m of MAPS.filter((x) => x.area !== null)) {
+      const src = sourceOf(knowsAll(m.spot), m.region);
+      for (let width = 440; width <= 520; width += 10) {
+        const plan = buildPlan(src, { region: m.region, area: m.area, width, height: BESIDE_HEIGHT, tiled: false, focus: m.spot, target: null, everyName: true });
+        counts.push(plan.nodes.length);
+        for (const n of plan.nodes) if (!n.label) problems.push(`${m.name} @${width}: ${n.id} has no name`);
+        const named = plan.nodes
+          .filter((n) => n.label)
+          .map((n) => ({ id: n.id, box: labelBox(n.label!.threat ? `${n.label!.name} · ${n.label!.threat}` : n.label!.name, n.label!, plan.frame.font) }));
+        const chips = plan.nodes.flatMap((n) => [...n.chips, ...(n.more ? [n.more] : [])].map((c) => ({ id: n.id, box: { x0: c.x - 8, y0: c.y - 8, x1: c.x + 8, y1: c.y + 8 } })));
+        for (const a of named) {
+          const at = `${m.name} @${width}: ${a.id}`;
+          if (a.box.x0 < 0 || a.box.x1 > plan.frame.w || a.box.y0 < 0 || a.box.y1 > plan.frame.h) problems.push(`${at} outside the frame`);
+          for (const o of named) if (o.id > a.id && overlaps(a.box, o.box)) problems.push(`${at} on the name of ${o.id}`);
+          for (const n of plan.nodes) if (n.id !== a.id && overlaps(a.box, pinBox(n, plan.frame.pinR))) problems.push(`${at} on the ${n.id} pin`);
+          for (const c of chips) if (overlaps(a.box, c.box)) problems.push(`${at} on a chip of ${c.id}`);
+        }
+      }
+    }
+    expect(Math.max(...counts)).toBeGreaterThan(5);
     expect(problems).toEqual([]);
   });
 
