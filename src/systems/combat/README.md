@@ -324,10 +324,17 @@ the old buff slot did for a spell and for a defensive form.
   the position changes. A touch at every close of a fight rebuilt the
   player's stat block once per fight: 8 hours of floor 1 fights went from
   4,000 ms to 7,600 ms until this was changed.
-- `Enemy.lastAction` is shown by the view for 30 ticks
-  (`ACTION_SHOWN_TICKS`) as `EnemyView.action`. The panel has a box for it
-  beside the enemy's action bar; the box is there with or without a name,
-  so nothing moves. On a phone an enemy row is 3.75rem high (was 3.5rem).
+- `Enemy.lastAction` is published with its tick as `EnemyView.action`; the
+  reader shows it for 30 ticks (`ACTION_SHOWN_TICKS`, `actionShown`) against
+  the clock view, so the view does not read the clock (kernel decision 38).
+  The battle stage has a line for it under the foe's bars; the line is
+  there with or without a name, so nothing moves.
+- The battle stage (UI port U4): `BattleStage.svelte`, the pure half in
+  `stage.ts` (slot places, the idle line, the raid pips, `StageWatch`: the
+  frame diff that turns two published views into the stage's motion). The stage reads the combat, resources,
+  stats, styles, world, counters and statuses views; the combat view reads
+  neither the clock nor the statuses slice. `EnemyView` carries `tier`,
+  `rarity`, `modifier`, `mana` and `mindMax` for the stage and the foe card.
 - The tick reads the player's stat block again after a buff-slot active
   ran: a buff or a new position changes it.
 - `statBlockOf` of `stats` builds the stat ids once, not per block: measured

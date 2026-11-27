@@ -26,9 +26,8 @@ import {
   type Json,
   type StatDef,
 } from '../../kernel';
-import clock, { totalTicksOf } from '../clock';
 import log, { logLine, transcriptClose, transcriptForSave } from '../log';
-import { MONSTERS, monsterFactMod, type MonsterRange } from '../monsters';
+import { MONSTERS, monsterFactMod, type ModifierTierId, type MonsterRange, type MonsterRarityId, type TierId } from '../monsters';
 import resources, { isAlive, playerDamaged, playerHealed } from '../resources';
 import {
   ATTRIBUTE_IDS,
@@ -63,6 +62,7 @@ import {
   landBurst,
   landSlices as landSlicesNow,
   markCombatEvent,
+  monsterMind,
   now,
   POSITION_SOURCE,
   MOMENTUM_SOURCE,
@@ -276,19 +276,34 @@ export interface EnemyView {
   /** Portrait file name of the old build. The file is licensed art and is not in this repository. */
   art: string | null;
   level: number;
+  tier: TierId;
+  rarity: MonsterRarityId;
+  modifier: ModifierTierId;
   hp: number;
   maxHp: number;
   /** Action bar, 0 to 1. */
   bar: number;
   range: MonsterRange;
-  /** Icons of its visible conditions. */
-  conditions: string[];
-  /** The rotation entry it used within the last `ACTION_SHOWN_TICKS`, or null. */
-  action: { name: string; icon: string } | null;
+  /** A burned mind: what is left of it, below zero in debt; null while untouched (full). */
+  mana: number | null;
+  /** The mind's depth (`monsterMind`): the full mark of `mana`. */
+  mindMax: number;
+  /**
+   * The last rotation entry it used and the clock tick it fired on, or null.
+   * The reader shows it for `ACTION_SHOWN_TICKS` (`actionShown`): the view
+   * does not read the clock, so it is not tied to every tick (decision 38).
+   * Its conditions are the statuses view's `entities` entry.
+   */
+  action: { name: string; icon: string; at: number } | null;
 }
 
 /** Ticks the panel shows a monster's last action for. */
 export const ACTION_SHOWN_TICKS = 30;
+
+/** The action a monster shows at clock tick `now`, or null once `ACTION_SHOWN_TICKS` have passed. */
+export function actionShown(action: DeepReadonly<EnemyView['action']>, now: number): { name: string; icon: string } | null {
+  return action && now - action.at <= ACTION_SHOWN_TICKS ? { name: action.name, icon: action.icon } : null;
+}
 
 export interface CombatView {
   inFight: boolean;
@@ -612,9 +627,7 @@ const combat = defineSystem<CombatState, CombatView>({
   view: (ctx) => {
     const state = ctx.state;
     const fight = state.fight;
-    const held = ctx.read(statuses);
     const player = statBlockOf(ctx);
-    const tick = totalTicksOf(ctx.read(clock));
     return {
       inFight: fight !== null,
       forced: !!fight?.forced,
@@ -633,12 +646,16 @@ const combat = defineSystem<CombatState, CombatView>({
           icon: e.icon,
           art: MONSTERS[e.defId]?.art ?? null,
           level: e.level,
+          tier: e.tier,
+          rarity: e.rarity,
+          modifier: e.modifier,
           hp: Math.max(0, e.hp),
           maxHp: block.maxHp,
           bar: Math.max(0, Math.min(1, e.bar / 1000)),
           range: e.range,
-          action: e.lastAction && tick - e.lastAction.at <= ACTION_SHOWN_TICKS ? { name: e.lastAction.name, icon: e.lastAction.icon } : null,
-          conditions: visibleStatuses(heldOf(held, e.entity)).map((h) => STATUSES[h.id]?.icon ?? ''),
+          mana: e.mana ?? null,
+          mindMax: e.mana === undefined ? 0 : monsterMind(e).max,
+          action: e.lastAction ? { name: e.lastAction.name, icon: e.lastAction.icon, at: e.lastAction.at } : null,
         };
       }),
       huntRest: { ...state.huntRest },

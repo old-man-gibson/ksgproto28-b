@@ -15,7 +15,7 @@ import {
   skipped,
   type DeepReadonly,
 } from '../../kernel';
-import combat, { enemyKilled, inForcedFight, TOLL_GOLEM } from '../combat';
+import combat, { enemyKilled, inForcedFight, standingLines, TOLL_GOLEM, type EncounterLine } from '../combat';
 import counters, { conditionsMet, counterValue, setCounter, type Condition } from '../counters';
 import { floorClearedEvent, FLOORS } from '../ladder';
 import { textSchema } from '../log';
@@ -36,6 +36,7 @@ import {
   SPOTS,
   STARTING_SPOT,
   type Edge,
+  type SpotDef,
 } from './defs';
 import {
   activityCost,
@@ -293,6 +294,25 @@ export interface WorldView {
    * terms hold; `noRetreat`, a forced room not cleared.
    */
   office: { key: boolean; rooms: { id: string; name: string; icon: string; here: boolean; open: boolean; noRetreat: boolean }[] } | null;
+  /**
+   * The encounter lines of the spot stood at that stand before the clock and
+   * the sky are asked (`standingLines`), each with its `daypart` and `sky`;
+   * null when the spot has none (UI port U4, the battle stage's "no monsters
+   * are available" line). The reader decides with `lineUnder`, so the view is
+   * not tied to the clock (kernel decision 38).
+   */
+  standing: { daypart: string | null; sky: string[] | null }[] | null;
+}
+
+/**
+ * The spot's standing encounter lines. `standingLines` reads the site's id
+ * and lines, the counters and the conditions the lines ask; the combat
+ * context is the read context on a prototype (no spread: decision 38).
+ */
+function standingOf(ctx: Reads, spot: SpotDef): WorldView['standing'] {
+  const site = { id: spot.id, name: spot.name, encounters: (spot.encounters ?? []) as EncounterLine[] };
+  const asCombat = Object.create(ctx) as Parameters<typeof standingLines>[0];
+  return standingLines(asCombat, site).map((e) => ({ daypart: e.daypart ?? null, sky: e.sky ? [...e.sky] : null }));
 }
 
 /** The office directory's rooms, in the old directory's order. */
@@ -813,6 +833,7 @@ const world = defineSystem<WorldState, WorldView>({
       tower: state.travel ? null : (towerAt(state.spot)?.id ?? null),
       discoveredCount: state.discovered.length,
       office: officeOf(ctx, state, roadsOf),
+      standing: here.encounters?.length ? standingOf(ctx, here) : null,
     };
   },
 });
