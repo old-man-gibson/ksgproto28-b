@@ -31,7 +31,7 @@ import { fillText, logLine, textSchema, type TextRecord } from '../log';
 import resources, { exerting, LOCKS_SOURCE, type ResourceId } from '../resources';
 import skills, { skillLevel } from '../skills';
 import { contentMod, modifierSchema, styleFact, type ContentMod, type StatMod } from '../stats';
-import statuses, { HELD_SOURCE, heldOf, statusForcedStyle } from '../statuses';
+import statuses, { HELD_SOURCE, heldOf, statusForcedStyle, statusForcingStyle } from '../statuses';
 import stylesData from './content/styles.json';
 import textData from './content/styles_text.json';
 import { migrations } from './migrations';
@@ -284,6 +284,12 @@ export interface StylesView {
   stance: string;
   effective: { id: string; name: string; icon: string; note: string; desc: string };
   slots: { stance: string; name: string; icon: string; active: string; activeName: string; activeIcon: string; desc: string; unlocked: boolean }[];
+  /**
+   * A held condition forces a style: the stance it locks into and the
+   * condition (its colour from the content, null when it names none). Null
+   * when no condition forces one (UI port U4, the Combat panel's stance grid).
+   */
+  forced: { stance: string; condition: { id: string; name: string; icon: string; color: string | null } } | null;
 }
 
 // ---- the declaration ----
@@ -326,7 +332,14 @@ const system: SystemDef<StylesState, StylesView> = defineSystem<StylesState, Sty
 
   view: (ctx) => {
     const eff = effectiveStyleDef(ctx);
+    const forcing = statusForcingStyle(heldOf(ctx.read(statuses)));
     return {
+      forced: forcing
+        ? {
+            stance: stanceIdFor(forcing.style),
+            condition: { id: forcing.def.id, name: forcing.def.name, icon: forcing.def.icon, color: forcing.def.color ?? null },
+          }
+        : null,
       stance: ctx.state.style,
       effective: { id: eff.id, name: eff.name, icon: eff.icon, note: eff.exertion?.note ?? '', desc: eff.desc ?? '' },
       slots: styleSlots(ctx).map(({ stance, active }) => ({

@@ -1,0 +1,538 @@
+<script lang="ts">
+  import Tip from '../../ui/components/Tip.svelte';
+  import { send, viewOf } from '../../ui/game.svelte';
+  import facet from '../facet';
+  import { fmt, pct } from '../items/format';
+  import martial, { BASE_TECHNIQUE_SLOTS, MAX_DRILLED, toggleDrill, type TechniqueRow } from '../martial';
+  import mutagens, { expressedGene, geneAbility, priceGeneAbility, type Chromosome } from '../mutagens';
+  import spellcraft, { castUtility, type BookEntryView } from '../spellcraft';
+  import { STATUSES } from '../statuses';
+  import { STYLES } from '../styles';
+  import combat, { setRotation } from './index';
+  import { moveBefore, rankNote, stepTarget, ticksText, triggerWords, tuned, visibleIds, whenText, statusLong, type StatusState } from './rotationText';
+
+  /**
+   * The Combat panel's Active Skills list: every active in the order the
+   * fight tries them, one card each, top to bottom. Port of the old Combat
+   * panel's "Active Skills". A card: its rank (dimmed when it is not a turn),
+   * the move buttons, its name (a click opens its card), the footwork pills
+   * and the drill switch of a technique, the cast-on-yourself button of a
+   * working that lands on you, and a second line with what it costs and when
+   * it goes off. A mouse can also drag a card. The ids come from the combat
+   * view (`actives`); each owning system's view says what an id is.
+   *
+   * Not here: the window that sets when a card fires (the old
+   * `EntryConfigModal`, port U7), loadouts (U6), the finger's pick-and-place
+   * path (the phone, U10).
+   */
+  const fight = $derived(viewOf(combat));
+  const mart = $derived(viewOf(martial));
+  const book = $derived(viewOf(spellcraft).book);
+  const genes = $derived(viewOf(mutagens));
+  const held = $derived(viewOf(facet).held);
+
+  const ANY_COLOR = '#8a8f98';
+  const SCHOOL_MARK: Record<string, string> = { arcane: '📖', divine: '⛩️', psionic: '🧠' };
+
+  interface Card {
+    id: string;
+    icon: string;
+    name: string;
+    /** School glyph, 🥋 for a technique, 🧬 for the body's tool, ✦ for the ability's action. */
+    mark: string;
+    cost: string;
+    cooldown?: number;
+    counter?: boolean;
+    blocked?: string;
+    tech?: TechniqueRow;
+    spell?: BookEntryView;
+    gene?: { lines: string[]; from: string };
+  }
+
+  const ability = $derived(geneAbility(genes.state.chromosome as Chromosome));
+
+  /** One rotation id resolved for the card; null draws no card (the body's tool before it has one). */
+  function cardOf(id: string): Card | null {
+    if (id.startsWith('facet:')) {
+      const act = held.flatMap((h) => h.actions).find((a) => a.id === id);
+      return act ? { id, icon: act.icon, name: act.name, mark: '✦', cost: '', blocked: act.ready ? undefined : 'not ready' } : null;
+    }
+    if (id.startsWith('grimoire:')) {
+      const spell = book.find((s) => s.id === id);
+      if (!spell) return null;
+      const costs = spell.manaCost > 0 ? [`💧${fmt(spell.manaCost)}`] : [];
+      if (spell.focusCost) costs.push(`🧠${spell.focusCost.toFixed(1)}`);
+      if (spell.staminaCost) costs.push(`🫁${pct(spell.staminaCost, 0)}`);
+      return {
+        id,
+        icon: spell.icon,
+        name: spell.name,
+        // A counterspell is a trap before anything else: it waits for an enemy's casting.
+        mark: spell.counter ? '🪤' : (SCHOOL_MARK[spell.school] ?? '📖'),
+        cost: costs.join(' '),
+        cooldown: spell.cooldown,
+        counter: spell.counter,
+        spell: spell as BookEntryView,
+      };
+    }
+    if (id.startsWith('technique:')) {
+      const tech = mart.known.find((t) => `technique:${t.id}` === id);
+      if (!tech) return null;
+      return { id, icon: tech.icon, name: tech.name, mark: '🥋', cost: fmt(tech.executions), cooldown: tech.cooldown, counter: tech.kind === 'counter', tech: tech as TechniqueRow };
+    }
+    if (id === 'gene') {
+      if (!ability) return null;
+      // What it lands for before crits, size and the rest: the figure the rotation is ordered around.
+      const priced = priceGeneAbility(ability.spec, genes.stats as never, ability.name, { attr: (a) => genes.attrs[a] ?? 0 });
+      const lines = [
+        `${Math.round(priced.damage)} ${ability.spec.damageType ?? 'bludgeoning'} damage now`,
+        priced.steps.map((s) => (s.mult !== undefined ? `× ${s.mult.toFixed(2)} ${s.label}` : `${s.label} ${s.value?.toFixed(1)}`)).join(', '),
+      ].filter((l) => l);
+      return {
+        id,
+        icon: ability.icon,
+        name: ability.name,
+        mark: '🧬',
+        cost: priced.damage > 0 ? `🗡️ ${fmt(priced.damage)}` : '',
+        cooldown: ability.spec.cooldown,
+        gene: { lines, from: expressedGene(genes.state.chromosome as Chromosome).name },
+      };
+    }
+    return null;
+  }
+
+  const visible = $derived(visibleIds(fight.actives, fight.triggers));
+  const cards = $derived(visible.flatMap((id) => cardOf(id) ?? []));
+  const cardIds = $derived(cards.map((c) => c.id));
+
+  const posIcon = (id: string) => mart.positions.find((p) => p.id === id)?.icon ?? id;
+  const posName = (id: string) => mart.positions.find((p) => p.id === id)?.name ?? id;
+  const posColor = (id: string) => mart.positions.find((p) => p.id === id)?.color ?? ANY_COLOR;
+
+  /** Labels of an enum trigger value: a condition, a position or a style by name. */
+  const valueLabel = (subject: string, v: string): string =>
+    subject.endsWith('status') ? (STATUSES[v]?.name ?? v) : subject === 'combat.position' ? posName(v) : subject.startsWith('style.') ? (STYLES[v]?.name ?? v) : v;
+
+  /** Move a card before another (last for null): the whole order is written, as the old `moveSkillTo`. */
+  function move(id: string, before: string | null | undefined): void {
+    if (before === undefined) return;
+    send(setRotation({ order: moveBefore(fight.actives, id, before) }));
+  }
+
+  // ---- drag with a mouse ----
+  let dragging = $state<string | null>(null);
+  let dropTarget = $state<string | null>(null);
+  function onDrop(before: string | null): void {
+    if (dragging && dragging !== before) move(dragging, before);
+    dragging = null;
+    dropTarget = null;
+  }
+
+  const slotsFull = $derived(mart.slots.used >= mart.slots.cap);
+  const extraSlots = $derived(mart.slots.cap - MAX_DRILLED - BASE_TECHNIQUE_SLOTS);
+</script>
+
+{#snippet slotLines()}
+  <div class="tip-line line">Slots: {mart.slots.cap} ({MAX_DRILLED} drill + {BASE_TECHNIQUE_SLOTS} base{extraSlots > 0 ? ` + ${extraSlots} prestige` : ''}).</div>
+  <div class="tip-line line">Effect: only slotted techniques fire or drill.</div>
+{/snippet}
+
+{#snippet pills(t: TechniqueRow)}
+  <span class="flow">
+    {#if t.from === 'any'}
+      <span class="pill" style:--pc={ANY_COLOR} title="From anywhere">any</span>
+    {:else}
+      {#each t.from as p (p)}<span class="pill" style:--pc={posColor(p)} title="Enters from {posName(p)}">{posIcon(p)}</span>{/each}
+    {/if}
+    <span class="dim">→</span>
+    <span class="pill" style:--pc={posColor(t.to)} title="Leaves you {posName(t.to)}">{posIcon(t.to)}</span>
+  </span>
+{/snippet}
+
+<section class="card" aria-label="Active skills">
+  <div class="head">
+    <h2>Active Skills</h2>
+    {#if cards.length > 0}
+      <Tip>
+        <span class="dim small">Fires: top to bottom.</span>
+        {#snippet tip()}
+          <div class="tip-line line">Order: drag a card with a mouse, or use the ▲ and ▼ buttons to move it one place.</div>
+          <div class="tip-line line">Details: click a card's name.</div>
+          {#if mart.unlocked}
+            <div class="tip-line line">Drill: the 🏋️ button on a technique card. Only drilled techniques bank reps.</div>
+          {/if}
+          {#if mart.known.length > 0}{@render slotLines()}{/if}
+        {/snippet}
+      </Tip>
+      {#if mart.known.length > 0}
+        <!-- Full is the warning state: techniques learned past the slots are benched. -->
+        <span class="slots">
+          <Tip>
+            <span class="small" class:full={slotsFull} data-testid="technique-slots">Slots {mart.slots.used}/{mart.slots.cap}</span>
+            {#snippet tip()}{@render slotLines()}{/snippet}
+          </Tip>
+        </span>
+      {/if}
+    {/if}
+  </div>
+
+  {#if cards.length === 0}
+    <p class="dim small">No active skills learned yet. They manifest as you fight.</p>
+  {:else}
+    {#if slotsFull && mart.known.length > mart.slots.used}
+      <p class="small over">Over the slots: extra techniques wait on the bench (Martial panel).</p>
+    {/if}
+    <ol class="list" ondragover={(e) => e.preventDefault()} ondrop={() => onDrop(null)} data-testid="active-skills">
+      {#each cards as card, rank (card.id)}
+        {@const trigger = fight.triggers[card.id]}
+        {@const off = trigger?.enabled === false}
+        {@const cd = fight.cooldowns[card.id] ?? 0}
+        {@const status = (card.tech?.state ?? null) as StatusState | null}
+        {@const note = rankNote(!!card.counter, off)}
+        {@const up = stepTarget(cardIds, card.id, -1)}
+        {@const down = stepTarget(cardIds, card.id, 1)}
+        <li
+          class="active"
+          class:ready={status ? status.kind === 'primed' || status.kind === 'ready' : cd <= 0 && !off}
+          class:off
+          class:dragging={dragging === card.id}
+          class:drop-before={dropTarget === card.id && dragging !== card.id}
+          style:--from={card.tech ? (card.tech.from === 'any' ? ANY_COLOR : posColor(card.tech.from[0])) : null}
+          style:--to={card.tech ? posColor(card.tech.to) : null}
+          class:flowtint={!!card.tech}
+          draggable="true"
+          ondragstart={() => (dragging = card.id)}
+          ondragend={() => {
+            dragging = null;
+            dropTarget = null;
+          }}
+          ondragover={(e) => {
+            e.preventDefault();
+            dropTarget = card.id;
+          }}
+          ondragleave={() => {
+            if (dropTarget === card.id) dropTarget = null;
+          }}
+          ondrop={(e) => {
+            e.stopPropagation();
+            onDrop(card.id);
+          }}
+          data-testid="active-{card.id}"
+        >
+          <div class="gutter">
+            {#if note}
+              <Tip>
+                <span class="rank skipped">{rank + 1}</span>
+                {#snippet tip()}<div class="tip-line line">{note}</div>{/snippet}
+              </Tip>
+            {:else}
+              <span class="rank">{rank + 1}</span>
+            {/if}
+            <button type="button" class="step" disabled={up === undefined} aria-label="Move {card.name} up" title="Move up" onclick={() => move(card.id, up)}>▲</button>
+            <button type="button" class="step" disabled={down === undefined} aria-label="Move {card.name} down" title="Move down" onclick={() => move(card.id, down)}>▼</button>
+          </div>
+          <div class="body">
+            <div class="line1">
+              <Tip>
+                <span class="name"><span class="nm">{card.icon} {card.name}</span>{#if tuned(trigger)}<span class="tuned" title="You have set conditions on this"> ⚡</span>{/if}</span>
+                {#snippet tip()}
+                  {#if card.tech}
+                    {@const t = card.tech}
+                    <div class="tip-line base">{t.desc}</div>
+                    <div class="tip-line line">{t.move}</div>
+                    <div class="tip-line sub">
+                      {fmt(t.executions)} reps{t.tierName ? ` · ${t.tierName}` : ''}{t.form === 'rough' ? ' · rough' : ''}{t.toNext !== null && t.drilled ? ` · next in ${t.toNext}` : ''}
+                    </div>
+                    <div class="tip-line sub">Flow: {t.from === 'any' ? 'Anywhere' : t.from.map(posName).join(' or ')} to {posName(t.to)}.</div>
+                    {#if mart.unlocked}
+                      <div class="tip-line sub">Drill: {t.drilled ? 'on. Reps bank toward mastery.' : 'off. Reps do not count.'}</div>
+                    {/if}
+                  {:else if card.spell}
+                    {@const s = card.spell}
+                    {#if s.desc}<div class="tip-line base">{s.desc}</div>{/if}
+                    {#each s.lines as line, i (i)}<div class="tip-line line">{line}</div>{/each}
+                    <div class="tip-line sub">{s.target} · {card.cost} · ⟳ every {ticksText(s.cooldown)}</div>
+                    {#if s.utilityKind}
+                      <div class="tip-line sub">Cast now: {s.utility === null ? 'ready, ✨ casts it on you.' : s.utility}</div>
+                    {/if}
+                  {:else if card.gene}
+                    {#each card.gene.lines as line, i (i)}<div class="tip-line line">{line}</div>{/each}
+                    <div class="tip-line sub">
+                      From your {card.gene.from} · ⟳ every {ticksText(card.cooldown ?? 0)} · rewrite the centromere in the Chromosome panel to change it
+                    </div>
+                  {/if}
+                  {#if status && statusLong(status, posName)}
+                    <div class="tip-line line">{statusLong(status, posName)}</div>
+                  {/if}
+                  {#if trigger && tuned(trigger)}
+                    <div class="tip-line total">⚡ {triggerWords(trigger, valueLabel)}</div>
+                  {/if}
+                {/snippet}
+              </Tip>
+              {#if card.tech}
+                {@render pills(card.tech)}
+                {#if mart.unlocked}
+                  <button
+                    type="button"
+                    class="tiny"
+                    class:on={card.tech.drilled}
+                    aria-pressed={card.tech.drilled}
+                    aria-label="Toggle drilling"
+                    title={card.tech.drilled ? 'Drilling: banking reps' : 'Not drilled: reps do not count'}
+                    onclick={() => send(toggleDrill({ technique: card.tech!.id }))}>🏋️</button
+                  >
+                {/if}
+              {:else if card.spell && card.spell.utilityKind}
+                <!-- A working that lands on you can be fired with no fight on. -->
+                <button
+                  type="button"
+                  class="tiny"
+                  disabled={card.spell.utility !== null}
+                  aria-label="Cast on yourself now"
+                  title={card.spell.utility ?? `Cast ${card.spell.name} on yourself now`}
+                  onclick={() => send(castUtility({ uid: card.spell!.uid }))}>{card.spell.utilityWait > 0 ? '⏳' : '✨'}</button
+                >
+              {/if}
+            </div>
+            <div class="line2 small">
+              <span class="mark dim">{card.mark}{card.cost ? ` ${card.cost}` : ''}</span>
+              <span class="when dim" class:primed={status?.kind === 'primed'}>
+                {card.blocked && !off ? card.blocked : whenText(status, cd, off, card.cooldown, undefined, posIcon)}
+              </span>
+            </div>
+          </div>
+        </li>
+      {/each}
+    </ol>
+  {/if}
+
+  <!-- Buffs on you in this fight. One line, always there. -->
+  <p class="small buffs" data-testid="fight-buffs">
+    {#each fight.buffs as buff, i (i)}<span class="buff">▲ {buff.name} ({ticksText(buff.ticksLeft)})</span>{/each}
+  </p>
+</section>
+
+<style>
+  .card {
+    min-width: 0;
+    padding: var(--space-3);
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: var(--text-lg);
+  }
+
+  .slots {
+    margin-left: auto;
+  }
+
+  .full {
+    color: var(--color-danger);
+  }
+
+  .over {
+    margin: 0 0 var(--space-2);
+    color: var(--color-warn);
+  }
+
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .active {
+    display: flex;
+    align-items: stretch;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    cursor: grab;
+  }
+
+  /* A technique enters on its entry colour and leaves on its exit colour. */
+  .active.flowtint {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--from) 15%, var(--color-surface-raised)),
+      var(--color-surface-raised) 34%,
+      var(--color-surface-raised) 66%,
+      color-mix(in srgb, var(--to) 15%, var(--color-surface-raised))
+    );
+  }
+
+  .active.ready {
+    border-color: color-mix(in srgb, var(--color-ok) 60%, transparent);
+  }
+
+  .active.off {
+    opacity: 0.55;
+  }
+
+  .active.dragging {
+    opacity: 0.4;
+  }
+
+  .active.drop-before {
+    box-shadow: 0 -3px 0 0 var(--color-accent);
+  }
+
+  .gutter {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .rank {
+    display: inline-block;
+    width: 1.4rem;
+    color: var(--color-text-dim);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .rank.skipped {
+    opacity: 0.5;
+  }
+
+  .step,
+  .tiny {
+    min-width: 1.6rem;
+    padding: 0 4px;
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  .step:disabled,
+  .tiny:disabled {
+    cursor: default;
+    opacity: 0.4;
+  }
+
+  .tiny.on {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 20%, var(--color-surface));
+  }
+
+  .body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .line1 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .name {
+    display: inline-flex;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .nm {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .flow {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    margin-left: auto;
+    font-size: var(--text-sm);
+  }
+
+  .pill {
+    padding: 0 5px;
+    border: 1px solid color-mix(in srgb, var(--pc) 70%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--pc) 18%, transparent);
+  }
+
+  .line2 {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    height: 1.3em;
+    overflow: hidden;
+  }
+
+  .when {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .when.primed {
+    color: var(--color-warn);
+  }
+
+  .buffs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    height: 1.4em;
+    margin: var(--space-2) 0 0;
+    overflow: hidden;
+  }
+
+  .buff {
+    color: var(--color-ok);
+  }
+
+  .dim {
+    color: var(--color-text-dim);
+  }
+
+  .small {
+    font-size: var(--text-sm);
+  }
+
+  .tip-line {
+    font-size: var(--text-sm);
+  }
+
+  .tip-line.base {
+    font-weight: 600;
+  }
+
+  .tip-line.sub {
+    margin-top: 2px;
+    color: var(--color-text-dim);
+  }
+
+  .tip-line.total {
+    margin-top: 2px;
+    font-weight: 600;
+  }
+</style>

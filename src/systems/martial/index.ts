@@ -109,6 +109,7 @@ import {
   type RuneTechniqueMod,
 } from './ladder';
 import { migrations } from './migrations';
+import { moveText } from './moveText';
 
 export * from './defs';
 export * from './ladder';
@@ -1048,6 +1049,10 @@ export interface TechniqueRow {
   path: string | null;
   /** Why it is or is not about to fire, as one "Label: fact" line. */
   status: string;
+  /** The same status as data, for the Combat panel's card (UI port U4). */
+  state: TechniqueStatus;
+  /** The move in words (the old `techniqueMoveText`), for the Combat panel's card. */
+  move: string;
 }
 
 /** A status as one line. */
@@ -1087,7 +1092,12 @@ export interface LessonRow {
 export interface MartialView {
   known: TechniqueRow[];
   slots: { used: number; cap: number; drilled: number; drillCap: number };
-  positions: { id: string; name: string; icon: string; color: string; incomingMult: number | null; dodgeMult: number | null }[];
+  positions: { id: string; name: string; icon: string; color: string; desc: string; incomingMult: number | null; dodgeMult: number | null }[];
+  /** The blade a technique dropped (`grounded`) or left in a target (`impaled`) in this fight, by name; null with none. */
+  grounded: string | null;
+  impaled: string | null;
+  /** Grimoire uid of the working held in the spell-ready seat, or null. */
+  readied: number | null;
   edges: PositionEdge[];
   lessons: LessonRow[];
   unlocked: boolean;
@@ -1099,6 +1109,7 @@ function rowOf(ctx: ActionCtx, m: MState, c: CState, def: TechniqueDef, runes: r
   const held = m.techniques[def.id];
   const move = moveOf(def, held, runes);
   const tier = masteryTier(held);
+  const state = techniqueStatus(ctx, def);
   return {
     id: def.id,
     name: displayName(def, held, runes),
@@ -1121,7 +1132,9 @@ function rowOf(ctx: ActionCtx, m: MState, c: CState, def: TechniqueDef, runes: r
       ? forkOptions(def, held, runes).map((f) => ({ id: f.id, name: f.name, icon: f.icon, desc: f.desc ?? '' }))
       : [],
     path: chosenFork(held)?.name ?? null,
-    status: statusText(techniqueStatus(ctx, def)),
+    status: statusText(state),
+    state,
+    move: moveText(move),
   };
 }
 
@@ -1352,9 +1365,13 @@ const martial: SystemDef<MartialState, MartialView> = defineSystem<MartialState,
         name: p.name,
         icon: p.icon,
         color: p.color,
+        desc: p.desc ?? '',
         incomingMult: p.effects?.incomingMult ?? null,
         dodgeMult: p.effects?.dodgeMult ?? null,
       })),
+      grounded: m.grounded ? (itemDefOf(m.grounded)?.name ?? 'weapon') : null,
+      impaled: m.impaled ? (itemDefOf(m.impaled)?.name ?? 'weapon') : null,
+      readied: m.readiedSpell,
       edges: positionGraph(m, known, runes),
       lessons,
       unlocked: counterValue(ctx.read(counters), MARTIAL_UNLOCK) >= 1,

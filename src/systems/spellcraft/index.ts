@@ -27,6 +27,7 @@ import {
   utilityCooldown,
 } from './book';
 import { resolveSpellFor } from './cast';
+import { specLines, targetText } from './lines';
 import textData from './content/spellcraft_text.json';
 import { migrations } from './migrations';
 import { addSpell, noteCasting, noteMiracle, type SpellcraftState } from './state';
@@ -76,6 +77,13 @@ export interface BookEntryView {
   utility: string | null;
   /** Whether it is the kind of working that can be cast with no fight on. */
   utilityKind: boolean;
+  /** For the Combat panel's card (UI port U4): the other pools a cast spends, whether it waits for an enemy's casting, what it does, its lines and its target. */
+  focusCost: number;
+  staminaCost: number;
+  counter: boolean;
+  desc: string;
+  lines: string[];
+  target: string;
 }
 
 export interface SpellcraftView {
@@ -229,6 +237,12 @@ const spellcraft = defineSystem<SpellcraftState, SpellcraftView>({
           utilityWait: utilityCooldown(ctx.state, now, spell.uid),
           utility: check.ok ? null : (check.reason ?? 'it cannot be cast now'),
           utilityKind: isUtilityWorking(spec),
+          focusCost: spec.focusCost ?? 0,
+          staminaCost: spec.staminaCost ?? 0,
+          counter: !!spec.counter,
+          desc: spec.desc ?? '',
+          lines: specLines(spec),
+          target: targetText(spec),
         };
       }),
     };

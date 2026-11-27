@@ -334,11 +334,20 @@ the old buff slot did for a spell and for a defensive form.
   `sceneFor` of atlas), the fight budget as pips (`RaidTrack.svelte`, also
   on the Location panel's place line), a monster's portrait from the
   licensed folder (`enemyArtUrl` of `src/ui/licensed.ts`; without the file
-  its glyph, in the same 132 x 92 box), the pure half in `stage.ts` (slot places, the idle line, the raid pips, `StageWatch`: the
-  frame diff that turns two published views into the stage's motion). The stage reads the combat, resources,
-  stats, styles, world, counters and statuses views; the combat view reads
-  neither the clock nor the statuses slice. `EnemyView` carries `tier`,
-  `rarity`, `modifier`, `mana` and `mindMax` for the stage and the foe card.
+  its glyph, in the same 132 x 92 box), the pure half in `stage.ts` (slot
+  places, the idle line, the raid pips, `StageWatch`: the frame diff that
+  turns two published views into the stage's motion). The stage reads the
+  combat, resources, stats, styles, world, counters and statuses views;
+  the combat view reads neither the clock nor the statuses slice.
+  `EnemyView` carries `tier`, `rarity`, `modifier`, `mana` and `mindMax`
+  for the stage and the foe card.
+- Under the stage (UI port U4): the spot's one hunt as a button, the rest
+  rule and Abandon; then the fight feed (`FightFeed.svelte`: newest first,
+  a damage tip on a click, the running and settled affliction runs, Last
+  fight, the notebook) and the old fight summary window
+  (`FightSummary.svelte`, words in `feedText.ts`). The view copies a
+  closed ledger once (`ledgerCopy`, keyed by the ledger object), not on
+  every tick of a fight.
 - The tick reads the player's stat block again after a buff-slot active
   ran: a buff or a new position changes it.
 - `statBlockOf` of `stats` builds the stat ids once, not per block: measured

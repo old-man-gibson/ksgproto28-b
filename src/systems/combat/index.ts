@@ -22,6 +22,7 @@ import {
   on,
   PLAYER,
   skipped,
+  type Ctx,
   type DeepReadonly,
   type Json,
   type StatDef,
@@ -50,6 +51,7 @@ import type { ActionCtx } from './actions';
 import type { TypedSlice } from './damage';
 import {
   abandonCombat,
+  activeRotation,
   addBuff as pushBuff,
   abilityStrike,
   attackRetaliation,
@@ -323,6 +325,22 @@ export interface CombatView {
   /** Kept fights, newest first. `worst`: the label of the source that hurt most, null when nothing did. */
   notebook: { id: number; keptAt: number; outcome: string; foes: string; worst: string | null; ledger: FightLedger }[];
   rotation: string[];
+  /** The player's position in the open fight, null with none. */
+  position: string | null;
+  /** Momentum built in the open fight (Quick, a ramping school), 0 with none. */
+  momentum: number;
+  /** Buffs on the player in the open fight, with the ticks they have left. */
+  buffs: { name: string; ticksLeft: number }[];
+  /**
+   * The player's actives in the order they are tried (`activeRotation`): the
+   * explicit order, then each kind's known ids. The Combat panel's Active
+   * Skills list; each owning system's view says what an id is.
+   */
+  actives: string[];
+  /** Ticks left on a rotation id's clock in the open fight. */
+  cooldowns: Record<string, number>;
+  /** The player's own triggers, by rotation id. */
+  triggers: Record<string, SkillTrigger>;
 }
 
 const copy = <T>(value: DeepReadonly<T>): T => cloneJson(value as Json) as T;
@@ -685,6 +703,13 @@ const combat = defineSystem<CombatState, CombatView>({
         ledger: ledgerCopy(entry.ledger),
       })),
       rotation: [...state.rotation],
+      position: fight ? fight.position : null,
+      momentum: fight?.momentum ?? 0,
+      buffs: fight ? fight.buffs.map((b) => ({ name: b.name, ticksLeft: b.ticksLeft })) : [],
+      // The kinds read the slices they own (known techniques, prepared spells).
+      actives: activeRotation(ctx as unknown as Ctx<CombatState>, state.rotation),
+      cooldowns: fight ? { ...fight.cooldowns } : {},
+      triggers: copy<Record<string, SkillTrigger>>(state.triggers),
     };
   },
 });

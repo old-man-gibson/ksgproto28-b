@@ -3,7 +3,9 @@
   import { send, viewOf } from '../../ui/game.svelte';
   import { MONSTER_LIST } from '../monsters';
   import world, { selectActivity, soleCombatActivity, SPOTS } from '../world';
+  import ActiveSkills from './ActiveSkills.svelte';
   import BattleStage from './BattleStage.svelte';
+  import CombatStyle from './CombatStyle.svelte';
   import FightFeed from './FightFeed.svelte';
   import combat, { hunt, setHuntRest, stopHunt, type EncounterSite } from './index';
 
@@ -114,6 +116,14 @@
 
   <p class="status" role="status" data-testid="combat-status">{status}</p>
 
+  <!-- The stance and the actives side by side; they stack on a narrow panel (the panel's width, not the window's). -->
+  <div class="loadout-box">
+    <div class="loadout">
+      <CombatStyle />
+      <ActiveSkills />
+    </div>
+  </div>
+
   <FightFeed />
 
   {#if DEV}
@@ -150,6 +160,23 @@
     border: var(--border);
     border-radius: var(--radius);
     background: var(--color-surface);
+  }
+
+  .loadout-box {
+    container-type: inline-size;
+  }
+
+  .loadout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: start;
+  }
+
+  @container (max-width: 640px) {
+    .loadout {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   /* The rest rule, a slim row under the stage it governs. */
