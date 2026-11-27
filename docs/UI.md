@@ -104,6 +104,9 @@ screenshots.
   of the old Combat panel. Rebuild Combat panel 409 lines, old 2,059.
 - Old sources: `panels/CombatPanel.svelte` 2059, `lib/BattleStage.svelte`
   787, `lib/SceneBackdrop.svelte` 336, `lib/RaidTrack.svelte` 86.
+- Left from U0, also in U4: the defeat dialog says "Cause: the fight"
+  (match the old build's cause line); identical log lines in a row are not
+  merged (match the old log's rule).
 
 ### U5 Character and gear panels
 
@@ -115,6 +118,9 @@ screenshots.
   `lib/CollectionSection.svelte` 391, `panels/BestiaryPanel.svelte` 874.
 - Todos: `runecarving.test.ts:738` (statTipLines), `items.test.ts:480`
   (spare marks).
+- Left from U2 and U3, also in U5: the stat breakdown lines on the left
+  rail's resource cards; one attribute chip in the left rail shows a cut
+  label ("DO… 240").
 
 ### U6 Magic and martial panels
 
@@ -133,6 +139,7 @@ screenshots.
 - Old sources: `panels/BenchPanel.svelte` 1477, `HeatTrack.svelte` 562,
   `lib/CookBook.svelte` 178, `panels/ChromosomePanel.svelte` 1104,
   `lib/EntryConfigModal.svelte` 369, `TagPicker.svelte` 175.
+- Left from U0, also in U7: the cooking `tierColour` token bug.
 
 ### U8 Tutorial focus
 
@@ -141,6 +148,8 @@ screenshots.
   controls. The rebuild has the tutorial card only.
 - Old sources: `TutorialCard.svelte` 311, `lib/tutorialFocus.ts` 105.
 - Todos: `tutorial.test.ts:300-302`, `313`.
+- Left from U2 and U3, also in U8: on floor 0 the old tutorial hid the
+  attribute chips and the bonus (double speed) control.
 
 ### U9 Themes
 
@@ -150,6 +159,7 @@ screenshots.
   parchment themes stay.
 - Old sources: `lib/theme.ts` 89, `src/themes/gothic.css`,
   `src/themes/cues.css`.
+- Left from U0, also in U9: Iron Threshold's moon discs draw dark on dark.
 
 ### U10 Phone, tablet and Android
 
@@ -166,6 +176,9 @@ screenshots.
 - The old debug panel's tools (state seeding, jumps). The rebuild has a dev
   log only.
 - Old source: `panels/DebugPanel.svelte` 785.
+- Left from U3, also in U11: the old `msToTime` has four copies
+  (`src/ui/format.ts`, `atlas/stops.ts` `waitText`, `ticksToTime` in the
+  facet and training systems); keep one.
 
 ## 3. How a port is checked
 
