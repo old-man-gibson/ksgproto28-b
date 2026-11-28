@@ -1484,7 +1484,13 @@ describe('the Active arm reaches the ability', () => {
 
 describe('the body’s blow in the fight (UI port U5c)', () => {
   const attrsOf = (g: Kernel) => slice<AttributesState>(g, 'attributes').attrs;
-  const bites = (g: Kernel) => feedOf(g).filter((l) => l.text.includes('Troll Bite hits')).length;
+  /** Every line of this fight: the transcript keeps them all, the feed only the newest. */
+  const fightLines = (g: Kernel): string[] => {
+    const lg = slice<LogState>(g, 'log');
+    return (lg.transcript ?? lg.combatFeed).map((l) => l.text);
+  };
+  const bites = (g: Kernel) => fightLines(g).filter((t) => t.includes('Troll Bite hits')).length;
+  const dodged = (g: Kernel) => fightLines(g).filter((t) => t.includes('evades your attack')).length;
 
   // Old `combat.ts` 4312: the magnet read a working's strike type, else the
   // swing's (`playerDamageType`), so the body's own blow met it with the
@@ -1511,7 +1517,37 @@ describe('the body’s blow in the fight (UI port U5c)', () => {
     patch(g, (s) => void (s.resources.values.hp = 1e6));
     for (let i = 0; i < 500; i++) g.tick();
     expect(bites(g)).toBeGreaterThan(1);
-    expect(feedOf(g).filter((l) => l.text.includes('evades your attack'))).toEqual([]);
+    expect(dodged(g)).toBe(0);
+  });
+
+  // The other way round: a Storm Edge in the Active arm makes Troll Bite
+  // lightning while the sword swings slashing; the magnet reads slashing, so
+  // the foe at the dodge cap still dodges bites. Every bar fill is a bite.
+  it('a lightning Troll Bite with a slashing swing is dodged by a magnetized foe at the dodge cap', () => {
+    const g = fresh(5);
+    setChromosome(g, chromo({ main: gene('troll'), placed: { f: gene('storm_edge') } }));
+    equip(g, giveItem(g, 'iron_sword').uid);
+    expect(run(g, (ctx) => playerDamageType(ctx))).toBe('slashing');
+    expect(geneAbility(chromosomeOf(g))!.spec.damageType).toBe('lightning');
+    const [foe] = stage(g, [{ monsterId: 'goblin', level: 1 }]);
+    setMods(
+      g,
+      [
+        { stat: 'stats/maxHp', kind: 'add', value: 1e9 },
+        { stat: 'stats/dodge', kind: 'add', value: 5 },
+      ],
+      foe.entity,
+    );
+    patchFight(g, (state) => void (state.fight!.enemies[0]!.hp = 1e9));
+    ask(g, applyStatus, { entity: foe.entity, app: { id: 'magnetized', intensity: 1, duration: 'permanent' } });
+    setMods(g, [{ stat: 'stats/maxHp', kind: 'add', value: 1e6 }]);
+    patch(g, (s) => void (s.resources.values.hp = 1e6));
+    for (let i = 0; i < 300; i++) {
+      if (combatOf(g).fight?.cooldowns[GENE_ACTIVE]) patchFight(g, (state) => void (state.fight!.cooldowns[GENE_ACTIVE] = 0));
+      g.tick();
+    }
+    expect(bites(g)).toBeGreaterThan(0);
+    expect(dodged(g)).toBeGreaterThan(0);
   });
 
   // Old `combat.ts` 4474: the gene branch granted CON 3 while pricing the
