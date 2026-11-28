@@ -752,10 +752,13 @@
     opacity: 1;
   }
 
+  /* A move's stroke, wide and unpainted, over the visible one: the hit area. */
   .edge-hit {
     fill: none;
     stroke: transparent;
-    stroke-width: 14;
+    stroke-width: 22;
+    stroke-linecap: round;
+    pointer-events: stroke;
     cursor: pointer;
   }
 
@@ -769,6 +772,7 @@
 
   .chip-hit {
     fill: transparent;
+    cursor: pointer;
   }
 
   .chip {
