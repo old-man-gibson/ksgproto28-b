@@ -207,6 +207,7 @@ the school levels).
 
 ### Panel
 
+Replaced in UI port U6 (section "UI port U6"). As built in step 3:
 `martial/panel.ts`: four blocks with reserved heights. Stance (the slot row,
 the exertion switch); slots (`n / cap`, slotted list with drill toggles and
 bench buttons, the bench); the plan (the rotation order of techniques, the
@@ -299,10 +300,8 @@ readied spell".
 - Drill manuals and study cards (`ConsumableSpec.teachesTechnique`): the
   consumables port; `martial/learn` is their door, and the reach rule of
   `lessonState` is the gate they read.
-- The planner's ring drawing, the weapon-family lens, drag reordering and
-  the per-entry configuration window: UI step. `positionGraph`,
-  `techniquesForFamilies`, `WEAPON_FAMILIES` and `techniqueStatus` are
-  ported and tested.
+- The per-entry configuration window (the planner's ⚙ and its double
+  click): UI port U7. The ring, the lens and the drag are UI port U6's.
 - The picker of trigger subjects (UI step); `visibleTechniqueSubjects`
   states which `technique.<id>` subjects it may offer.
 - `faces_of_threshold` and `a_taste_of_everything`: they need all six system
@@ -504,3 +503,36 @@ as the old run's new state did.
   view built on every tick hands out the same arrays.
 - Tests: `tests/loadouts.test.ts` (the old "loadouts" cases of
   `tests/triggers.test.ts`), the slot trim in `tests/martial.test.ts`.
+
+The panels (UI port U6), placed as the old build placed them:
+
+- `MartialPlanner.svelte`, the old `MartialPlanner.svelte`, on the Combat
+  panel under the Active Skills list, shown once the martial shutter is
+  open, folded at page load (`plannerPrefs.svelte.ts`: the old
+  `ui.plannerOpen` and `ui.plannerFamilies`, kept while the page lives).
+  The ring of known positions (the five universal ones on fixed seats),
+  every technique of the pool an edge (the view's `edges` for a known one,
+  the declared entries and exit for an unknown one), loops, parallel lanes,
+  gradients, the reflex orbit, the planned, benched and not yet learned
+  strokes; the weapon groups as a lens with each group's roster (+ Add,
+  "in plan", the unlock terms of an unknown move), "What I'm holding" (the
+  worn pieces' tags, "unarmed" without a weapon), Clear; a click holds a
+  move or a position (the entry pulses in, the exit out, the caption says
+  it); the plan list in rotation order with its slots, a drag writes the
+  whole order (`combat/set-rotation`, as the Active Skills list), ✕ benches.
+  Not ported: the ⚙ and the double click (U7), the finger's grip and arrows
+  (U10), the hover that showed a move (a click holds it).
+- `LoadoutsRow.svelte`, the old loadouts row, in the Active Skills list
+  under its head: a chip per plan (apply, ✕ delete), the name box, Save
+  current; shown once the martial shutter is open.
+- `MartialPanel.svelte`: the lessons of the teachers at the player's spot,
+  each as the old Location panel's row (a technique's declared positions,
+  its description, "Needs <terms>" and "Needs a technique that leads into
+  <position> first" while held, Refine for a rough form; a school's
+  stance), with the view's `LessonRow` fields `desc`, `from`, `to`,
+  `requires`, `requiresMet`, `missing`, `refine`. The step 3 blocks left:
+  the stance (the Combat panel's style block has it), the technique slots
+  with their drills, bench switches and forks (the Skills panel and the
+  Active Skills cards), the positions (the style block's strip and the
+  planner), the edge list (the planner), the sheathe row (the style block's
+  concealment).

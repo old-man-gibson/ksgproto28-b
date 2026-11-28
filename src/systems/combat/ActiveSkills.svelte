@@ -4,6 +4,7 @@
   import facet from '../facet';
   import { fmt, pct } from '../items/format';
   import martial, { BASE_TECHNIQUE_SLOTS, MAX_DRILLED, toggleDrill, type TechniqueRow } from '../martial';
+  import LoadoutsRow from '../martial/LoadoutsRow.svelte';
   import mutagens, { expressedGene, geneAbility, priceGeneAbility, type Chromosome } from '../mutagens';
   import spellcraft, { castUtility, resolveSpell, type BookEntryView } from '../spellcraft';
   import { spellCardLines, targetLabel } from '../../ui/spellLines';
@@ -23,8 +24,9 @@
    * view (`actives`); each owning system's view says what an id is.
    *
    * Not here: the window that sets when a card fires (the old
-   * `EntryConfigModal`, port U7), loadouts (U6), the finger's pick-and-place
-   * path (the phone, U10).
+   * `EntryConfigModal`, port U7), the finger's pick-and-place path (the
+   * phone, U10). The loadouts row under the head is martial's
+   * (`LoadoutsRow.svelte`, UI port U6).
    */
   const fight = $derived(viewOf(combat));
   const mart = $derived(viewOf(martial));
@@ -161,6 +163,7 @@
           <div class="tip-line line">Details: click a card's name.</div>
           {#if mart.unlocked}
             <div class="tip-line line">Drill: the 🏋️ button on a technique card. Only drilled techniques bank reps.</div>
+            <div class="tip-line line">Bench: benched techniques are listed under their skill in the Skills panel.</div>
           {/if}
           {#if mart.known.length > 0}{@render slotLines()}{/if}
         {/snippet}
@@ -181,8 +184,10 @@
     <p class="dim small">No active skills learned yet. They manifest as you fight.</p>
   {:else}
     {#if slotsFull && mart.known.length > mart.slots.used}
-      <p class="small over">Over the slots: extra techniques wait on the bench (Martial panel).</p>
+      <p class="small over">Over the slots: extra techniques wait on the bench (Skills panel).</p>
     {/if}
+    <!-- Loadouts: a whole fighting identity under one name. Applying one grants nothing. -->
+    <LoadoutsRow />
     <ol class="list" ondragover={(e) => e.preventDefault()} ondrop={() => onDrop(null)} data-testid="active-skills">
       {#each cards as card, rank (card.id)}
         {@const trigger = fight.triggers[card.id]}

@@ -58,6 +58,7 @@ import combat, {
 import counters, { conditionsMet, counterChanged, counterValue, setCounter, type Condition } from '../counters';
 import items, {
   canEquip,
+  condsText,
   equipNow,
   giveBack,
   itemDefOf,
@@ -1161,6 +1162,18 @@ export interface LessonRow {
   name: string;
   icon: string;
   state: LessonState;
+  /** A technique's description (UI port U6, the old lesson row). */
+  desc: string;
+  /** A technique's declared entries and exit, as the old row printed them; null for a school. */
+  from: string[] | 'any' | null;
+  to: string | null;
+  /** The lesson's requirements in words, '' with none, and whether they hold now. */
+  requires: string;
+  requiresMet: boolean;
+  /** A held technique's entries that nothing known leads into. */
+  missing: string[];
+  /** The technique is known in its rough form: the lesson refines it. */
+  refine: boolean;
 }
 
 export interface MartialView {
@@ -1507,11 +1520,15 @@ const martial: SystemDef<MartialState, MartialView> = defineSystem<MartialState,
     const known = knownTechniques(m);
     const spot = ctx.read(world).spot;
     const lessons: LessonRow[] = [];
+    let reach: ReadonlySet<string> | null = null;
     for (const t of Object.values(TEACHERS)) {
       if (NPCS[t.id]?.spotId !== spot) continue;
       for (const lesson of t.lessons) {
         const def = lesson.technique ? TECHNIQUES[lesson.technique] : undefined;
         const skill = lesson.school ? SKILLS[lesson.school] : undefined;
+        const state = lessonState(ctx, lesson);
+        const requires = (lesson.requires ?? []) as Condition[];
+        reach ??= def && state === 'held' ? reachablePositions(m, runes) : null;
         lessons.push({
           npc: t.id,
           npcName: NPCS[t.id].name,
@@ -1519,7 +1536,14 @@ const martial: SystemDef<MartialState, MartialView> = defineSystem<MartialState,
           school: lesson.school ?? null,
           name: def?.name ?? skill?.name ?? '',
           icon: def?.icon ?? skill?.icon ?? '',
-          state: lessonState(ctx, lesson),
+          state,
+          desc: def?.desc ?? '',
+          from: def ? declaredPositions(def) : null,
+          to: def?.to ?? null,
+          requires: requires.length ? condsText(requires) : '',
+          requiresMet: !requires.length || conditionsMet(conditionReader(ctx), requires),
+          missing: def && state === 'held' && reach ? unreachedEntries(m, def, reach) : [],
+          refine: !!def && m.techniques[def.id]?.form === 'rough',
         });
       }
     }

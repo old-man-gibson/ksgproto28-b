@@ -1,6 +1,8 @@
 <script lang="ts">
   import Button from '../../ui/components/Button.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
+  import martial from '../martial';
+  import MartialPlanner from '../martial/MartialPlanner.svelte';
   import { MONSTER_LIST } from '../monsters';
   import world, { selectActivity, soleCombatActivity, SPOTS } from '../world';
   import ActiveSkills from './ActiveSkills.svelte';
@@ -16,6 +18,8 @@
   // fixed heights whether a fight is open or not.
   const view = $derived(viewOf(combat));
   const place = $derived(viewOf(world));
+  /** The position planner shows once the martial shutter is open, as the old. */
+  const martialOpen = $derived(viewOf(martial).unlocked);
 
   /**
    * The spot's one hunt (the old `soleCombatActivity`): the Location panel's
@@ -123,6 +127,9 @@
       <ActiveSkills />
     </div>
   </div>
+
+  <!-- The same plan, arranged on the position graph instead of in a list. Folded by default: the list above is the working surface. -->
+  {#if martialOpen}<MartialPlanner />{/if}
 
   <FightFeed />
 
