@@ -135,8 +135,15 @@
     min-width: 0;
   }
 
-  .act {
+  /* The action slot has one width, button or "✓ learned": a lesson taught moves nothing in its row. */
+  .act,
+  .met {
     flex: none;
+    width: 6.5rem;
+    text-align: center;
+  }
+
+  .act {
     min-height: var(--tap);
     padding: 0 var(--space-4);
     border: var(--border);
@@ -153,7 +160,6 @@
   }
 
   .met {
-    flex: none;
     color: var(--color-ok);
   }
 
