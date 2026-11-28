@@ -18,11 +18,13 @@
     item: DeepReadonly<ItemRow>;
     worn?: SlotId | null;
     runesOpen: boolean;
+    /** The worn slot is a grip the mind holds: the line that says so (`floatingWornLine`). UI port U5b. */
+    floating?: string | null;
     /** Why the last socket action was refused. */
     onreason?: (reason: string | null) => void;
   }
 
-  let { item, worn = null, runesOpen, onreason }: Props = $props();
+  let { item, worn = null, runesOpen, floating = null, onreason }: Props = $props();
 
   const def = $derived(itemDefOf(item));
   const context = $derived(def ? runeContextFor(def.slot) : 'armor');
@@ -44,6 +46,7 @@
       {WIELD_NAMES[wieldOf(def)]}{wieldOf(def) === 'two_handed' ? ' — fills both hands' : ''}
       {#if worn && wieldNote(def, worn)}<span class="misfit">· {wieldNote(def, worn)}</span>{/if}
     </div>
+    {#if floating}<div class="wield floating" data-testid="floating-line">{floating}</div>{/if}
   {/if}
   {#if def.mainHand}<div class="mod hand">🤜 Main hand — {def.mainHand.desc}</div>{/if}
   {#if def.offHand}<div class="mod hand">🤛 Off hand — {def.offHand.desc}</div>{/if}
@@ -102,6 +105,10 @@
 
   .misfit {
     color: var(--color-danger);
+  }
+
+  .wield.floating {
+    color: var(--color-accent);
   }
 
   .section {

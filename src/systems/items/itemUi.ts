@@ -6,6 +6,7 @@
  */
 import type { DeepReadonly } from '../../kernel';
 import { RARITIES } from '../monsters';
+import { runeSlotLine } from './compare';
 import { itemDefOf, SLOT_NAMES, type SlotId } from './defs';
 import type { EquipOption, ItemRow } from './index';
 import { wieldScale } from './wield';
@@ -58,9 +59,37 @@ export function handName(slot: SlotId): string {
   return slot === 'weapon' ? 'main hand' : slot === 'offhand' ? 'off hand' : SLOT_NAMES[slot];
 }
 
+/** The mark of an empty grip the mind holds; `FLOATING_SLOT_ART` is its art (UI port U5b). */
+export const FLOATING_ICON = '🌀';
+
+/**
+ * What an empty grip the mind holds is, with the grip (`telekineticGrip`):
+ * the old empty slot's card line.
+ */
+export function floatingSlotLine(grip: number): string {
+  return `🌀 Floating weapon slot — a weapon here attacks on its own timer, and your action bar is free for something else. Wisdom sets the multiplier: ×${grip.toFixed(2)} on what it lands.`;
+}
+
+/** What a piece in a grip the mind holds does: the old item window's line. */
+export function floatingWornLine(grip: number): string {
+  return `🌀 Not held — it hangs in the air and strikes on its own. No guard, no footwork, no riposte; it rolls to hit, and its own edge, enchant and runes are what land, amplified ×${grip.toFixed(2)} by the mind holding it (Wisdom).`;
+}
+
 /** The row's option for a slot: where it may go, the fit note and the comparison with the worn piece. */
 export function optionFor(item: Row, slot: SlotId): DeepReadonly<EquipOption> | undefined {
   return item.options.find((o) => o.slot === slot);
+}
+
+type Comparison = NonNullable<DeepReadonly<EquipOption>['compare']>;
+
+/**
+ * A comparison's lines as the panels list them: the view's, then the rune
+ * slot difference while runecarving is open (`compareToWorn`'s last line;
+ * the view leaves it to the reader, UI port U5b).
+ */
+export function compareLines(cmp: Comparison, item: Pick<Row, 'slots'>, worn: Pick<Row, 'slots'> | null, runesOpen: boolean): Comparison['lines'] {
+  const line = runesOpen && worn ? runeSlotLine(item, worn) : null;
+  return line ? [...cmp.lines, line] : cmp.lines;
 }
 
 /** "Sturdy Leather Vest ×2 · 4 slots", with the hand fit note when the hand is not its own. */

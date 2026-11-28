@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Command, DeepReadonly } from '../../kernel';
   import Button from '../../ui/components/Button.svelte';
-  import type { ItemRow } from '../items';
+  import { itemFacts, type ItemRow } from '../items';
   import type { FestivalStashView, StashAction } from './index';
 
   /**
@@ -15,10 +15,12 @@
   interface Props {
     stash: DeepReadonly<FestivalStashView>;
     kept: readonly DeepReadonly<ItemRow>[];
+    /** Rune slots are among a kept item's facts while runecarving is open. */
+    runesOpen: boolean;
     onSend: (command: DeepReadonly<Command>) => void;
   }
 
-  let { stash, kept, onSend }: Props = $props();
+  let { stash, kept, runesOpen, onSend }: Props = $props();
 
   const press = (a: DeepReadonly<StashAction>) => onSend(a.command);
 </script>
@@ -65,7 +67,7 @@
         <div class="what">
           <p class="line"><strong>{item.icon} {item.name}</strong></p>
           <!-- A kept item's facts never change in place: they wrap. -->
-          {#each item.facts as f (f.label + f.fact)}
+          {#each itemFacts(item, runesOpen) as f (f.label + f.fact)}
             <p class="fact dim">{f.label ? `${f.label}: ` : ''}{f.fact}</p>
           {/each}
         </div>

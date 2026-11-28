@@ -8,8 +8,11 @@ import { itemName, type ItemInstance, type SlotId } from './defs';
 import type { ItemsView } from './index';
 import type { SpareInput, SpareItem } from './spares';
 
-/** `findSpares`' input from the views. The rebuild has no Loadouts (U6): no item is named. */
-export function spareInputOf(view: DeepReadonly<ItemsView>, sheathed: DeepReadonly<ItemInstance> | null): SpareInput {
+/**
+ * `findSpares`' input from the views. The rebuild has no Loadouts (U6): no
+ * item is named. `runesOpen` is the counters view's flag (`runesOpenIn`).
+ */
+export function spareInputOf(view: DeepReadonly<ItemsView>, sheathed: DeepReadonly<ItemInstance> | null, runesOpen: boolean): SpareInput {
   const worn: Partial<Record<SlotId, SpareItem>> = {};
   const lent = new Set<number>();
   for (const row of view.slots) {
@@ -18,7 +21,7 @@ export function spareInputOf(view: DeepReadonly<ItemsView>, sheathed: DeepReadon
     if (row.item.lent) lent.add(row.item.uid);
   }
   for (const row of view.inventory) if (row.lent) lent.add(row.uid);
-  return { pack: view.inventory, worn, sheathed, grants: new Set(view.grants), runesOpen: view.runesOpen, lent };
+  return { pack: view.inventory, worn, sheathed, grants: new Set(view.grants), runesOpen, lent };
 }
 
 /** Why a spare is spare, naming the item that beats it. The rune clauses hold while runecarving is open. */

@@ -4,6 +4,7 @@
   import Tip from '../../ui/components/Tip.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
   import { packPrefs, setSpareView } from '../../ui/packPrefs.svelte';
+  import counters from '../counters';
   import martial from '../martial';
   import { RARITIES } from '../monsters';
   import items, {
@@ -20,6 +21,7 @@
     itemRarity,
     rarityAtMost,
     RARITY_IDS,
+    runesOpenIn,
     sellItems,
     SLOT_NAMES,
     SORT_LABELS,
@@ -36,7 +38,7 @@
   import ItemCell from './ItemCell.svelte';
   import ItemDetail from './ItemDetail.svelte';
   import ItemTitle from './ItemTitle.svelte';
-  import { fitNote, handName, optionFor, slotText } from './itemUi';
+  import { compareLines, fitNote, handName, optionFor, slotText } from './itemUi';
   import { spareInputOf, spareLine, spareNote } from './spareMarks';
 
   /**
@@ -59,13 +61,15 @@
   type Row = DeepReadonly<ItemRow>;
 
   const view = $derived(viewOf(items));
+  /** Rune slots show while runecarving is open: the counters view's flag (the items view does not carry it). */
+  const runesOpen = $derived(runesOpenIn(viewOf(counters)));
   const stacks = $derived(arrangeInventory(view.inventory, packPrefs.sort, packPrefs.group));
   /** The same object while the blade is unchanged (the martial view keeps it): the marks rerun with the pack, not with every tick. */
   const sheathed = $derived(viewOf(martial).sheathedItem);
 
   // ---- spare marks ----
 
-  const spareMap = $derived(findSpares(spareInputOf(view, sheathed)));
+  const spareMap = $derived(findSpares(spareInputOf(view, sheathed, runesOpen)));
   const tally = $derived(tallySpares(stacks, spareMap));
   const spareItems = $derived(spareLot(view.inventory, spareMap));
   const spareValue = $derived(spareItems.reduce((sum, i) => sum + i.sell, 0));
@@ -235,8 +239,8 @@
     <div class="win-section dim">Slot empty: equips into {SLOT_NAMES[slot]}.</div>
   {:else if cmp}
     <div class="win-section" data-testid="versus-worn">
-      <div class="dim">Worn: {worn.name}{view.runesOpen ? `, ${slotText(worn)}` : ''}</div>
-      {#each cmp.lines as line, i (i)}
+      <div class="dim">Worn: {worn.name}{runesOpen ? `, ${slotText(worn)}` : ''}</div>
+      {#each compareLines(cmp, item, worn, runesOpen) as line, i (i)}
         <div class:better={line.better} class:worse={!line.better}>{line.text}</div>
       {:else}
         <div class="dim">Stats: same as worn</div>
@@ -310,7 +314,7 @@
         locked={!stack.item.canEquip}
         mark={selecting ? stackPicked(stack) : null}
         spareN={spareCount(stack, spareMap)}
-        runesOpen={view.runesOpen}
+        {runesOpen}
         testid="pack-{stack.item.uid}"
         onopen={() => (selecting ? togglePick(stack) : openOf(stack))}
         onact={() => equip(stack)}
@@ -327,13 +331,13 @@
   {@const hands = targets(item)}
   <Modal onclose={() => ((open = null), (armed = null))}>
     {#snippet title()}<ItemTitle {item} count={stack.items.length} />{/snippet}
-    <ItemDetail {item} runesOpen={view.runesOpen} onreason={(r) => (lastReason = r)} />
+    <ItemDetail {item} {runesOpen} onreason={(r) => (lastReason = r)} />
     {#if def}{@render versusWorn(item, def.slot)}{/if}
     {@const spareN = spareCount(stack, spareMap)}
     {@const by = spareN > 0 ? beaterOf(stack) : null}
     {#if by}
       {#if spareN < stack.items.length}<div class="spare-note dim">Kept: {stack.items.length - spareN} of {stack.items.length}, for the hands or a Loadout.</div>{/if}
-      <div class="spare-note dim" data-testid="spare-note">{spareNote(by, view.runesOpen)}</div>
+      <div class="spare-note dim" data-testid="spare-note">{spareNote(by, runesOpen)}</div>
     {/if}
     <div class="win-buttons">
       {#each hands as hand, i (hand)}

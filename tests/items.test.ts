@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Kernel } from '../src/kernel';
 import type { AttributesState } from '../src/systems/attributes';
-import { conditionIssues, conditionMet, setCounter } from '../src/systems/counters';
+import { conditionIssues, conditionMet, setCounter, type CountersState } from '../src/systems/counters';
 import {
   itemValue,
   affixOfId,
@@ -17,12 +17,14 @@ import {
   isConditional,
   ITEM_LIST,
   itemDefOf,
+  itemFacts,
   ITEMS,
   keepMarked,
   lowerIsBetter,
   resolveRune,
   RUNE_LIST,
   runeEffectAt,
+  runesOpenIn,
   sizeRank,
   SLOT_IDS,
   stashItem,
@@ -705,12 +707,16 @@ describe('the items view', () => {
     expect(view(kernel).arms).toBe(4);
   });
 
-  it('a pack row carries its facts, its requirement and where it may go', () => {
+  it('a pack row carries its requirement and where it may go; its facts are read off the row', () => {
     const kernel = makeGame();
     const row = view(kernel).inventory[0];
     expect(row).toMatchObject({ uid: 1, name: 'Rusty Sword', icon: '🗡️', art: 'item_rusty_sword', canEquip: true, requires: '' });
+    // The view carries no facts (UI port U5b): the stash readout builds them from the row.
+    expect('facts' in row).toBe(false);
+    const counts = () => slice<CountersState>(kernel, 'counters');
     // Rune slots are hidden while runecarving is shut.
-    expect(row.facts).toEqual([
+    expect(runesOpenIn(counts())).toBe(false);
+    expect(itemFacts(row, runesOpenIn(counts()))).toEqual([
       { label: 'Slot', fact: 'Weapon' },
       { label: 'Wield', fact: 'One-handed' },
       { label: 'Damage', fact: '+3' },
@@ -723,8 +729,19 @@ describe('the items view', () => {
     ]);
 
     emit(kernel, setCounter, { key: 'flag:unlock_runecarving', value: 1 });
-    expect(view(kernel).runesOpen).toBe(true);
-    expect(view(kernel).inventory[0].facts).toContainEqual({ label: 'Rune slots', fact: '1' });
+    expect(runesOpenIn(counts())).toBe(true);
+    expect(itemFacts(view(kernel).inventory[0], runesOpenIn(counts()))).toContainEqual({ label: 'Rune slots', fact: '1' });
+  });
+
+  it('the items view is not built again for a change of the counters (kernel decision 38)', () => {
+    const kernel = makeGame();
+    const before = view(kernel);
+    emit(kernel, setCounter, { key: 'kills', value: 5 });
+    expect(view(kernel)).toBe(before);
+    // The shutter is read off the counters by the reader, not by the view.
+    emit(kernel, setCounter, { key: 'flag:unlock_runecarving', value: 1 });
+    expect(view(kernel)).toBe(before);
+    expect(kernel.staleViews()).toEqual([]);
   });
 
   it('the value of an item with an affix is shown through the formatter, not as a raw float', () => {
@@ -736,9 +753,9 @@ describe('the items view', () => {
     });
     expect(String(itemValue(item))).toMatch(/\.\d{4,}/);
     const row = view(kernel).inventory.find((r) => r.name === 'Sharp Cloth Tunic')!;
-    expect(row.facts).toContainEqual({ label: 'Value', fact: '7.8' });
+    expect(itemFacts(row, true)).toContainEqual({ label: 'Value', fact: '7.8' });
     for (const r of view(kernel).inventory) {
-      for (const f of r.facts) expect(f.fact, `${r.name} ${f.label}`).not.toMatch(/\.\d{4,}/);
+      for (const f of itemFacts(r, true)) expect(f.fact, `${r.name} ${f.label}`).not.toMatch(/\.\d{4,}/);
     }
   });
 

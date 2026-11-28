@@ -4,15 +4,29 @@
   import Tip from '../../ui/components/Tip.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
   import ArtIcon from '../../ui/icons/ArtIcon.svelte';
-  import { SLOT_ART } from '../../ui/icons/slotArt';
+  import { FLOATING_SLOT_ART, SLOT_ART } from '../../ui/icons/slotArt';
   import { packPrefs } from '../../ui/packPrefs.svelte';
+  import counters from '../counters';
   import martial from '../martial';
-  import items, { allowedSlots, arrangeInventory, equipItem, findSpares, isSpareStack, itemDefOf, unequipSlot, type ItemRow, type SlotId } from './index';
+  import stats from '../stats';
+  import items, {
+    allowedSlots,
+    arrangeInventory,
+    equipItem,
+    findSpares,
+    isSpareStack,
+    itemDefOf,
+    runesOpenIn,
+    telekineticGrip,
+    unequipSlot,
+    type ItemRow,
+    type SlotId,
+  } from './index';
   import { spareInputOf } from './spareMarks';
   import ItemCell from './ItemCell.svelte';
   import ItemDetail from './ItemDetail.svelte';
   import ItemTitle from './ItemTitle.svelte';
-  import { fitNote, handName, SLOT_ICONS } from './itemUi';
+  import { fitNote, FLOATING_ICON, floatingSlotLine, floatingWornLine, handName, SLOT_ICONS } from './itemUi';
   import SlotPicker from './SlotPicker.svelte';
 
   /**
@@ -27,19 +41,25 @@
   type Selection = { kind: 'equipped'; slot: SlotId } | { kind: 'picker'; slot: SlotId };
 
   const view = $derived(viewOf(items));
+  /** Rune slots show while runecarving is open: the counters view's flag (the items view does not carry it). */
+  const runesOpen = $derived(runesOpenIn(viewOf(counters)));
   const stacks = $derived(arrangeInventory(view.inventory, packPrefs.sort, packPrefs.group));
   const sheathed = $derived(viewOf(martial).sheathedItem);
   /** The stacks spare whole, which the slot picker folds away: read while the picker is open only. */
   const spareKeys = $derived.by(() => {
     if (selected?.kind !== 'picker') return new Set<string>();
-    const spare = findSpares(spareInputOf(view, sheathed));
+    const spare = findSpares(spareInputOf(view, sheathed, runesOpen));
     return new Set(stacks.filter((s) => isSpareStack(s, spare)).map((s) => s.key));
   });
 
   let selected = $state<Selection | null>(null);
   let lastReason = $state<string | null>(null);
 
+  /** The mind's grip on a floating weapon, from the formula Wisdom (old `telekineticGrip(gs)`). */
+  const grip = $derived(telekineticGrip(viewOf(stats).formula.wis));
+
   const slotRow = (slot: SlotId) => view.slots.find((s) => s.slot === slot) ?? null;
+  const floats = (slot: SlotId) => slotRow(slot)?.floats ?? false;
   const openRow = $derived(selected?.kind === 'equipped' ? (slotRow(selected.slot)?.item ?? null) : null);
   /** Pack pieces that fit a slot. */
   const fits = (slot: SlotId) => stacks.filter((s) => s.item.options.some((o) => o.slot === slot)).length;
@@ -83,7 +103,7 @@
       {#if row.item}
         <ItemCell
           item={row.item}
-          runesOpen={view.runesOpen}
+          {runesOpen}
           testid="slot-{row.slot}"
           onopen={() => (selected = { kind: 'equipped', slot: row.slot })}
           onact={() => takeOff(row.slot)}
@@ -100,14 +120,21 @@
         </Tip>
       {:else}
         {@const n = fits(row.slot)}
+        <!-- A grip the mind holds: a dotted accent border and the floating mark; its window says what it is. -->
         <button
           type="button"
           class="cell empty"
-          aria-label="{row.name}: empty, {n} piece{n === 1 ? '' : 's'} fit"
+          class:floats={row.floats}
+          aria-label="{row.name}: {row.floats ? 'floating weapon slot, ' : ''}empty, {n} piece{n === 1 ? '' : 's'} fit"
           data-testid="slot-{row.slot}"
           onclick={() => (selected = { kind: 'picker', slot: row.slot })}
         >
-          <span class="icon"><ArtIcon of={{ icon: SLOT_ICONS[row.slot], art: SLOT_ART[row.slot] }} size={32} /></span>
+          <span class="icon">
+            <ArtIcon
+              of={row.floats ? { icon: FLOATING_ICON, art: FLOATING_SLOT_ART } : { icon: SLOT_ICONS[row.slot], art: SLOT_ART[row.slot] }}
+              size={32}
+            />
+          </span>
           {#if n > 0}<span class="count">{n}</span>{/if}
         </button>
       {/if}
@@ -121,7 +148,13 @@
   {@const item = openRow}
   <Modal onclose={() => (selected = null)}>
     {#snippet title()}<ItemTitle {item} />{/snippet}
-    <ItemDetail {item} worn={slot} runesOpen={view.runesOpen} onreason={(r) => (lastReason = r)} />
+    <ItemDetail
+      {item}
+      worn={slot}
+      {runesOpen}
+      floating={floats(slot) ? floatingWornLine(grip) : null}
+      onreason={(r) => (lastReason = r)}
+    />
     <div class="win-buttons">
       <button type="button" class="btn" data-testid="unequip" onclick={() => takeOff(slot)}>Unequip</button>
       <button type="button" class="btn" data-testid="swap" disabled={fits(slot) === 0} onclick={() => (selected = { kind: 'picker', slot })}>Swap</button>
@@ -137,8 +170,9 @@
     slot={selected.slot}
     {stacks}
     worn={slotRow(selected.slot)?.item ?? null}
-    runesOpen={view.runesOpen}
+    {runesOpen}
     spare={spareKeys}
+    floating={floats(selected.slot) ? floatingSlotLine(grip) : null}
     onequip={equipInto}
     onclose={() => (selected = null)}
   />
@@ -207,6 +241,11 @@
   .cell.blocked {
     opacity: 0.4;
     cursor: help;
+  }
+
+  .cell.empty.floats {
+    border-style: dotted;
+    border-color: var(--color-accent);
   }
 
   .count {

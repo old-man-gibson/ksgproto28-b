@@ -29,6 +29,7 @@ import {
   itemDefOf,
   ITEMS,
   lowerIsBetter,
+  runesOpenIn,
   sellItems,
   spareCount,
   spareLot,
@@ -42,6 +43,7 @@ import {
   type SpareInput,
 } from '../src/systems/items';
 import { spareInputOf } from '../src/systems/items/spareMarks';
+import type { CountersState } from '../src/systems/counters';
 import { classifyPlacement, partsOf, type Placement } from '../src/systems/smithing';
 import { STAT_KEYS } from '../src/systems/stats';
 import { harmOf, type StatusDef } from '../src/systems/statuses';
@@ -344,7 +346,8 @@ describe('spares are counted and sold by item, grouped or not', () => {
     return { k, sharp, plain };
   }
   const viewOf = (k: Kernel) => k.view().systems.items as ItemsView;
-  const sparesOf = (k: Kernel) => findSpares(spareInputOf(viewOf(k), null));
+  /** The flag as the panels read it: off the counters (`runesOpenIn`). */
+  const sparesOf = (k: Kernel) => findSpares(spareInputOf(viewOf(k), null, runesOpenIn(slice<CountersState>(k, 'counters'))));
 
   it('Sharp and three plain daggers, hands empty: two spare items either way', () => {
     const { k, plain } = build();
@@ -422,7 +425,7 @@ describe('the views feed the rule', () => {
       (s.items as ItemsState).inventory = [plain, sturdy];
       (s.items as ItemsState).equipment = {};
     });
-    expect(spareUids(spareInputOf(k.view().systems.items as ItemsView, null))).toEqual(uids(plain));
+    expect(spareUids(spareInputOf(k.view().systems.items as ItemsView, null, runesOpenIn(slice<CountersState>(k, 'counters'))))).toEqual(uids(plain));
     const rows = (k.view().systems.items as ItemsView).inventory;
     expect(rows.map((r) => r.lent)).toEqual([false, false]);
   });

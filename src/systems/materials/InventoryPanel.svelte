@@ -3,8 +3,9 @@
   import CollectionSection, { type CollEntry, type TierChip } from '../../ui/components/CollectionSection.svelte';
   import Modal from '../../ui/components/Modal.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
+  import counters from '../counters';
   import gold from '../gold';
-  import items, { fmt } from '../items';
+  import { fmt, runesOpenIn } from '../items';
   import Pack from '../items/Pack.svelte';
   import runecarving, { discardRune, discardRunesBatch, sellRune, sellRunesBatch, type HeldRuneView } from '../runecarving';
   import materials, { MATERIALS, QUALITY_TIER_LIST, qualityRank, sellStackable, sellStackablesBatch } from './index';
@@ -19,7 +20,8 @@
    */
   const purse = $derived(viewOf(gold));
   const held = $derived(viewOf(materials));
-  const gear = $derived(viewOf(items));
+  /** The rune collection shows while runecarving is open: the counters view's flag. */
+  const runesOpen = $derived(runesOpenIn(viewOf(counters)));
   const carving = $derived(viewOf(runecarving));
 
   let lastReason = $state<string | null>(null);
@@ -103,7 +105,7 @@
 
   <Pack />
 
-  {#if gear.runesOpen}
+  {#if runesOpen}
     <CollectionSection
       title="🔮 Runes"
       entries={runeEntries}

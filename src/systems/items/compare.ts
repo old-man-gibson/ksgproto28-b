@@ -153,8 +153,18 @@ export function compareToWorn(
     });
   }
   if (runesOpen) {
-    const gap = (item.slots ?? 0) - (worn.slots ?? 0);
-    if (gap !== 0) lines.push({ text: `Rune slots: ${gap > 0 ? '+' : '−'}${Math.abs(gap)}`, better: gap > 0 });
+    const line = runeSlotLine(item, worn);
+    if (line) lines.push(line);
   }
   return { worn, lines, conditional: mine.conditional || theirs.conditional };
+}
+
+/**
+ * The comparison's rune-slot line: "Rune slots: +1" against the worn piece,
+ * null when both have as many. Listed only while runecarving is open; the
+ * items view publishes the comparison without it and the reader adds it.
+ */
+export function runeSlotLine(item: { readonly slots?: number }, worn: { readonly slots?: number }): DeltaLine | null {
+  const gap = (item.slots ?? 0) - (worn.slots ?? 0);
+  return gap === 0 ? null : { text: `Rune slots: ${gap > 0 ? '+' : '−'}${Math.abs(gap)}`, better: gap > 0 };
 }

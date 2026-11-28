@@ -103,20 +103,22 @@ Touched by every command and request that changes `equipment` or `bearer`.
 `itemDefOf`, `findItem`, `weaponDef` (bonus damage and damage type of the
 held weapon, for combat), `canEquip`, `grantsOf`, `wielderRank`,
 `keepMarked`, `carriedStash(state, elsewhere)`, `handSwingShare`,
-`floatingSlots`, `twoHandedWeapon`, `handTakenBy`, `arrangeInventory`,
-`compareToWorn`.
+`floatShare`, `floatingSlots`, `telekineticGrip`, `twoHandedWeapon`,
+`handTakenBy`, `arrangeInventory`, `compareToWorn`, `runeSlotLine`,
+`runesOpenIn` (the rune shutter off the counters), `itemFacts` (a row's
+facts).
 
 ## View
 
 `slots`: one row per slot the body has, filled or not, in slot order, so the
 equipment list keeps its length. `inventory`: one row per pack item with
 name, emoji `icon`, `art` (an icon name; the files are bought art and are not
-in this repository, so a panel shows the emoji), facts as label and fact,
-`canEquip`, `requires`, and per slot it may take the wield note and the
-comparison with the worn piece, the affix it carries (name and modifiers),
+in this repository, so a panel shows the emoji), `canEquip`, `requires`, and
+per slot it may take the wield note and the comparison with the worn piece
+(without the rune-slot line), the affix it carries (name and modifiers),
 and `lent` (the festival lends it for an attempt; read only while one holds).
-`runesOpen`, `runes`, `stash`, `arms`, `grants` (the body's capability
-grants).
+A slot row says whether the mind holds the grip (`floats`). `runes`,
+`stash`, `arms`, `grants` (the body's capability grants).
 
 ## Panel
 
@@ -135,7 +137,7 @@ all, and the spare marks. Words they share: `itemUi.ts`.
 Spare marks (`spares.ts`, the old `gearCompare.ts`): `beats`, `findSpares`,
 `spareCount`, `isSpareStack`, `tallySpares`, `spareLot`, over items as the
 views publish them (`spareMarks.ts` `spareInputOf`: the pack and worn rows,
-`grants`, `runesOpen`, the rows' `lent`, the martial view's
+`grants`, the rune shutter, the rows' `lent`, the martial view's
 `sheathedItem`). A sale of gear that cannot roll better takes a second
 press (the old build asked with a confirm dialog).
 
@@ -287,3 +289,28 @@ Converted with `node scripts/convert-content.mjs items affixes runes`.
   `items/take-weapon` when a lent weapon of its family is to take the
   hand, and gives it back with `items/give-back` (to the pack when the
   lent one is in the hand, else to the hand), the old `takesTheHand`.
+
+## UI port U5b
+
+- `wield.ts`: `floatShare` (the floating grips over the grips holding
+  something; the complement of `handSwingShare`), `telekineticGrip(wisdom)`
+  (1 + 0.5 x Wisdom / (Wisdom + 120)) and its constants, `isTelekineticGrant`.
+  The old `floatShare` and `telekineticGrip` of `combat.ts`; combat reads
+  them for the floating strike (combat README "UI port U5b").
+- The floating weapon slot (old `panels/EquipmentPanel.svelte`): a slot row
+  carries `floats`; an empty grip the mind holds draws a dotted accent
+  border and the floating mark (`FLOATING_SLOT_ART`, the emoji without the
+  licensed folder); its picker says what the slot is with the grip (the
+  old empty slot's card, opened there by the click: no hover); a worn
+  piece's window has the old "Not held" line with the grip. The grip reads
+  the stats view's formula Wisdom.
+- The view under kernel decision 38: the rows carry no `facts` (no panel
+  read the pack's and the worn rows'; the stash readout builds a kept
+  item's facts with `itemFacts(row, runesOpen)`), and the view no longer
+  reads the counters slice: `runesOpen` left the view, and the panels read
+  the shutter off the counters view (`runesOpenIn`, the same `hasFlag`
+  rule). The comparison in a row's options has no rune-slot line; the
+  panels add `runeSlotLine` while the shutter is open (`itemUi.ts`
+  `compareLines`), after the stat lines as before. A change of the
+  counters (every kill and swing) no longer builds the items view.
+

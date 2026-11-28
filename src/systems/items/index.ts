@@ -25,7 +25,7 @@ import {
   type DerivedReads,
   type SystemDef,
 } from '../../kernel';
-import counters, { conditionsMet, hasFlag } from '../counters';
+import { conditionsMet, hasFlag, type CountersState } from '../counters';
 import { addGold } from '../gold';
 import { fillText, logLine, textSchema, type TextRecord } from '../log';
 import skills, { conditionReader, SKILL_LIST, skillLevel } from '../skills';
@@ -72,6 +72,7 @@ import {
   BASE_ARMS,
   HAND_SLOTS,
   handTakenBy,
+  isTelekinetic,
   OVERSIZE_SPEED_PER_STEP,
   oversizeForgiveness,
   oversizeSteps,
@@ -129,6 +130,16 @@ const TEXT = Object.fromEntries((itemsTextData as TextRecord[]).map((r) => [r.id
 
 /** The counter flag that opens runecarving. While it is shut, rune slots are hidden and a rune drop pays nothing. */
 export const RUNECARVING_FLAG = 'unlock_runecarving';
+
+/**
+ * Whether runecarving is open, read off the counters (the slice, or the
+ * counters view in a panel). The gear panels show rune slots only then. The
+ * items view does not carry it: a view that reads the counters slice is
+ * built again on every counter change (kernel decision 38; UI port U5b).
+ */
+export function runesOpenIn(counts: DeepReadonly<CountersState>): boolean {
+  return hasFlag(counts, RUNECARVING_FLAG);
+}
 
 /** The named fact a festival attempt states while its door holds the gear. The stash is shut then. */
 export const FESTIVAL_HOLDS_FACT = 'festivalHolds';
@@ -584,7 +595,6 @@ export interface ItemRow {
   /** What `items/sell` pays for it now. */
   sell: number;
   category: string;
-  facts: ItemFact[];
   canEquip: boolean;
   /** The requirements in words. Empty when there are none. */
   requires: string;
@@ -602,6 +612,8 @@ export interface SlotRow {
   takenBy: string | null;
   /** Why the worn piece is at less than full effect here. */
   note: string;
+  /** The mind holds this grip (`telekinetic:N`): a weapon here floats and strikes on its own clock (UI port U5b). */
+  floats: boolean;
 }
 
 export interface ItemsView {
@@ -609,8 +621,6 @@ export interface ItemsView {
   slots: SlotRow[];
   /** The pack, in the order items arrived. */
   inventory: ItemRow[];
-  /** Whether runecarving is open: rune slots show only then. */
-  runesOpen: boolean;
   runes: { id: string; name: string; icon: string; qty: number }[];
   stash: ItemRow[];
   arms: number;
@@ -624,7 +634,19 @@ function modFact(text: string, suffix = ''): ItemFact {
   return parts ? { label: parts[2], fact: parts[1] + suffix } : { label: '', fact: text + suffix };
 }
 
-function factsOf(item: DeepReadonly<ItemInstance>, def: ItemDef, runesOpen: boolean): ItemFact[] {
+/**
+ * An item row's facts, one label and fact each: slot, wield, size, mods, the
+ * affix, hand bonuses, on-hit damage, damage type, requirements, rune slots
+ * while runecarving is open, the keep mark, the value, the description. The
+ * stronghold stash lists them. Built by the reader from the row: the items
+ * view carries no facts, so no panel pays for rows nobody reads (UI port U5b).
+ */
+export function itemFacts(
+  item: DeepReadonly<Pick<ItemRow, 'defId' | 'forged' | 'affix' | 'size' | 'slots' | 'runes' | 'value'>>,
+  runesOpen: boolean,
+): ItemFact[] {
+  const def = itemDefOf(item);
+  if (!def) return [];
   const facts: ItemFact[] = [{ label: 'Slot', fact: SLOT_NAMES[def.slot] }];
   if (HAND_SLOTS.includes(def.slot)) facts.push({ label: 'Wield', fact: WIELD_NAMES[wieldOf(def)] });
   if (sizeRank(item.size) !== sizeRank('medium')) facts.push({ label: 'Size', fact: SIZE_LADDER[sizeRank(item.size)] });
@@ -642,25 +664,19 @@ function factsOf(item: DeepReadonly<ItemInstance>, def: ItemDef, runesOpen: bool
   if (def.keep) facts.push({ label: 'Kept', fact: 'through prestige, in the stronghold stash' });
   // Through the display formatter: an affix multiplies the value by 1.5 and a
   // product such as 8.8 x 1.5 is not a short decimal as a float.
-  facts.push({ label: 'Value', fact: fmt(itemValue(item)) });
+  facts.push({ label: 'Value', fact: fmt(item.value) });
   if (def.desc) facts.push({ label: '', fact: def.desc });
   return facts;
 }
 
-function rowOf(
-  ctx: ReadCtx,
-  state: State,
-  item: DeepReadonly<ItemInstance>,
-  runesOpen: boolean,
-  withOptions: boolean,
-  festivalHolds = false,
-): ItemRow {
+function rowOf(ctx: ReadCtx, state: State, item: DeepReadonly<ItemInstance>, withOptions: boolean, festivalHolds = false): ItemRow {
   const def = itemDefOf(item);
   const rank = wielderRank(state);
   const options: EquipOption[] = [];
   if (def && withOptions) {
     for (const slot of allowedSlots(def, armsFrom(grantsOf(state)))) {
-      const cmp = compareToWorn(state.equipment, item, slot, runesOpen, rank);
+      // Without the rune-slot line: the reader adds it while runecarving is open (`runeSlotLine`).
+      const cmp = compareToWorn(state.equipment, item, slot, false, rank);
       options.push({
         slot,
         slotName: SLOT_NAMES[slot],
@@ -686,7 +702,6 @@ function rowOf(
     value: itemValue(item),
     sell: sellPrice(item, statOf(ctx, 'goldGain')),
     category: itemCategory(item).label,
-    facts: def ? factsOf(item, def, runesOpen) : [],
     canEquip: canEquip(ctx, item),
     requires: condsText(def?.requirements),
     options,
@@ -970,7 +985,6 @@ const system: SystemDef<ItemsState, ItemsView> = defineSystem<ItemsState, ItemsV
 
   view: (ctx) => {
     const state = ctx.state;
-    const runesOpen = hasFlag(ctx.read(counters), RUNECARVING_FLAG);
     const holds = factValue(ctx, FESTIVAL_HOLDS_FACT) > 0;
     const grants = grantsOf(state);
     const arms = armsFrom(grants);
@@ -987,20 +1001,20 @@ const system: SystemDef<ItemsState, ItemsView> = defineSystem<ItemsState, ItemsV
         return {
           slot,
           name: SLOT_NAMES[slot],
-          item: item ? rowOf(ctx, state, item, runesOpen, false, holds) : null,
+          item: item ? rowOf(ctx, state, item, false, holds) : null,
           takenBy: taken ? itemName(taken) : null,
           note: def ? wieldNote(def, slot) : '',
+          floats: isTelekinetic(grants, slot),
         };
       }),
-      inventory: state.inventory.map((item) => rowOf(ctx, state, item, runesOpen, true, holds)),
-      runesOpen,
+      inventory: state.inventory.map((item) => rowOf(ctx, state, item, true, holds)),
       runes: RUNE_LIST.filter((r) => (state.runes[r.id] ?? 0) > 0).map((r) => ({
         id: r.id,
         name: r.name,
         icon: r.icon,
         qty: state.runes[r.id],
       })),
-      stash: state.stash.map((item) => rowOf(ctx, state, item, runesOpen, false)),
+      stash: state.stash.map((item) => rowOf(ctx, state, item, false)),
       arms,
       grants: [...state.bearer.grants],
     };

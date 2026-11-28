@@ -2,12 +2,12 @@
   import type { DeepReadonly } from '../../kernel';
   import Modal from '../../ui/components/Modal.svelte';
   import ArtIcon from '../../ui/icons/ArtIcon.svelte';
-  import { SLOT_ART } from '../../ui/icons/slotArt';
+  import { FLOATING_SLOT_ART, SLOT_ART } from '../../ui/icons/slotArt';
   import { itemDefOf, SLOT_NAMES, type SlotId } from './defs';
   import { describeMod } from './format';
   import type { ItemRow } from './index';
   import type { ItemStack } from './inventory';
-  import { optionFor, pickLabel, rarityColor, SLOT_ICONS, slotText } from './itemUi';
+  import { compareLines, FLOATING_ICON, optionFor, pickLabel, rarityColor, SLOT_ICONS, slotText } from './itemUi';
 
   /**
    * Equip into one slot: every pack stack that fits it, listed with how it
@@ -24,11 +24,17 @@
     runesOpen: boolean;
     /** Keys of the stacks that are spare whole. */
     spare?: ReadonlySet<string>;
+    /**
+     * The slot is a grip the mind holds: what that means (`floatingSlotLine`).
+     * The old empty slot's card said it; here the click that opens this
+     * window shows it (UI port U5b).
+     */
+    floating?: string | null;
     onequip: (item: Row, slot: SlotId) => void;
     onclose: () => void;
   }
 
-  let { slot, stacks, worn, runesOpen, spare = new Set(), onequip, onclose }: Props = $props();
+  let { slot, stacks, worn, runesOpen, spare = new Set(), floating = null, onequip, onclose }: Props = $props();
 
   const candidates = $derived(stacks.filter((s) => s.item.options.some((o) => o.slot === slot)));
   const kept = $derived(candidates.filter((s) => !spare.has(s.key)));
@@ -51,7 +57,7 @@
     {#if !s.item.canEquip}<span class="reqs">🔒</span>{/if}
     {#if cmp}
       <span class="pick-delta">
-        {#each cmp.lines as line, i (i)}
+        {#each compareLines(cmp, s.item, worn, runesOpen) as line, i (i)}
           <span class:better={line.better} class:worse={!line.better}>{line.text}</span>
         {:else}
           <span class="dim">Stats: same as worn</span>
@@ -64,11 +70,14 @@
 
 <Modal {onclose}>
   {#snippet title()}
-    <div class="win-title"><ArtIcon of={{ icon: SLOT_ICONS[slot], art: SLOT_ART[slot] }} /> Equip — {SLOT_NAMES[slot]}</div>
+    <div class="win-title">
+      <ArtIcon of={floating ? { icon: FLOATING_ICON, art: FLOATING_SLOT_ART } : { icon: SLOT_ICONS[slot], art: SLOT_ART[slot] }} /> Equip — {SLOT_NAMES[slot]}
+    </div>
     <div class="dim">
       {candidates.length === 0 ? 'Nothing in the pack fits here' : `${candidates.length} piece${candidates.length > 1 ? 's' : ''} fit`}
     </div>
     {#if worn}<div class="dim">Worn: {worn.name}{runesOpen ? `, ${slotText(worn)}` : ''}</div>{/if}
+    {#if floating}<div class="floating" data-testid="floating-slot-line">{floating}</div>{/if}
   {/snippet}
   {#if candidates.length === 0}
     <p class="dim">Loot, buy or craft something for this slot.</p>
@@ -98,6 +107,12 @@
 
   .dim {
     color: var(--color-text-dim);
+    font-size: var(--text-sm);
+  }
+
+  .floating {
+    margin-top: var(--space-1);
+    color: var(--color-accent);
     font-size: var(--text-sm);
   }
 

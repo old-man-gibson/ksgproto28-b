@@ -20,6 +20,7 @@ import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import type { Kernel } from '../src/kernel';
 import type { AttributesState } from '../src/systems/attributes';
+import type { CountersState } from '../src/systems/counters';
 import FestivalReadout from '../src/systems/festival/FestivalReadout.svelte';
 import StashReadout from '../src/systems/festival/StashReadout.svelte';
 import {
@@ -34,7 +35,7 @@ import {
   type StashAction,
 } from '../src/systems/festival';
 import { backToPlanCommand, enterRoyaleCommand, nudgeCommand, planSlotCommand, walkAt } from '../src/systems/festival/royaleControls';
-import type { ItemsState, ItemsView } from '../src/systems/items';
+import { runesOpenIn, type ItemsState, type ItemsView } from '../src/systems/items';
 import { FLOORS } from '../src/systems/ladder';
 import type { MartialState } from '../src/systems/martial';
 import { ATTRIBUTE_IDS } from '../src/systems/stats';
@@ -49,7 +50,8 @@ const legacyOf = (k: Kernel) => slice<FestivalState>(k, 'festival').legacy;
 const stashOf = (k: Kernel) => slice<ItemsState>(k, 'items').stash;
 
 function stashHtml(k: Kernel): string {
-  return render(StashReadout, { props: { stash: festivalView(k).stash, kept: itemsView(k).stash, onSend: () => {} } }).body;
+  const runesOpen = runesOpenIn(slice<CountersState>(k, 'counters'));
+  return render(StashReadout, { props: { stash: festivalView(k).stash, kept: itemsView(k).stash, runesOpen, onSend: () => {} } }).body;
 }
 
 /** Find a control in the rendered stash, check it is drawn and enabled, and send its command. */
