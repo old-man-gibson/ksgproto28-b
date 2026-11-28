@@ -99,6 +99,11 @@ export function atGrade(range: readonly number[], gene: GeneInstance): number {
   return range[0] + (range[1] - range[0]) * t;
 }
 
+/** The strikes a volley makes at the expressed gene's grade, at least 1 (old `beginUnaimed` and `geneAbilityLines`). UI port U5b. */
+export function volleyHits(volley: { readonly hits: readonly number[] }, gene: GeneInstance): number {
+  return Math.max(1, Math.round(atGrade(volley.hits, gene)));
+}
+
 /** Socket names only. */
 export function socketIds(layout: ChromosomeLayout): string[] {
   return layout.sockets.map((s) => s.id);

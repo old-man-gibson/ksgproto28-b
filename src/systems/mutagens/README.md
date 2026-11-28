@@ -261,6 +261,11 @@ pairing, skip settling; `setSkipSettling` remains for tests).
   combat now reads the floating grips (the floating clock and strike).
   Through floor 20 no species carries Vashkāra's gene, so a player meets
   it only through a seeded save.
+- The ability card of the Chromosome panel says what a volley does, with
+  the old lines (old `lib/format.ts` `geneAbilityLines`): the strikes over
+  the window, taking turns, no damage of its own, the cooldown. It said
+  "Not a priced blow (waits for a later port)", which the volley no longer
+  is. `volleyHits` (engine) counts the strikes for the card and the pick.
 - Tests: the old "Vashkāra of the Unheld Blades" cases are real tests
   (`tests/mutagens.test.ts`); the old "grips the mind holds" cases are in
   `tests/wield.test.ts`. Still left behind: the wind-up, on-crit riders,

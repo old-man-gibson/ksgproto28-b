@@ -1,6 +1,7 @@
 <script lang="ts">
   import Button from '../../ui/components/Button.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
+  import { ticksToTime } from '../../ui/job';
   import benches, { startBench, stopBench } from '../benches';
   import { QUALITY_TIERS, QUALITY_ORDER, type QualityTier } from '../materials';
   import { STAT_NAMES, type ContentMod, type DerivedStats, type StatKey } from '../stats';
@@ -41,6 +42,7 @@
     slotMain,
     swapBiomatterCost,
     unslotMain,
+    volleyHits,
     type Chromosome,
     type MutagenArm,
     type RoutedContribution,
@@ -149,6 +151,10 @@
           {#if priced}
             {Math.round(priced.damage)} {ability.spec.damageType ?? 'bludgeoning'} damage now, cooldown {(ability.spec.cooldown / 10).toFixed(1)}s.
             {priced.steps.map((s) => (s.mult !== undefined ? `× ${s.mult.toFixed(2)} ${s.label}` : `${s.label} ${s.value?.toFixed(1)}`)).join(', ')}.
+          {:else if ability.spec.type === 'gene' && ability.spec.volley}
+            <!-- The old card's volley lines (old lib/format.ts geneAbilityLines; UI port U5b). -->
+            Your telekinetic weapons make {volleyHits(ability.spec.volley, expressed)} strikes in total over {ticksToTime(ability.spec.volley.ticks)},
+            taking turns. No damage of its own: each strike is a normal hit from that weapon. Cooldown {(ability.spec.cooldown / 10).toFixed(1)}s.
           {:else}
             Not a priced blow (waits for a later port).
           {/if}
