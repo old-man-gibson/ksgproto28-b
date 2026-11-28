@@ -131,7 +131,7 @@
           'Swinging costs a trickle, less than you recover, so plain fighting keeps pace',
           res.exerting
             ? '🔥 Exerting: your stance is spending real reserves for its bonuses'
-            : '🍃 Holding back: switch on Exertion in the Character panel to spend for bonuses',
+            : '🍃 Holding back: switch on Exertion in the Combat panel or the Character panel to spend for bonuses',
           `Spending stops at a ${pct(STAMINA_RESERVE, 0)} reserve until the bar refills`,
         ];
       case 'mana':
