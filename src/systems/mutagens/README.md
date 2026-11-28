@@ -192,7 +192,8 @@ registered (kernel decision 32).
   bare's six zero-valued attribute lines for every bearer; they change no
   number. For the player bare's zero lines are still pushed, as old.
 - A buff gene ability, a volley and a wind-up answer a skip reason from the
-  rotation ("waits for a later port") instead of acting.
+  rotation ("waits for a later port") instead of acting. The volley acts
+  since UI port U5b (below).
 - The Chromosome panel is smaller than the old one: no per-hop chips, no
   rate resolution of `fromStat` lines against the sheet, no ability card
   wording of old `format.ts` (`geneAbilityLines`). Each route opens on
@@ -246,3 +247,23 @@ pairing, skip settling; `setSkipSettling` remains for tests).
   spend, roll and lines.
 - The Chromosome (Culture Bench) panel mounts `facet/CloneBenchButton.svelte` ("Send a clone"),
   shown only while the held ability has clones.
+
+## UI port U5b: the volley and the floating grips
+
+- The gene active of a volley (Vashkāra's Every Blade at Once) picks as
+  `PickedActive.volley`: `hits` read at the expressed gene's grade (old
+  `atGrade(spec.volley.hits, grade)`, rounded, at least 1), `ticks`, the
+  ability's name and icon; no hands, no blow. Combat runs it (the volley
+  half of old `beginUnaimed`, combat README "UI port U5b"). A wind-up
+  (`incant`) still answers "this gene ability (a wind-up) waits for a
+  later port"; a buff gene ability still answers its reason.
+- `telekinetic:N` reaches `items` through `items/set-bearer`, as before;
+  combat now reads the floating grips (the floating clock and strike).
+  Through floor 20 no species carries Vashkāra's gene, so a player meets
+  it only through a seeded save.
+- Tests: the old "Vashkāra of the Unheld Blades" cases are real tests
+  (`tests/mutagens.test.ts`); the old "grips the mind holds" cases are in
+  `tests/wield.test.ts`. Still left behind: the wind-up, on-crit riders,
+  conferred conditions, the fast, tongues, refuting, the ability card text
+  (U7).
+

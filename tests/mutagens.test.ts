@@ -17,7 +17,18 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYER, type Kernel } from '../src/kernel';
 import { startBench, type BenchesState } from '../src/systems/benches';
-import { enemyKilled, playerDamageType } from '../src/systems/combat';
+import { enemyKilled, hunt, playerDamageType } from '../src/systems/combat';
+import {
+  armsFrom,
+  floatingSlots,
+  grantsOf,
+  handsFrom,
+  telekineticGrip,
+  TELEKINETIC_GRIP_CAP,
+  TELEKINETIC_GRIP_HALF,
+  type ItemsState,
+  type SlotId,
+} from '../src/systems/items';
 import { qualityMult, MATERIALS, type MaterialsState, type QualityTier } from '../src/systems/materials';
 import { MONSTER_TAGS, MONSTERS, monsterTagSet } from '../src/systems/monsters';
 import {
@@ -29,6 +40,7 @@ import {
   armGrants,
   BASELINE_LAYOUT,
   bearerGrants,
+  bodySize,
   capacityFree,
   capacityLimit,
   capacityUsed,
@@ -49,6 +61,7 @@ import {
   fusionOf,
   geneAbility,
   geneAbilityBase,
+  GENE_ACTIVE,
   geneFrom,
   genomeOf,
   GENERA,
@@ -93,10 +106,10 @@ import {
   type GeneInstance,
   type MutagensState,
 } from '../src/systems/mutagens';
-import type { FeedEntry } from '../src/systems/log';
-import { BASE_SPEED } from '../src/systems/stats';
+import type { FeedEntry, LogState } from '../src/systems/log';
+import { BASE_SPEED, formulaAttr } from '../src/systems/stats';
 import { SPOTS } from '../src/systems/world';
-import { combatOf, feedOf, hardenFoes, huntingGame, spawn } from './combatHelpers';
+import { combatOf, feedOf, hardenFoes, huntingGame, patchFight, SITES, spawn } from './combatHelpers';
 import { ask, equip, giveItem, makeGame, patch, reads, run, setMods, slice } from './helpers';
 import oldGenerated from './mutagensGenerated.json';
 
@@ -1519,12 +1532,240 @@ describe('what the Active arm may hand an ability', () => {
   });
 });
 
-describe('grips the mind holds', () => {
-  it.todo('telekinesis and floating grips (Vashkāra): left behind; `items` holds handSwingShare and its tests');
-});
+// The old block "grips the mind holds" (six cases: arms, the last grips, the
+// floor at zero, the two-hander's one grip, the split of the damage, bare
+// fists) tests the wield rule of `items` and is in `tests/wield.test.ts`.
 
 describe('Vashkāra of the Unheld Blades', () => {
-  it.todo('the volley and the floating clock: left behind (no species through floor 6)');
+  /** The blades' live run, whichever rotation or volley it belongs to. */
+  const bladeRun = (g: Kernel) => slice<LogState>(g, 'log').floatingFeed.find((f) => f.group.startsWith('telekinesis:'));
+
+  /**
+   * Wear a gene the way the old tests wrote `chromosome.main`. The body's
+   * grants and size reach `items` as every chromosome edit sends them
+   * (`items/set-bearer`).
+   */
+  function wear(g: Kernel, main: GeneInstance | null) {
+    patch(g, (s) => {
+      const body = s.mutagens.chromosome as Chromosome;
+      body.main = main;
+      s.items.bearer = { grants: [...bearerGrants(body)], size: bodySize(body) };
+    });
+  }
+
+  /** Iron swords put straight into the grips, as the old tests wrote `state.equipment`. */
+  function hold(g: Kernel, slots: readonly SlotId[]) {
+    patch(g, (s) => {
+      const gear = s.items as ItemsState;
+      for (const slot of slots) gear.equipment[slot] = { uid: (gear.uidCounter += 1), defId: 'iron_sword', slots: 0, runes: [] };
+    });
+  }
+
+  function huntWoods(g: Kernel) {
+    expect(g.dispatch(hunt({ site: SITES.woods_edge })).ok).toBe(true);
+    for (let i = 0; i < 400 && !combatOf(g).fight; i++) g.tick();
+    expect(combatOf(g).fight, 'needed a fight').toBeTruthy();
+  }
+
+  function armed(seed = 1) {
+    const g = fresh(seed);
+    wear(g, gene('asurendra_vashkara', 's'));
+    hold(g, ['weapon', 'offhand', 'hand3', 'hand4']);
+    huntWoods(g);
+    return g;
+  }
+
+  const setWisdom = (g: Kernel, level: number) =>
+    patch(g, (s) => {
+      s.attributes.attrs.wis.level = level;
+    });
+  const grip = (g: Kernel) => telekineticGrip(formulaAttr(reads(g), 'wis'));
+
+  it('grows the grips and empties every one of them', () => {
+    const grants = grantsOf(slice<ItemsState>(armed(), 'items'));
+    expect(armsFrom(grants)).toBe(6);
+    expect(handsFrom(grants)).toBe(0);
+  });
+
+  it('fights without your action bar', () => {
+    const g = armed();
+    let floated = false;
+    let hurt = false;
+    for (let i = 0; i < 300; i++) {
+      const before = combatOf(g).fight?.enemies[0]?.hp ?? 0;
+      g.tick();
+      const after = combatOf(g).fight?.enemies[0]?.hp ?? before;
+      if (after < before) hurt = true;
+      // The blades have no lines of their own: a floating tally, drawn against the newest line.
+      if (bladeRun(g)) floated = true;
+    }
+    expect(floated, 'the weapons never struck on their own').toBe(true);
+    expect(hurt, 'nothing ever took damage').toBe(true);
+  });
+
+  it('holds the bar rather than punching, when nothing else is legal', () => {
+    const g = armed();
+    let concentrated = false;
+    for (let i = 0; i < 600 && !concentrated; i++) {
+      // The body's own ability is kept out of reach: a ready ability is something legal.
+      if (combatOf(g).fight) patchFight(g, (c) => void (c.fight!.cooldowns[GENE_ACTIVE] = 999));
+      g.tick();
+      concentrated = feedOf(g).some((l) => l.text.includes('No free hand for a weapon attack'));
+    }
+    expect(concentrated, 'the bar never reported being held').toBe(true);
+  });
+
+  it('does not punch: with nothing aloft, the bar produces no weapon hit', () => {
+    const g = fresh();
+    wear(g, gene('asurendra_vashkara', 's'));
+    huntWoods(g);
+    // Nothing held, so nothing floating either: no fists to fall back on.
+    const hp = combatOf(g).fight!.enemies[0]!.hp;
+    for (let i = 0; i < 150 && combatOf(g).fight; i++) g.tick();
+    expect(combatOf(g).fight?.enemies[0]?.hp ?? hp).toBe(hp);
+  });
+
+  it('spends a volley with nothing aloft on nothing, and says so (old beginUnaimed)', () => {
+    const g = fresh();
+    wear(g, gene('asurendra_vashkara', 's'));
+    huntWoods(g);
+    let said: FeedEntry | undefined;
+    for (let i = 0; i < 150 && combatOf(g).fight && !said; i++) {
+      g.tick();
+      said = feedOf(g).find((l) => l.text.includes('no weapon is equipped in a telekinetic grip'));
+    }
+    expect(said?.text).toBe('🗡️ Every Blade at Once — no weapon is equipped in a telekinetic grip, so it does nothing (cooldown still spent).');
+    expect(combatOf(g).fight!.cooldowns[GENE_ACTIVE]).toBeGreaterThan(200);
+    expect(combatOf(g).fight!.volley).toBeUndefined();
+    expect(combatOf(g).fight!.floating).toBeUndefined();
+  });
+
+  it('spends its active on a volley rather than on a blow of its own', () => {
+    const spec = MAIN_GENES.asurendra_vashkara.ability!.spec;
+    // No flat, no power, no stat: the volley is the floating strike, several times over.
+    expect(spec.flat ?? 0).toBe(0);
+    expect(spec.power ?? 0).toBe(0);
+    expect(spec.volley!.hits[1]).toBeGreaterThan(spec.volley!.hits[0]);
+  });
+
+  it('rips through a volley and then puts it down', () => {
+    const g = armed();
+    let sawVolley = false;
+    let announced = false;
+    for (let i = 0; i < 600 && combatOf(g).fight; i++) {
+      g.tick();
+      if (combatOf(g).fight?.volley) sawVolley = true;
+      announced ||= feedOf(g).some((l) => /^🗡️ Every Blade at Once — your telekinetic weapons make 8 strikes on /.test(l.text));
+    }
+    expect(sawVolley, 'never fired a volley').toBe(true);
+    // Grade S reads the top of the 4 to 8 range.
+    expect(announced, 'the volley was never announced').toBe(true);
+    // A volley drains and clears itself, so nothing is left holding one.
+    expect(combatOf(g).fight?.volley).toBeUndefined();
+  });
+
+  it('amplifies the hold with Wisdom rather than replacing the blade', () => {
+    const g = armed();
+    expect(grip(g)).toBeGreaterThan(1);
+    // And it is bounded: the grip multiplies the whole damage stat.
+    setWisdom(g, 200);
+    const deep = grip(g);
+    setWisdom(g, 100000);
+    const absurd = grip(g);
+    expect(absurd).toBeGreaterThan(deep);
+    expect(absurd).toBeLessThanOrEqual(1 + TELEKINETIC_GRIP_CAP);
+    // TELEKINETIC_GRIP_HALF of Wisdom buys half the cap.
+    setWisdom(g, TELEKINETIC_GRIP_HALF);
+    expect(grip(g)).toBeCloseTo(1 + TELEKINETIC_GRIP_CAP / 2, 1);
+  });
+
+  it('hits harder for it, and grazes harder too', () => {
+    // Same seed, same rolls, one changed attribute.
+    const firstStrike = (wis: number) => {
+      const g = armed();
+      setWisdom(g, wis);
+      for (let i = 0; i < 400; i++) {
+        g.tick();
+        const dealt = bladeRun(g)?.report?.total ?? 0;
+        if (dealt > 0) return dealt;
+      }
+      return 0;
+    };
+    const dull = firstStrike(1);
+    const keen = firstStrike(200);
+    expect(dull, 'no strike landed at all').toBeGreaterThan(0);
+    expect(keen).toBeGreaterThan(dull);
+  });
+
+  it('folds one line per full rotation of the rack', () => {
+    const g = armed();
+    const gear = slice<ItemsState>(g, 'items');
+    expect(floatingSlots(gear.equipment, grantsOf(gear)).length, 'needed several blades to rotate through').toBeGreaterThan(1);
+    // The rack only wraps if the fight outlasts a rotation.
+    hardenFoes(g);
+    let wraps = 0;
+    let bumps = 0;
+    for (let i = 0; i < 500 && combatOf(g).fight; i++) {
+      const before = combatOf(g).fight!.floating;
+      g.tick();
+      const now = combatOf(g).fight?.floating;
+      if (now && before && now.nth !== before.nth) {
+        if (now.nth === 0) wraps++;
+        if (now.run !== before.run) bumps++;
+      }
+    }
+    expect(wraps, 'the rack never completed a rotation').toBeGreaterThan(0);
+    expect(bumps).toBe(wraps);
+  });
+
+  it('settles a rotation into the newest line with its working', () => {
+    const g = armed();
+    hardenFoes(g);
+    let settled: FeedEntry['afflictions'] | undefined;
+    for (let i = 0; i < 500 && !settled; i++) {
+      g.tick();
+      settled = feedOf(g).find((l) => l.afflictions?.some((a) => a.prefix.startsWith('🌀 Your telekinetic weapons attack')))?.afflictions;
+    }
+    const run = settled?.find((a) => a.prefix.startsWith('🌀'));
+    expect(run, 'no rotation settled').toBeDefined();
+    const labels = run!.report!.steps.map((s) => s.label);
+    // Four swords on six grips: every one floats, so the blades carry the whole share.
+    expect(labels).toContain('Telekinetic grip (Wisdom)');
+    expect(labels).not.toContain('Share of damage on telekinetic weapons');
+    expect(run!.report!.label).toBe('Your telekinetic weapons');
+  });
+
+  it('drops the clock the moment nothing is floating any more', () => {
+    const g = armed();
+    for (let i = 0; i < 200 && !combatOf(g).fight?.floating; i++) g.tick();
+    expect(combatOf(g).fight?.floating, 'never started a floating clock').toBeTruthy();
+    wear(g, null);
+    g.tick();
+    expect(combatOf(g).fight?.floating).toBeUndefined();
+  });
+
+  it('a partial grant floats the off hand and leaves the main hand its share', () => {
+    const g = fresh();
+    patch(g, (s) => {
+      s.items.bearer.grants = ['telekinetic:1'];
+    });
+    hold(g, ['weapon', 'offhand']);
+    huntWoods(g);
+    hardenFoes(g);
+    let floated = false;
+    let shared = false;
+    const half = (label: string) => (steps: readonly { label: string; mult?: number }[] | undefined) =>
+      !!steps?.some((s) => s.label === label && s.mult === 0.5);
+    for (let i = 0; i < 300 && !(floated && shared); i++) {
+      g.tick();
+      // One grip floats, so every strike completes a rotation and settles at once onto the newest line.
+      const feed = feedOf(g);
+      if (feed.some((l) => l.afflictions?.some((a) => half('Share of damage on telekinetic weapons')(a.report?.steps)))) floated = true;
+      if (feed.some((l) => half('Share of damage left in your hands')(l.damage?.steps))) shared = true;
+    }
+    expect(floated, 'the off hand never struck at half share').toBe(true);
+    expect(shared, 'the main hand never swung at half share').toBe(true);
+  });
 });
 
 describe('the bearer seam', () => {

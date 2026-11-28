@@ -145,6 +145,38 @@ export function handSwingShare(worn: Worn, grants: Grants): number {
 }
 
 /**
+ * The share of the weapon damage out floating rather than in the hands: the
+ * complement of `handSwingShare`, so the two clocks together pay one body's
+ * damage. 0 when nothing is held. The old `floatShare` of `combat.ts`.
+ */
+export function floatShare(worn: Worn, grants: Grants): number {
+  const held = heldGrips(worn, grants);
+  return held === 0 ? 0 : floatingSlots(worn, grants).length / held;
+}
+
+/** The most Wisdom adds to the mind's grip, however high it is. */
+export const TELEKINETIC_GRIP_CAP = 0.5;
+/** Wisdom at which the grip reaches half of `TELEKINETIC_GRIP_CAP`. */
+export const TELEKINETIC_GRIP_HALF = 120;
+
+/**
+ * How hard the mind holds: a multiplier on what a floating weapon lands,
+ * from the Wisdom the formulas read. Saturating: every point adds something,
+ * and no amount adds more than the cap. It belongs to `telekinetic:N`, not
+ * to a gene. The old `telekineticGrip` of `combat.ts`, which read
+ * `formulaAttr(state, 'wis')`.
+ */
+export function telekineticGrip(wisdom: number): number {
+  const wis = Math.max(0, wisdom);
+  return 1 + TELEKINETIC_GRIP_CAP * (wis / (wis + TELEKINETIC_GRIP_HALF));
+}
+
+/** Whether a grant string is a `telekinetic:N` grip. */
+export function isTelekineticGrant(grant: string): boolean {
+  return grant.startsWith('telekinetic:');
+}
+
+/**
  * Arms a piece occupies. A two-hander costs two, unless the grip is one the
  * mind holds, or a grant (`onehand:*`, `onehand:<tag of the item>`) makes it
  * cost one.

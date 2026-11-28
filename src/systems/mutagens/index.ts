@@ -56,6 +56,7 @@ import {
 } from './defs';
 import {
   armGrants,
+  atGrade,
   bearerGrants,
   bodySize,
   capacityUsed,
@@ -462,8 +463,24 @@ registerPlayerAction(GENE_ACTIVE, {
       return 'a buff gene ability waits for a later port';
     }
     if (slot !== 'attack') return null;
-    if (spec.volley || spec.incant) return 'this gene ability (a volley or a wind-up) waits for a later port';
+    if (spec.incant) return 'this gene ability (a wind-up) waits for a later port';
     const gene = expressedMain(chromo);
+    // A volley lands nothing of its own: the weapons in telekinetic grips
+    // strike for it (combat, UI port U5b). The old `beginUnaimed` read the
+    // strike count at the expressed gene's grade.
+    if (spec.volley) {
+      return {
+        id,
+        cooldown: spec.cooldown,
+        usesHands: false,
+        volley: {
+          hits: Math.max(1, Math.round(atGrade(spec.volley.hits, gene))),
+          ticks: spec.volley.ticks,
+          name: ability.name,
+          icon: ability.icon,
+        },
+      };
+    }
     const picked: PickedActive = {
       id,
       cooldown: spec.cooldown,

@@ -162,6 +162,14 @@ export interface PickedActive {
    * checks: the run's ability action (old `useFacetAction`). True when used.
    */
   takesFill?(ctx: ActionCtx): boolean;
+  /**
+   * A volley (a gene ability, Vashkāra's): no blow of its own. The weapons
+   * in telekinetic grips make `hits` strikes over `ticks`, taking turns. It
+   * is a command, not a swing: the tick resolves it after the fast and the
+   * hand checks and before anything is aimed (old `beginUnaimed`), and
+   * stamps the cooldown whether a grip holds a weapon or not. UI port U5b.
+   */
+  volley?: { hits: number; ticks: number; name: string; icon: string };
 }
 
 export interface PlayerActionKind {

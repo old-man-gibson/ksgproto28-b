@@ -134,6 +134,28 @@ export interface Fight {
    * port F.
    */
   statues?: true;
+  /**
+   * The clock of the weapons held in telekinetic grips (old
+   * `CombatState.floating`): the bar, the next grip in turn (`nth`) and the
+   * rotation count (`run`, the fold window of the feed). Absent while no
+   * grip floats a weapon. UI port U5b.
+   */
+  floating?: FloatingRack;
+  /** A volley in flight (old `CombatState.volley`): strikes left, the share of a strike banked, strikes per tick, the ability's name. */
+  volley?: Volley;
+}
+
+export interface FloatingRack {
+  bar: number;
+  nth: number;
+  run: number;
+}
+
+export interface Volley {
+  left: number;
+  acc: number;
+  rate: number;
+  name: string;
 }
 
 export const NEUTRAL_POSITION = 'neutral';

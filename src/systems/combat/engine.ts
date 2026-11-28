@@ -15,14 +15,20 @@ import counters, { bumpCounter, clearCounter, counterValue, setCounter } from '.
 import { addGold } from '../gold';
 import items, {
   dropWorn,
+  floatingSlots,
+  floatShare,
   grantsOf,
   handSwingShare,
+  isTelekineticGrant,
   itemDefOf,
+  itemName,
   runeEffectAt,
   resolveRune,
   runeRiders,
+  telekineticGrip,
   weaponDef,
   type RuneRef,
+  type SlotId,
   wielderRank,
 } from '../items';
 import levels, { grantLevelXp, KILL_LEVEL_XP_RATE, killXp, levelOf, rewardLevel } from '../levels';
@@ -149,6 +155,7 @@ import {
 import { evaluateTrigger } from './triggers';
 import {
   addSlice,
+  dealtByType,
   heaviestType,
   incomingSlice,
   monsterSlice,
@@ -441,13 +448,18 @@ function trackWeaponFamily(ctx: C): void {
   bump(ctx, 'weapon:families');
 }
 
-/** The damage type of the player's weapon attacks. Bare fists bludgeon. */
-export function playerDamageType(ctx: Pick<C, 'read'>): DamageType {
+/**
+ * The damage type of the player's weapon attacks: the weapon in `slot`, the
+ * main hand unless a floating grip strikes (UI port U5b). Bare fists
+ * bludgeon. The old `playerDamageType(state, slot)`.
+ */
+export function playerDamageType(ctx: Pick<C, 'read'>, slot: SlotId = 'weapon'): DamageType {
   // The body re-types every ordinary swing, the weapon's and the fist's
   // (old `routedType(state, 'attacks')`; the mutagens port).
   const routed = bodyHooks().damageType?.(ctx);
   if (routed) return routed;
-  const def = weaponDef(ctx.read(items));
+  const held = ctx.read(items).equipment[slot];
+  const def = held ? itemDefOf(held) : undefined;
   if (!def) return 'bludgeoning';
   if (def.damageType) return def.damageType;
   for (const t of def.tags ?? []) {
@@ -716,6 +728,274 @@ function shedCooldownsOnMiss(ctx: C): void {
   for (const [id, left] of Object.entries(c.cooldowns)) {
     if (left > 0) c.cooldowns[id] = Math.max(0, left - left * share);
   }
+}
+
+// ---- weapons the mind holds ----
+//
+// A `telekinetic:N` grant makes the last N grips of the body grips of the
+// mind (`items/wield.ts`). A weapon in one floats and strikes on a clock of
+// its own, before the player's bar, one grip per strike in turn. Its share
+// of the weapon damage left the hands' swing (`handSwingShare`). Old
+// `combat.ts` lines 278 to 595 and `beginUnaimed`. UI port U5b.
+
+/**
+ * The floating run's id in the feed. The blades are not a status: the run
+ * closes when the rack completes a rotation (`settleBladeRun`).
+ */
+const BLADE_RUN = 'blades';
+
+/** The feed group of a strike: the volley's run, or the background rack's. The old `bladeGroup`. */
+function bladeGroup(c: DeepReadonly<Fight>, volleying: boolean): string {
+  const run = c.floating?.run ?? 0;
+  return volleying ? `telekinesis:volley:${run}` : `telekinesis:${run}`;
+}
+
+/**
+ * The blade runs the feed holds open, kept for one combat tick. The feed
+ * takes its lines as events after the tick returns, so the tick adds each
+ * group it feeds and drops each group it settles here, as the old code read
+ * `state.floatingFeed` after writing it.
+ */
+type OpenRuns = Set<string>;
+
+function openBladeRuns(ctx: C): OpenRuns {
+  const open: OpenRuns = new Set();
+  for (const run of ctx.read(log).floatingFeed) if (run.group.startsWith('telekinesis:')) open.add(run.group);
+  return open;
+}
+
+function settleRun(ctx: C, open: OpenRuns, group: string): void {
+  // The old `settleFloating` of a group that is not open did nothing.
+  if (!open.delete(group)) return;
+  ctx.emit(feedSettle, { group });
+}
+
+/**
+ * Close the blades' line once the rack has come all the way round: a run
+ * number below the rack's is finished. The old `settleBladeRun`.
+ */
+function settleBladeRun(ctx: C, c: DeepReadonly<Fight>, open: OpenRuns): void {
+  const run = c.floating?.run ?? 0;
+  for (const group of [...open]) {
+    const n = Number(group.slice(group.lastIndexOf(':') + 1));
+    if (Number.isFinite(n) && n < run) settleRun(ctx, open, group);
+  }
+}
+
+/** The mind's grip on a floating weapon, from the formula Wisdom. */
+function gripOf(ctx: C): number {
+  return telekineticGrip(ctx.derived('stats/formula:wis'));
+}
+
+/**
+ * One strike from a floating grip. No exertion, stamina, position, riposte,
+ * technique or parry: it rolls to hit and lands. It keeps what belongs to
+ * the edge: the graze, the crit, the weapon's own enchant and runes, and the
+ * oil. True when the strike killed (the tick stops). The old `floatingSwing`.
+ */
+function floatingSwing(ctx: C, c: Fight, open: OpenRuns): boolean {
+  const monster = c.enemies[0];
+  if (!monster || monster.hp <= 0) return false;
+  const gear = ctx.read(items);
+  const grants = grantsOf(gear);
+  const slots = floatingSlots(gear.equipment, grants);
+  if (!slots.length) return false;
+
+  // The grips take turns, so a mixed rack cycles through every edge it has.
+  c.floating ??= { bar: 0, nth: 0, run: 0 };
+  const slot = slots[c.floating.nth % slots.length];
+  const item = gear.equipment[slot];
+  const def = item ? itemDefOf(item) : undefined;
+  if (!item || !def) return false;
+
+  // The line this strike folds into: one full rotation of the rack, or the
+  // announced volley's own line.
+  const group = bladeGroup(c, !!c.volley);
+  const prefix = c.volley
+    ? `🗡️ ${c.volley.name} — your telekinetic weapons hit ${the(monster.name)}:`
+    : `🌀 Your telekinetic weapons attack ${the(monster.name)}:`;
+  // The next grip is queued now: a wrap opens the next line.
+  c.floating.nth = (c.floating.nth + 1) % slots.length;
+  if (c.floating.nth === 0) c.floating.run += 1;
+
+  const vs = statBlockOf(ctx, PLAYER, vsVariant(monsterTagSet(monster.defId)));
+  const dmgType = playerDamageType(ctx, slot);
+  const blind = statusDisadvantage(mine(ctx));
+  const dark = ctx.derived(hook.darkness);
+  // `ignores_dodge` in the Attacks arm first: the magnet is rolled only without it.
+  const sure = !!bodyHooks().sureSwing?.(ctx) || magnetBypassesDodge(roller(ctx), heldBy(ctx, monster), dmgType);
+  const evaded = !sure && rollAgainst(ctx, statsOf(ctx, monster).dodge, blind);
+  const fumbled = !evaded && rollAgainst(ctx, statusMissChance(mine(ctx)) + DARK_MISS_CHANCE * dark, blind);
+  const share = floatShare(gear.equipment, grants);
+  const grip = gripOf(ctx);
+  if (evaded || fumbled) {
+    // An edge that went past can still graze, for this grip's share and the mind's grip.
+    if (landGraze(ctx, monster, null, share * grip)) return true;
+    ctx.emit(feedFloatingRun, { group, prefix, tally: [{ label: 'missed', qty: 1 }], ids: [BLADE_RUN] });
+    open.add(group);
+    return false;
+  }
+
+  const penetration = vs.penetration;
+  let hit = vs.damage * share * grip;
+  const crit = ctx.request(rollProcChance, { key: PLAYER_CRIT, rate: vs.crit });
+  if (crit) hit *= vs.critDamage;
+  hit *= 0.9 + ctx.rng.next() * 0.2;
+  const raw = hit;
+  const theirs = statsOf(ctx, monster);
+  const slices = new Map<string, TypedSlice>();
+  const landed = monsterSlice(theirs, dmgType, itemName(item), raw, penetration);
+  addSlice(slices, landed);
+  let total = landed.dealt;
+
+  // This grip's own riders: the enchant and the runes of the weapon in it.
+  const typed: { type: DamageType; value: number; source: string }[] = [];
+  if (def.bonusDamage) typed.push({ ...def.bonusDamage, source: def.name });
+  for (const ref of item.runes ?? []) {
+    for (const r of runeRiders(runeEffectAt(ref, 'weapon')?.bonusDamage)) typed.push({ type: r.type, value: r.value, source: RUNE_NAME(ref) });
+  }
+  for (const ref of item.runes ?? []) {
+    for (const r of runeRiders(runeEffectAt(ref, 'weapon')?.bonusDamagePct)) typed.push({ type: r.type, value: raw * r.value, source: RUNE_NAME(ref) });
+  }
+  for (const b of typed) {
+    const extra = monsterSlice(theirs, b.type, b.source, b.value, penetration);
+    addSlice(slices, extra);
+    total += extra.dealt;
+  }
+  // One blow of oil per strike: the grips share one clock, so a coating
+  // drains at the rate of one blow per period, as it was priced.
+  const ridden = new Set<BlowRiderKind>();
+  for (const rider of blowRiders()) {
+    const carried = rider.perHit(ctx as ActionCtx, monster);
+    if (!carried) continue;
+    ridden.add(rider);
+    for (const b of carried) {
+      const extra = monsterSlice(theirs, b.type, b.source, b.value, Math.min(0.95, penetration + (b.penetration ?? 0)));
+      addSlice(slices, extra);
+      total += extra.dealt;
+    }
+  }
+
+  const bite = statusIncomingDamageMult(heldBy(ctx, monster));
+  const dmg = Math.max(1, Math.round(total * bite));
+  monster.hp -= dmg;
+  monster.lastHit = heaviestType(slices.values()) ?? dmgType;
+  noteOutgoing(ctx.state, now(ctx), dmg);
+  // By type: the strike carried its enchant, runes and oil, and the target's conditions hear what landed.
+  applyHarvest(ctx, monster, enemyTookDamage(ctx, monster, dealtByType(slices.values())));
+  bump(ctx, 'combat:attacks');
+  if (crit) {
+    // The old strike also applied the expressed gene's on-crit conditions;
+    // those riders are left behind in the rebuild (mutagens README).
+    markCombatEvent(ctx, 'onCrit');
+    bump(ctx, 'combat:crits');
+  }
+  for (const rider of ridden) {
+    const left = rider.afterBlow?.(ctx as ActionCtx, monster);
+    if (!left) continue;
+    if (left.inflicts && monster.hp > 0) {
+      for (const app of left.inflicts) ctx.request(applyStatus, { entity: monster.entity, app, source: left.source, penetration });
+    }
+    if (left.line) feed(ctx, left.line);
+  }
+
+  // No line of its own: the strike adds to a floating run, drawn against the
+  // newest line, which settles when the rack completes a rotation.
+  const steps: DamageStep[] = [{ label: 'Damage', value: vs.damage }];
+  if (share !== 1) steps.push({ label: 'Share of damage on telekinetic weapons', mult: share });
+  if (grip !== 1) steps.push({ label: 'Telekinetic grip (Wisdom)', mult: grip });
+  if (crit) steps.push({ label: 'Critical hit', mult: vs.critDamage });
+  steps.push({ label: 'Swing variance ±10%' });
+  if (bite !== 1) steps.push({ label: 'Conditions on the target', mult: bite });
+  ctx.emit(feedFloatingRun, {
+    group,
+    prefix,
+    tally: [{ label: 'damage', qty: dmg, style: 'amount' }, ...(crit ? [{ label: 'crit', qty: 1 }] : [])],
+    ids: [BLADE_RUN],
+    damage: {
+      label: c.volley?.name ?? 'Your telekinetic weapons',
+      target: monster.name,
+      steps,
+      slices: [...slices.values()],
+      hits: 1,
+      crit,
+      total: dmg,
+    },
+  });
+  open.add(group);
+  ctx.emit(hitLanded, { attacker: PLAYER, target: monster.entity, total: dmg, crit, kind: 'attack', type: monster.lastHit ?? dmgType, thrown: raw });
+
+  ctx.emit(grantAttrXp, { attr: 'wis', amount: 1 });
+  ctx.emit(grantSkillXp, { tags: ['combat', 'geneshaping'], amount: 2 + rewardLevel(monster) * 0.25 });
+  if (monster.hp <= 0) {
+    onKill(ctx, 0);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * The floating grips' turn, every tick, before the player's bar. A volley in
+ * flight goes first: the same strike, fired `left` times over its window.
+ * True when a strike killed (the tick stops). The old `tickFloatingWeapons`.
+ */
+function tickFloatingWeapons(ctx: C, c: Fight, stats: Readonly<DerivedStats>): boolean {
+  const gear = ctx.read(items);
+  // A body with no grip of the mind and no clock running has nothing to do.
+  if (!c.floating && !gear.bearer.grants.some(isTelekineticGrant)) return false;
+  if (!floatingSlots(gear.equipment, grantsOf(gear)).length) {
+    // Nothing floats now (the gene swapped, a weapon taken down): the clock
+    // goes with it, unbanked, and what the rack had run up settles.
+    if (c.floating) {
+      settleBladeRun(ctx, c, openBladeRuns(ctx));
+      delete c.floating;
+      delete c.volley;
+    }
+    return false;
+  }
+  const open = openBladeRuns(ctx);
+  if (c.volley) {
+    c.volley.acc += c.volley.rate;
+    while (c.volley && c.volley.acc >= 1 && c.volley.left > 0) {
+      c.volley.acc -= 1;
+      c.volley.left -= 1;
+      if (floatingSwing(ctx, c, open)) return true;
+      settleBladeRun(ctx, c, open);
+    }
+    if (c.volley && c.volley.left <= 0) {
+      delete c.volley;
+      // The volley's own line closes with it, wherever the rack is.
+      settleRun(ctx, open, bladeGroup(c, true));
+    }
+  }
+  c.floating ??= { bar: 0, nth: 0, run: 0 };
+  c.floating.bar += attackFillRate(stats);
+  if (c.floating.bar >= stats.actionBar) {
+    c.floating.bar -= stats.actionBar;
+    if (floatingSwing(ctx, c, open)) return true;
+    settleBladeRun(ctx, c, open);
+  }
+  return false;
+}
+
+/**
+ * A volley points the floating weapons: every grip turns at once, so the
+ * rack starts over on a new run. With no weapon in a telekinetic grip it
+ * does nothing and the cooldown is spent. The volley half of the old
+ * `beginUnaimed`.
+ */
+function beginVolley(ctx: C, c: Fight, active: PickedActive, monster: Enemy): void {
+  const v = active.volley!;
+  const gear = ctx.read(items);
+  if (!floatingSlots(gear.equipment, grantsOf(gear)).length) {
+    feed(ctx, `${v.icon} ${v.name} — no weapon is equipped in a telekinetic grip, so it does nothing (cooldown still spent).`);
+  } else {
+    c.floating = { bar: 0, nth: 0, run: (c.floating?.run ?? 0) + 1 };
+    // The name rides with the volley: a gene swapped mid-volley does not rename it.
+    c.volley = { left: v.hits, acc: 0, rate: v.hits / Math.max(1, v.ticks), name: v.name };
+    feed(ctx, `${v.icon} ${v.name} — your telekinetic weapons make ${v.hits} strikes on ${the(monster.name)}.`);
+  }
+  c.cooldowns[active.id] = active.cooldown;
 }
 
 /** A monster's swing that was dodged, landing anyway for a share of itself. What it dealt, or 0. The old `landMonsterGraze`. */
@@ -1644,6 +1924,11 @@ export function runCombatTick(ctx: C): void {
     const feedState = ctx.read(log);
     if (floatingRun(feedState, FOES_COND_RUN)) ctx.emit(feedSettle, { group: FOES_COND_RUN });
     if (floatingRun(feedState, FOES_REGEN_RUN)) ctx.emit(feedSettle, { group: FOES_REGEN_RUN });
+    // And every run the floating weapons had open: a fight that ended in a
+    // volley leaves two (UI port U5b).
+    for (const run of feedState.floatingFeed) {
+      if (run.group.startsWith('telekinesis:')) ctx.emit(feedSettle, { group: run.group });
+    }
     if (!state.hunting || !state.site) return;
     if (state.respawnTimer > 0) {
       state.respawnTimer -= 1;
@@ -1730,6 +2015,10 @@ export function runCombatTick(ctx: C): void {
     }
   }
 
+  // The weapons the mind holds: their own clock, before the player's bar,
+  // on the block the tick started with (old `tickFloatingWeapons(stats)`).
+  if (tickFloatingWeapons(ctx, c, stats)) return;
+
   // The stat block is read again: a buff or a new position changes it.
   const live = buff?.cast ? statBlockOf(ctx) : stats;
   const centre = c.enemies[0];
@@ -1807,6 +2096,13 @@ function playerPhase(ctx: C, c: Fight, monster: Enemy, stats: Readonly<DerivedSt
   }
 
   feedTheFast(ctx, PLAYER);
+
+  // A volley is a command, not a blow: resolved before anything is aimed, so
+  // nothing rolls to hit and nothing can evade it (old `beginUnaimed`).
+  if (active?.volley) {
+    beginVolley(ctx, c, active, monster);
+    return true;
+  }
 
   // Blind fighting rolls the to-hit sequence twice and keeps the worse.
   const blind = statusDisadvantage(mine(ctx));

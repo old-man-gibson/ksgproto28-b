@@ -221,7 +221,9 @@ actives; the player's bar (reversal, bar damage, `barFill`, a blocked
 action, the rotation, the to-hit sequence, graze, the blow with crit, typed
 slices, spill, retaliation, XP); each enemy's bar (reversal, jostle, bar
 damage, the rotation, self-miss, the player's dodge, shroud, ranged block,
-parry and riposte, the blow, riders, XP); defeat.
+parry and riposte, the blow, riders, XP); defeat. The weapons in
+telekinetic grips take their turn after the buff-slot actives and before
+the player's bar (UI port U5b).
 
 With no fight: settle the floating feed runs; the respawn timer; the rest
 rule; roll the next fight from the site when `hunting`.
@@ -372,7 +374,7 @@ the old buff slot did for a spell and for a defensive form.
 | Old `combat.ts` | Lines | Here |
 |---|---|---|
 | `stepsSmaller`, `stepsLarger`, `landGraze`, `shedCooldownsOnMiss`, `landMonsterGraze` | 109-277 | `engine.ts` |
-| Floating weapons, telekinesis | 278-708 | Not ported (extension point) |
+| Floating weapons, telekinesis (`floatShare`, `telekineticGrip`, `floatingSwing`, `tickFloatingWeapons`, `bladeGroup`, `settleBladeRun`) | 278-595 | `engine.ts`; the pure grip rules in `items/wield.ts` (UI port U5b) |
 | `RESPAWN_DELAY`, `POSITION_MODS`, `feed`, `rollAgainst`, `markCombatEvent` | 709-760 | `engine.ts`, `damage.ts` |
 | `slainKey`, `fightsKey`, `bossKey`, `isSpotBoss`, `isNightNow`, `encounterPowerRatio`, `eligibleEncounters`, `spotCleared`, `spawnMonster` | 761-949 | `spawn.ts` (`isSiteBoss`, `siteCleared`) |
 | `feedTheFast`, `frontEnemy`, `liveEnemies`, `rollGroupSize`, `spawnGroup`, `warrantsAppearsLine` | 951-1102 | `engine.ts`, `spawn.ts` |
@@ -411,7 +413,6 @@ are in `onKill` and `onDefeat`.
 
 | Old part | Attaches through |
 |---|---|
-| Floating weapons, telekinesis | A system with its own tick, ordered before combat, calling `combat/damage-enemy`. The swing already reads `handSwingShare` of `items`. `landGraze` takes the share. |
 | Player techniques, monster techniques | Ported in spine port 5 by `src/systems/martial`: `registerPlayerAction('technique:')`, `registerMonsterAction('technique')`, the source `martial/position` on the two position hook stats. Learning and mastery are step 3. |
 | Counter techniques (`pickCounter`, `fireCounter`) | Ported in spine port 5 by `src/systems/martial` through `registerInterception`. |
 | Crafted spells, monster workings, `castCraftedAttack`, `castCraftedSelf`, `healEnemy` | Ported in spine port 5 by `src/systems/spellcraft`: `registerPlayerAction('grimoire:')`, `registerMonsterAction('cast')`, `combat/land-slices`, `combat/heal-enemy`. The book's writing side is step 3. |
@@ -684,3 +685,69 @@ Spec: `tests/facetAbilities.test.ts`, "Basilisk Hide" (old
   daypart and sky, and the Stations row asks `lineUnder` with the clock
   view's night flag and the weather view's `skies`, so the view is not tied
   to every tick (kernel decision 38).
+
+## UI port U5b: weapons the mind holds
+
+A gap of the core port, found by U5: the old combat attacked with the
+weapons held in telekinetic grips, and the rebuild's combat had no such
+attack. Old `combat.ts` lines 278 to 595 (the floating clock and strike)
+and the volley half of `beginUnaimed` (2923 to 2980). Restored as the old
+rule; nothing else changed.
+
+- A `telekinetic:N` grant (`items/wield.ts`: the last N grips of the body)
+  makes a grip one the mind holds. A weapon in one floats. Vashkāra's gene
+  grants `arms:+4` and `telekinetic:6`: six grips, none a hand.
+- The fight's `floating` field (old `CombatState.floating`): the bar, the
+  next grip in turn (`nth`) and the rotation count (`run`). `volley`: the
+  strikes left, the share of a strike banked, strikes per tick, the
+  ability's name. Both are absent while no grip holds a weapon, so a save
+  without a telekinetic grant has neither (no slice version change; the
+  outcome digests are unchanged).
+- The turn (`tickFloatingWeapons`), each tick after the buff-slot actives
+  and before the player's bar, on the stat block the tick started with:
+  with nothing floating the clock is dropped (unbanked) and the rack's
+  finished runs settle; a volley in flight strikes first (`rate` a tick,
+  banked in `acc`); then the rack's bar fills at the player's fill rate and
+  one grip strikes per full bar, the grips in slot order in turn. A strike
+  that kills ends the tick.
+- The strike (`floatingSwing`): no exertion, stamina, position, technique,
+  riposte or parry. Evade (skipped for `ignores_dodge` in the Attacks arm,
+  then the magnet) and fumble (conditions, darkness) roll as for the hands;
+  a miss can graze for the grip's share times the grip. A hit is the damage
+  stat times `floatShare` (the floating grips over the grips holding
+  something, the complement of the hands' `handSwingShare`) times
+  `telekineticGrip` (1 + 0.5 x Wisdom / (Wisdom + 120), the formula
+  Wisdom), a crit (`proc:crit` at the crit stat, times crit damage),
+  variance, the weapon's type through `playerDamageType(ctx, slot)`, its
+  own bonus damage and rune riders, one blow of oil (the blow riders), the
+  bite of the target's conditions. `combat:attacks`, `onCrit` and
+  `combat:crits` as a swing; WIS 1 and skill XP to combat and geneshaping
+  (2 + reward level x 0.25). The old strike also applied the expressed
+  gene's on-crit conditions; those are left behind for every blow (see the
+  mutagens README).
+- The feed: no line per strike. A strike adds to a floating run
+  (`log/feed-floating`, id `blades`): "🌀 Your telekinetic weapons attack
+  <the foe>:" with damage, crit and missed tallies and the damage report
+  (steps "Share of damage on telekinetic weapons" and "Telekinetic grip
+  (Wisdom)"). A run closes when the rack completes a rotation (its run
+  number is below the rack's); a volley's strikes fold under "🗡️ <name> —
+  your telekinetic weapons hit <the foe>:", which closes with the volley.
+  With no fight every blade run settles. The tick keeps the open blade
+  runs for itself (`openBladeRuns`): the log takes the feed requests after
+  the tick returns, and a settle of a run that is not open is not sent.
+- The volley (`PickedActive.volley`, the gene active of `mutagens`): after
+  the fast and the hand checks and before anything is aimed, with nothing
+  in a telekinetic grip "<icon> <name> — no weapon is equipped in a
+  telekinetic grip, so it does nothing (cooldown still spent)."; otherwise
+  the rack starts over on a new run, the volley is armed with `hits`
+  strikes over `ticks`, and "<icon> <name> — your telekinetic weapons make
+  <n> strikes on <the foe>."; the cooldown is stamped either way and the
+  tick stops there. The player's bar with every grip floating and no legal
+  action is held ("🧘 No free hand for a weapon attack"), as before.
+- A floating strike emits `combat/hit` (kind `attack`), as every landing
+  here does; the old strike had no hit signal and nothing listens to the
+  event.
+- Tests: `tests/mutagens.test.ts` "Vashkāra of the Unheld Blades" (the old
+  cases, plus the volley with nothing aloft, a settled rotation's working
+  and a partial grant); the pure grip rules in `tests/wield.test.ts`.
+
