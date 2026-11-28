@@ -196,6 +196,7 @@ export function siteOf(ctx: Reads, spot: SpotDef): EncounterSite {
     ...(spot.modifierWeights ? { modifierWeights: spot.modifierWeights } : {}),
     ...(spot.fightLimit ? { fightLimit: spot.fightLimit } : {}),
     ...(spot.stampOnClear ? { stampOnClear: spot.stampOnClear } : {}),
+    ...(spot.clearedMsg ? { clearedMsg: spot.clearedMsg } : {}),
     ...(levelStep ? { levelStep } : {}),
     ...(dynamicLevel ? { dynamicLevel } : {}),
   };

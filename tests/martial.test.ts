@@ -150,6 +150,7 @@ import {
   combat,
   combatOf,
   feedOf,
+  hardenFoes,
   keepHunting,
   learn,
   logOf,
@@ -162,7 +163,7 @@ import {
 import { ask, emit, equip, giveItem, makeGame, patch, reads, run, setMods, slice } from './helpers';
 import { inscribe as inscribeArcane } from '../src/systems/arcane';
 import { setPrepared, type SpellcraftState } from '../src/systems/spellcraft';
-import { statBlockOf } from '../src/systems/stats';
+import { MONSTER_ACTION_BAR, statBlockOf } from '../src/systems/stats';
 import { MAX_MASTERY_TIER } from '../src/systems/martial';
 
 const mOf = (kernel: Kernel): MartialState => slice<MartialState>(kernel, 'martial');
@@ -1309,6 +1310,23 @@ describe('weapon states', () => {
     ask(g, abandon, undefined);
     expect(slice<ItemsState>(g, 'items').inventory.length).toBe(packBefore + 1);
   });
+
+  // UI port U5c (old `combat.ts` 4751): after the drop, the feed says where
+  // the blade went, after the blow's line and before a mastery line.
+  it('a Weapon Drop in a fight says the blade lies in the dirt', () => {
+    const g = fresh(45);
+    learn(g, 'weapon_drop');
+    equip(g, 1);
+    stage(g, [{ monsterId: 'goblin', level: 1 }]);
+    hardenFoes(g);
+    for (let i = 0; i < 400 && !mOf(g).grounded; i++) g.tick();
+    expect(mOf(g).grounded?.defId).toBe('rusty_sword');
+    const lines = texts(g);
+    const said = lines.indexOf('🤲 Your Rusty Sword lies in the dirt — you fight on bare-handed.');
+    expect(said).toBeGreaterThan(0);
+    expect(lines[said - 1]).toMatch(/^⚔️ 🤲 Weapon Drop strikes the Goblin for \d+/);
+    expect(lines.filter((t) => t.includes('lies in the dirt'))).toHaveLength(1);
+  });
 });
 
 // ---------- Ways in: per-entry reads ----------
@@ -1448,6 +1466,26 @@ describe('impaled weapons', () => {
     expect(mOf(g).impaled).toBeNull();
     expect(weapon(g)?.defId).toBe('rusty_sword');
   });
+
+  // UI port U5c (old `combat.ts` 4755): Gather coils, Impaling Swing leaves
+  // the sword in the goblin, and the feed says so.
+  it('an Impaling Swing in a fight says the blade stays buried in the foe', () => {
+    const g = fresh(83);
+    learn(g, 'gather');
+    learn(g, 'impaling_swing');
+    equip(g, 1);
+    stage(g, [{ monsterId: 'goblin', level: 1 }]);
+    hardenFoes(g);
+    for (let i = 0; i < 600 && !mOf(g).impaled; i++) g.tick();
+    expect(mOf(g).impaled?.defId).toBe('rusty_sword');
+    const lines = texts(g);
+    const said = lines.indexOf('🗡 Your Rusty Sword stays buried in the Goblin — you fight on bare-handed.');
+    expect(said).toBeGreaterThan(0);
+    let blow = -1;
+    for (let i = said - 1; i >= 0 && blow < 0; i--) if (lines[i].startsWith('⚔️ 🫸🗡 Impaling Swing strikes the Goblin for')) blow = i;
+    expect(blow).toBeGreaterThanOrEqual(0);
+    expect(lines.slice(blow + 1, said).every((t) => !t.startsWith('⚔️'))).toBe(true);
+  });
 });
 
 // ---------- Rune graph surgery ----------
@@ -1573,6 +1611,44 @@ describe('readied spells', () => {
     expect(run(g, (ctx) => spellIsHeld(ctx, uid))).toBe(false);
     hold(g, uid);
     expect(run(g, (ctx) => spellIsHeld(ctx, uid))).toBe(true);
+  });
+
+  // UI port U5c (old `combat.ts` 4172): the old buff slot picked Ready Spell
+  // without reading the book, and with nothing to ready the form did not
+  // come and the slot did nothing else that tick. A defensive form after it
+  // in the rotation waits; one before it fires.
+  it('with nothing to ready, Ready Spell holds the buff slot for the tick: Sidestep after it waits', () => {
+    const slotTick = (order: string[]): Kernel => {
+      const g = fresh(78);
+      learn(g, 'ready_spell');
+      learn(g, 'sidestep');
+      inCombat(g);
+      expect(g.dispatch(setRotation({ order })).ok).toBe(true);
+      // The foe winds up (Ready Spell: its bar at 55% or more) and has just
+      // hit (Sidestep: a hit inside 20 ticks). The book is empty.
+      patch(g, (slices) => {
+        slices.combat.fight.enemies[0].bar = 0.6 * MONSTER_ACTION_BAR;
+        slices.combat.fight.events.onHit = slices.clock.totalTicks;
+      });
+      expect(readyable(g)).toBeNull();
+      g.tick();
+      return g;
+    };
+    const sidestepped = (g: Kernel) => combatOf(g).fight!.buffs.some((b) => b.name === 'Sidestep');
+
+    const held = slotTick(['technique:ready_spell', 'technique:sidestep']);
+    expect(sidestepped(held)).toBe(false);
+    expect(combatOf(held).fight!.cooldowns['technique:sidestep'] ?? 0).toBe(0);
+    // The form itself did not come: no clock, no seat, no practice.
+    expect(combatOf(held).fight!.cooldowns['technique:ready_spell'] ?? 0).toBe(0);
+    expect(combatOf(held).fight!.position).toBe(NEUTRAL_POSITION);
+    expect(techniqueExecutions(mOf(held), 'ready_spell')).toBe(0);
+    expect(held.skips().filter((s) => s.action === 'combat/rotation').map((s) => s.reason)).toEqual([
+      'player entry "technique:ready_spell": no prepared spell with a strike or a heal can be paid for',
+    ]);
+
+    const first = slotTick(['technique:sidestep', 'technique:ready_spell']);
+    expect(sidestepped(first)).toBe(true);
   });
 
   it('readying pays mana up front and seats you; the position is discoverable', () => {

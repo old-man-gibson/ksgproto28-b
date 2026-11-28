@@ -5,5 +5,7 @@
   { "id": "learned_benched", "text": "🔒 {icon} {name} is on the bench: all {cap} technique slots are in use." },
   { "id": "slots_full", "text": "🔒 All {cap} technique slots are in use. Bench a technique first." },
   { "id": "school_taught", "text": "🥋 {teacher} teaches you the {icon} {name} school. Its stance is now in the Combat tab." },
-  { "id": "mastery_reached", "text": "🎓 {name} mastery tier reached: {tier}." }
+  { "id": "mastery_reached", "text": "🎓 {name} mastery tier reached: {tier}." },
+  { "id": "weapon_grounded", "text": "🤲 Your {item} lies in the dirt — you fight on bare-handed." },
+  { "id": "weapon_impaled", "text": "🗡 Your {item} stays buried in {foe} — you fight on bare-handed." }
 ]

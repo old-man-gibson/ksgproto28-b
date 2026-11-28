@@ -481,12 +481,14 @@ registerPlayerAction(GENE_ACTIVE, {
         },
       };
     }
+    // No `approach`: the magnet check reads the swing's type, not the gene's.
+    // The old code took a working's strike type, else `playerDamageType`
+    // (old `combat.ts` 4312); a gene blow is not a working. UI port U5c.
     const picked: PickedActive = {
       id,
       cooldown: spec.cooldown,
       usesHands: false,
       ...(spec.sure ? { sure: true } : {}),
-      approach: spec.damageType ?? 'bludgeoning',
       blow(c, vs, target): BodyBlow {
         const stacksOn = (entity: string) => (status: string) =>
           heldOf(c.read(statuses), entity).find((s) => s.id === status)?.stacks ?? 0;

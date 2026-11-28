@@ -15,7 +15,7 @@ import {
   skipped,
   type DeepReadonly,
 } from '../../kernel';
-import combat, { enemyKilled, inForcedFight, standingLines, TOLL_GOLEM, type EncounterLine } from '../combat';
+import combat, { enemyKilled, inForcedFight, standingLines, TOLL_GOLEM, TOLL_SPELL_FLAG, type EncounterLine } from '../combat';
 import counters, { conditionsMet, counterValue, setCounter, type Condition } from '../counters';
 import { floorClearedEvent, FLOORS } from '../ladder';
 import { textSchema } from '../log';
@@ -728,7 +728,7 @@ const world = defineSystem<WorldState, WorldView>({
     on(enemyKilled, (ctx, { payload }) => {
       if (payload.defId !== TOLL_GOLEM) return;
       if (!hasKeyItem(ctx, 'toll_stamp')) grantKeyItem(ctx, 'toll_stamp');
-      if (counterValue(ctx.read(counters), 'flag:toll_encounter_spell') < 1) ctx.emit(setCounter, { key: 'flag:toll_brute_force', value: 1 });
+      if (counterValue(ctx.read(counters), TOLL_SPELL_FLAG) < 1) ctx.emit(setCounter, { key: 'flag:toll_brute_force', value: 1 });
     }),
   ],
 

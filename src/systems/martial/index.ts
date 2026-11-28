@@ -53,7 +53,7 @@ import combat, {
   type PickedActive,
 } from '../combat';
 import counters, { conditionsMet, counterChanged, counterValue, setCounter, type Condition } from '../counters';
-import items, { giveBack, itemDefOf, runeEffectAt, runeRefKey, takeWeapon, type ItemInstance } from '../items';
+import items, { giveBack, itemDefOf, itemName, runeEffectAt, runeRefKey, takeWeapon, type ItemInstance } from '../items';
 import { feedLine, fillText, logLine, textSchema, the, type DamageReport, type DamageStep, type TextRecord } from '../log';
 import { NPCS } from '../npcs';
 import prestige, { legacyTechniqueSlots } from '../prestige';
@@ -720,6 +720,22 @@ const practise = (ctx: ActionCtx, def: TechniqueDef): void => {
   ctx.request(recordRequest, { technique: def.id });
 };
 
+/**
+ * The follow-through left the blade in the dirt or in the target: the feed
+ * says so, after the equipment step and before the mastery line. The old
+ * `runCombatTick` (old `combat.ts` 4751 to 4758) read the technique's own
+ * `equipment` and the fight's grounded or impaled blade. UI port U5c.
+ */
+function leftBehind(ctx: ActionCtx, def: TechniqueDef, target: DeepReadonly<{ name: string }>): void {
+  const effect = def.move.equipment;
+  if (effect !== 'ground' && effect !== 'impale') return;
+  const m = ctx.read(martial);
+  if (effect === 'ground' && m.grounded) feed(ctx, fillText(TEXT.weapon_grounded, { item: itemName(m.grounded) }));
+  else if (effect === 'impale' && m.impaled) {
+    feed(ctx, fillText(TEXT.weapon_impaled, { item: itemName(m.impaled), foe: the(target.name) }));
+  }
+}
+
 registerPlayerAction(PREFIX, {
   rank: 30,
   known: (ctx) => knownTechniques(ctx.read(martial)).map(rotationId),
@@ -761,8 +777,9 @@ registerPlayerAction(PREFIX, {
           to: exit,
         },
         ...(move.equipment ? { before: (c: ActionCtx) => c.request(techniqueEquipment, { technique: def.id, phase: 'pre' }) } : {}),
-        after(c) {
+        after(c, target) {
           if (move.equipment) c.request(techniqueEquipment, { technique: def.id, phase: 'post' });
+          leftBehind(c, def, target);
           practise(c, def);
         },
       };
@@ -770,9 +787,13 @@ registerPlayerAction(PREFIX, {
     }
 
     // Readying a working pays its mana now. With nothing prepared that can
-    // be held and paid for, the form does not come (old: silently).
+    // be held and paid for, the form does not come, and it still takes the
+    // buff slot for the tick: no buff active after it fires (old: silently;
+    // the old pick passed the form and the slot did nothing).
     const readied = move.readiesSpell ? readyableSpell(ctx, statBlockOf(ctx)) : null;
-    if (move.readiesSpell && !readied) return 'no prepared spell with a strike or a heal can be paid for';
+    if (move.readiesSpell && !readied) {
+      return { id, cooldown: move.cooldown, usesHands: false, holdsSlot: 'no prepared spell with a strike or a heal can be paid for' };
+    }
 
     // A defensive form: it fires from the buff slot as soon as its moment comes.
     return {

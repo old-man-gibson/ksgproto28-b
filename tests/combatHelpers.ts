@@ -47,6 +47,7 @@ function siteOfSpot(id: string): TestSite {
     ...(spot.modifierWeights ? { modifierWeights: spot.modifierWeights } : {}),
     ...(spot.fightLimit ? { fightLimit: spot.fightLimit } : {}),
     ...(spot.stampOnClear ? { stampOnClear: spot.stampOnClear } : {}),
+    ...(spot.clearedMsg ? { clearedMsg: spot.clearedMsg } : {}),
     ...(dynamicLevel ? { dynamicLevel } : {}),
     ...(spot.forced ? { forced: true } : {}),
   };

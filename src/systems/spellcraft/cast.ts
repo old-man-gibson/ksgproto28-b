@@ -29,13 +29,14 @@ import combat, {
   stampAction,
   stampCooldown,
   TOLL_GOLEM,
+  TOLL_SPELL_FLAG,
   triggerHolds,
   type ActionCtx,
   type Enemy,
   type Fight,
   type TypedSlice,
 } from '../combat';
-import { setCounter } from '../counters';
+import { setCounterNow } from '../counters';
 import { feedLine, the, The, type DamageReport, type DamageStep } from '../log';
 import { rollProcChance } from '../mercy';
 import { kitOf, MONSTERS, monsterTagSet, penetrationOf } from '../monsters';
@@ -86,7 +87,6 @@ const feed = (ctx: ActionCtx, text: string, damage?: DamageReport): void =>
 
 // ---- the toll collector (old `floodedFloor.ts`: `noteTollSpell`, `reactTollGolem`) ----
 
-const TOLL_SPELL_FLAG = 'flag:toll_encounter_spell';
 const TOLL_REACTION_TICKS = 80;
 const TOLL_REACTIONS: Partial<Record<DamageType, string>> = { heat: 'toll_steam', cold: 'toll_ice', lightning: 'toll_overdrive' };
 const TOLL_REACTION_TEXT: Record<string, string> = {
@@ -96,9 +96,14 @@ const TOLL_REACTION_TEXT: Record<string, string> = {
     '⚡ Lightning applies Stamping Overdrive to the collector for 8s: it attacks faster and takes 12 lightning damage each time it acts.',
 };
 
-/** Any working of the player's in the toll office counts against the spell-free title. The old `noteTollSpell`. */
+/**
+ * Any working of the player's in the toll office counts against the
+ * spell-free title. The old `noteTollSpell`. Written at once: a working that
+ * ends the fight closes it in the same handler, and the close clears the
+ * flag only when it reads it set (combat `closeCombat`, old 5334).
+ */
 function noteTollSpell(ctx: ActionCtx): void {
-  if (openFight(ctx)?.enemies.some((e) => e?.defId === TOLL_GOLEM)) ctx.emit(setCounter, { key: TOLL_SPELL_FLAG, value: 1 });
+  if (openFight(ctx)?.enemies.some((e) => e?.defId === TOLL_GOLEM)) ctx.request(setCounterNow, { key: TOLL_SPELL_FLAG, value: 1 });
 }
 
 /**

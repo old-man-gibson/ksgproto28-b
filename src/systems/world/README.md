@@ -111,7 +111,10 @@ cold and lightning are set in `spellcraft` (`cast.ts`).
 ## The site
 
 `siteOf(ctx, spot)` builds the `EncounterSite` of `combat` from a spot, with
-`levelStep` and `dynamicLevel` from `ladder`.
+`levelStep` and `dynamicLevel` from `ladder`. A spot's `clearedMsg` is the
+log line combat writes when the fight limit is reached, before the standard
+cleared line: the Vermin Hall's "The vermin are driven out..." (old
+`combat.ts` `onKill` named the spot in code; UI port U5c).
 
 ## Left behind
 

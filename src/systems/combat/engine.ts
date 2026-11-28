@@ -216,6 +216,12 @@ export const DARK_MISS_CHANCE = 0.15;
 export const DARK_DODGE_PENALTY = 0.25;
 /** The monster whose fight opens with a 30-tick address. Old `floodedFloor.ts`. */
 export const TOLL_GOLEM = 'toll_collector_golem';
+/**
+ * Set by a working of the player's while the toll collector is in the fight
+ * (spellcraft), read at its kill (world: the brute-force title), cleared when
+ * any fight closes (`closeCombat`). Old `floodedFloor.ts`.
+ */
+export const TOLL_SPELL_FLAG = 'flag:toll_encounter_spell';
 
 const PLAYER_CRIT = 'proc:crit';
 const monsterCritKey = (defId: string): string => `proc:crit:${defId}`;
@@ -1498,6 +1504,12 @@ function closeCombat(ctx: C): void {
   for (const [key, value] of Object.entries(pendingWounds(ctx, fight))) {
     if (counterValue(counts, key) !== value) ctx.emit(setCounter, { key, value });
   }
+  // A working in the toll collector's fight counts against that fight only:
+  // every ending forgets it (old `closeCombat`, `delete state.stats[...]`).
+  // The flag is written at once by the cast (`setCounterNow`), so a working
+  // that ends the fight in this handler is read here. The world's handler of
+  // the collector's kill was queued first and still reads it.
+  if (counterValue(counts, TOLL_SPELL_FLAG) > 0) ctx.emit(clearCounter, { key: TOLL_SPELL_FLAG });
   ctx.request(fireStatusEvent, { entity: PLAYER, on: 'combatEnd' });
   if (fight) {
     for (const e of fight.enemies) if (e) forget(ctx, e);
@@ -1999,7 +2011,10 @@ export function runCombatTick(ctx: C): void {
   // clock is stamped here, as the old buff slot stamped it for a working on
   // the caster and for a defensive form.
   const buff = pickActive(ctx, 'buff');
-  if (buff?.cast) {
+  // Picked but not coming (a Ready Spell form with nothing to ready): the
+  // slot is spent on it for this tick, and nothing after it in the rotation fires.
+  if (buff?.holdsSlot) reportRefusal(ctx, c, PLAYER, buff.id, buff.holdsSlot);
+  else if (buff?.cast) {
     c.cooldowns[buff.id] = buff.cooldown;
     buff.cast(ctx as ActionCtx);
     if (!state.fight) return;
@@ -2109,8 +2124,10 @@ function playerPhase(ctx: C, c: Fight, monster: Enemy, stats: Readonly<DerivedSt
   const approach = active?.approach ?? playerDamageType(ctx);
   const pulled = magnetBypassesDodge(roller(ctx), heldBy(ctx, monster), approach);
   const dark = ctx.derived(hook.darkness);
-  // Empty stance: a weapon blow that cannot be dodged and lands at its raw size.
-  const empty = !active && heldWith(mine(ctx), 'pureBlows') !== null;
+  // Empty stance: a weapon blow, the plain swing or a technique's, that cannot
+  // be dodged and lands at its raw size. Not a working or the body's own blow
+  // (old `!active?.spec && !active?.crafted`).
+  const empty = !active?.blow && !active?.cast && heldWith(mine(ctx), 'pureBlows') !== null;
   // `ignores_dodge` in the body's Attacks arm says it of every swing (the mutagens port).
   const sure = empty || !!active?.sure || !!bodyHooks().sureSwing?.(ctx);
   const evaded = !sure && !pulled && monster.hp > 0 && rollAgainst(ctx, statsOf(ctx, monster).dodge, blind);
@@ -2193,6 +2210,10 @@ function swing(
         steps.push({ label: 'Size difference', mult: scale });
       }
     }
+    // The body's attribute XP comes with the pricing, before the blow lands,
+    // so a retaliation that knocks the player out does not take it back
+    // (old `combat.ts` 4474). UI port U5c.
+    if (body.attrXp) ctx.emit(grantAttrXp, body.attrXp);
     // A stun is time off the target's own bar; a self delay, off the player's.
     if (body.stun) monster.bar = Math.max(0, monster.bar - body.stun);
     if (body.selfDelay) c.playerBar = Math.max(0, c.playerBar - body.selfDelay);
@@ -2410,7 +2431,7 @@ function swing(
       shape?.to ? (statusDisplacedExit(roller(ctx), mine(ctx)) ?? shape.to) : NEUTRAL_POSITION,
     );
   }
-  if (shape) active?.after?.(ctx as ActionCtx);
+  if (shape) active?.after?.(ctx as ActionCtx, monster);
 
   // Spill: part of the blow carries past its target into a random flanker,
   // or into every flank for a blow thrown at the room (`splashAll`) or a body
@@ -2459,7 +2480,6 @@ function swing(
   // Some conditions cost the player every time they swing.
   if (applyRetaliation(ctx, 'onAttack')) return true;
 
-  if (body?.attrXp) ctx.emit(grantAttrXp, body.attrXp);
   ctx.emit(grantAttrXp, { attr: 'str', amount: 2 });
   ctx.emit(grantAttrXp, { attr: 'dex', amount: 1 });
   ctx.emit(grantSkillXp, { tags: usedTags, amount: 4 + rewardLevel(monster) * 0.5 });

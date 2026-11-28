@@ -353,7 +353,10 @@ In a fight, through `combat/rotation`, once per fight, entry and reason.
 - The player's `technique:<id>`: no technique has the id; the technique is
   not known; a Ready Spell form with no prepared spell that has a strike or
   a heal and can be paid for ("no prepared spell with a strike or a heal
-  can be paid for"; the old form did not come, silently).
+  can be paid for"; the old form did not come, silently). That pick still
+  holds the buff slot for the tick (`PickedActive.holdsSlot`): no buff
+  active after it fires, no clock is stamped (old `combat.ts` 4172; UI port
+  U5c).
 
 Not a skip, the ordinary rhythm of a fight: the clock, the position, a
 trigger that does not hold, the weapon family not in hand, the slot (a
@@ -460,3 +463,15 @@ Spine port 5:
   `sheathedItem` (the sheathed blade, one copy per slice object, so a view
   build hands out the same copy while the blade is unchanged). The pack's
   spare marks count the sheathed blade as a beater.
+
+## UI port U5c
+
+- The left blade (old `combat.ts` 4751-4758): a shaped blow's `after` hook
+  gets the target. After the equipment step, a technique whose own
+  `equipment` is `ground` with a grounded blade writes "🤲 Your <blade>
+  lies in the dirt — you fight on bare-handed.", one that is `impale` with
+  an impaled blade "🗡 Your <blade> stays buried in <the foe> — you fight on
+  bare-handed." (`martial_text.json` `weapon_grounded`, `weapon_impaled`;
+  the blade by `itemName`, the foe through `the`), then the mastery line.
+- Ready Spell with nothing to ready holds the buff slot (`holdsSlot`,
+  section "Skip reasons").

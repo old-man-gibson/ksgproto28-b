@@ -157,6 +157,7 @@ export const spots = registry(
     encounters: s.optional(s.array(encounter)),
     fightLimit: s.optional(s.number({ integer: true, min: 1 })),
     stampOnClear: s.optional(s.string()),
+    clearedMsg: s.optional(s.string({ help: 'Log line when the fight limit is reached, before the standard cleared line.' })),
     scene: s.optional(s.enum(['town', 'hall', 'crypt', 'cistern', 'webs'])),
     caged: s.optional(s.boolean({ help: 'Bestiary: a kill here grants each fact at its minKills, no roll.' })),
     healBetweenBouts: s.optional(
@@ -342,6 +343,8 @@ export interface SpotDef {
   encounters?: EncounterLine[];
   fightLimit?: number;
   stampOnClear?: string;
+  /** Written to the log when the site is cleared (old `onKill`: the Vermin Hall's line). */
+  clearedMsg?: string;
   scene?: string;
   caged?: boolean;
   healBetweenBouts?: { maxAttrTotal: number };

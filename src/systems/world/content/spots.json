@@ -1049,6 +1049,7 @@
       }
     ],
     "fightLimit": 6,
+    "clearedMsg": "The vermin are driven out. A route to The Records Passage is now open.",
     "groupWeights": [
       {
         "size": 1,

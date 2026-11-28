@@ -30,6 +30,7 @@ import {
   frontEnemy,
   hardenFoes,
   hpOf,
+  learn,
   patchFight,
   setPool,
   stage,
@@ -974,6 +975,44 @@ describe.skipIf(!CORE)('Weakest Weapon Master', () => {
       expect(f.damage!.slices[0].resisted).toBe(0);
       expect(f.damage!.slices[0].armor).toBe(0);
     }
+  });
+
+  // UI port U5c (old `combat.ts` 4326): Empty covers every weapon blow, a
+  // technique's as well as the plain swing (old `!active?.spec &&
+  // !active?.crafted`). A foe in armour at the dodge cap: no blow is dodged
+  // and none meets the armour.
+  it('Empty technique blows are not dodged and skip armour and resistance', () => {
+    const k = wearing(30);
+    trained(k, 5);
+    k.dispatch(chooseOption({ v: 4 }));
+    learn(k, 'gather');
+    intoFight(k);
+    for (const e of combatOf(k).fight!.enemies) {
+      if (!e) continue;
+      setMods(
+        k,
+        [
+          { stat: 'stats/maxHp', kind: 'add', value: 1e9 },
+          { stat: 'stats/dodge', kind: 'add', value: 5 },
+          { stat: 'stats/armor', kind: 'add', value: 50 },
+        ],
+        e.entity,
+      );
+    }
+    patchFight(k, (state) => {
+      for (const e of state.fight!.enemies) if (e) e.hp = 1e9;
+    });
+    expect(enemyStats(k, frontEnemy(k)).dodge).toBeGreaterThan(0.5);
+    for (let t = 0; t < 400; t++) k.tick();
+    const lines = transcript(k);
+    const gathers = lines.filter((f) => f.damage?.label === 'Gather');
+    expect(gathers.length).toBeGreaterThan(1);
+    for (const f of gathers) {
+      expect(f.damage!.slices[0].armor).toBe(0);
+      expect(f.damage!.slices[0].resisted).toBe(0);
+      expect(f.damage!.slices[0].dealt).toBe(f.damage!.slices[0].raw);
+    }
+    expect(lines.filter((f) => f.text.includes('evades your attack'))).toEqual([]);
   });
 });
 

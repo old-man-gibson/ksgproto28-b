@@ -124,6 +124,10 @@ for the body's grants and size, which old `equipment.ts` read live through
   share, weapon riders, coating, position change, contact retaliation or
   `combat:attacks`; XP to `combat` and `geneshaping`, CON 3). The gene active
   registers as the kind `gene` at rank 10, as old `activeRotation` placed it.
+  It sets no `approach`: the magnet check reads the swing's type, as the old
+  swing did for every active that was not a working (UI port U5c; old
+  `combat.ts` 4312). CON 3 is granted when the blow is priced, before the
+  retaliation check (old 4474).
 - `world`: none (the Vivarium already lists `mutagens`).
 
 ### Stats

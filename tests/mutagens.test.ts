@@ -109,7 +109,9 @@ import {
 import type { FeedEntry, LogState } from '../src/systems/log';
 import { BASE_SPEED, formulaAttr } from '../src/systems/stats';
 import { SPOTS } from '../src/systems/world';
-import { combatOf, feedOf, hardenFoes, huntingGame, patchFight, SITES, spawn } from './combatHelpers';
+import type { AttributesState } from '../src/systems/attributes';
+import { applyStatus } from '../src/systems/statuses';
+import { combatOf, feedOf, hardenFoes, huntingGame, patchFight, SITES, spawn, stage } from './combatHelpers';
 import { ask, equip, giveItem, makeGame, patch, reads, run, setMods, slice } from './helpers';
 import oldGenerated from './mutagensGenerated.json';
 
@@ -1477,6 +1479,67 @@ describe('the Active arm reaches the ability', () => {
     g.dispatch(placeMutagen({ socket: 'f', id: 'rime_edge', quality: 'c' }));
     expect(geneAbility(chromosomeOf(g))!.spec.damageType).toBe('cold');
     expect(geneAbilityBase(chromosomeOf(g))!.spec.damageType).toBe('piercing');
+  });
+});
+
+describe('the body’s blow in the fight (UI port U5c)', () => {
+  const attrsOf = (g: Kernel) => slice<AttributesState>(g, 'attributes').attrs;
+  const bites = (g: Kernel) => feedOf(g).filter((l) => l.text.includes('Troll Bite hits')).length;
+
+  // Old `combat.ts` 4312: the magnet read a working's strike type, else the
+  // swing's (`playerDamageType`), so the body's own blow met it with the
+  // swing's type and never its own. A Storm Edge in the Attacks arm makes
+  // the swing lightning; Troll Bite stays piercing; Magnetized lets nothing
+  // lightning miss, whatever the dodge.
+  it('a magnetized foe at the dodge cap never dodges Troll Bite while the swing is lightning', () => {
+    const g = fresh(3);
+    setChromosome(g, chromo({ main: gene('troll'), placed: { g: gene('storm_edge') } }));
+    expect(run(g, (ctx) => playerDamageType(ctx))).toBe('lightning');
+    expect(geneAbility(chromosomeOf(g))!.spec.damageType).toBe('piercing');
+    const [foe] = stage(g, [{ monsterId: 'goblin', level: 1 }]);
+    setMods(
+      g,
+      [
+        { stat: 'stats/maxHp', kind: 'add', value: 1e9 },
+        { stat: 'stats/dodge', kind: 'add', value: 5 },
+      ],
+      foe.entity,
+    );
+    patchFight(g, (state) => void (state.fight!.enemies[0]!.hp = 1e9));
+    ask(g, applyStatus, { entity: foe.entity, app: { id: 'magnetized', intensity: 1, duration: 'permanent' } });
+    setMods(g, [{ stat: 'stats/maxHp', kind: 'add', value: 1e6 }]);
+    patch(g, (s) => void (s.resources.values.hp = 1e6));
+    for (let i = 0; i < 500; i++) g.tick();
+    expect(bites(g)).toBeGreaterThan(1);
+    expect(feedOf(g).filter((l) => l.text.includes('evades your attack'))).toEqual([]);
+  });
+
+  // Old `combat.ts` 4474: the gene branch granted CON 3 while pricing the
+  // blow; STR 2 and DEX 1 come after the retaliation check, as in both builds.
+  it('a Troll Bite that Shardbound answers with a knockout still pays its CON 3, and no STR or DEX', () => {
+    const g = fresh(4);
+    setChromosome(g, chromo({ main: gene('troll'), placed: {} }));
+    stage(g, [{ monsterId: 'goblin', level: 1 }]);
+    hardenFoes(g);
+    ask(g, applyStatus, { entity: PLAYER, app: { id: 'shardbound', intensity: 4, duration: 'permanent' } });
+    let before = { con: 0, str: 0, dex: 0 };
+    for (let i = 0; i < 600 && combatOf(g).fight && bites(g) === 0; i++) {
+      // The foe never swings, and the player stands at 1 HP: the shards' tear is the knockout.
+      patch(g, (s) => {
+        s.combat.fight.enemies[0].bar = 0;
+        s.resources.values.hp = 1;
+      });
+      const a = attrsOf(g);
+      before = { con: a.con.xp, str: a.str.xp, dex: a.dex.xp };
+      g.tick();
+    }
+    expect(bites(g)).toBe(1);
+    expect(combatOf(g).fight).toBeNull();
+    expect(combatOf(g).lastFight?.outcome).toBe('knocked_out');
+    const after = attrsOf(g);
+    expect(after.con.xp - before.con).toBe(3);
+    expect(after.str.xp).toBe(before.str);
+    expect(after.dex.xp).toBe(before.dex);
   });
 });
 

@@ -286,7 +286,10 @@ into `cast.ts`, at the old call points of `castCraftedSelf` and
 
 - A cast of the player's while the toll collector is in the fight sets
   `flag:toll_encounter_spell` (a counterspell's payload included). The world
-  system's kill handler reads it for `flag:toll_brute_force`.
+  system's kill handler reads it for `flag:toll_brute_force`. The flag is
+  written at once (`counters/set-now`): combat's `closeCombat` clears it at
+  every ending and must read it in the handler of a working that ends the
+  fight (UI port U5c; old `combat.ts` 5334).
 - A strike that deals damage to the toll collector puts `toll_steam` (heat),
   `toll_ice` (cold) or `toll_overdrive` (lightning) on it, intensity 1, 80
   ticks, through `statuses/apply`, before the strike's own riders. The first

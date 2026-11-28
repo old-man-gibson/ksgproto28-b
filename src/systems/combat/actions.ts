@@ -155,8 +155,8 @@ export interface PickedActive {
   cast?(ctx: ActionCtx): void;
   /** Called when a shaped blow goes off, before its numbers are read (a blade drawn back into the hand). */
   before?(ctx: ActionCtx): void;
-  /** Called after a shaped blow landed (equipment follow-through, mastery). */
-  after?(ctx: ActionCtx): void;
+  /** Called after a shaped blow landed on `target` (equipment follow-through, mastery). */
+  after?(ctx: ActionCtx, target: DeepReadonly<Enemy>): void;
   /**
    * A use that takes the bar fill at once, before the fast, hand and to-hit
    * checks: the run's ability action (old `useFacetAction`). True when used.
@@ -170,6 +170,14 @@ export interface PickedActive {
    * stamps the cooldown whether a grip holds a weapon or not. UI port U5b.
    */
   volley?: { hits: number; ticks: number; name: string; icon: string };
+  /**
+   * Buff slot only: the active is picked but does not come this tick, for
+   * the reason given. Nothing else fires from the slot and no clock is
+   * stamped; the tick reports the reason once per fight. A Ready Spell form
+   * with nothing to ready (old `runCombatTick`: the buff slot's pick was
+   * spent on it). UI port U5c.
+   */
+  holdsSlot?: string;
 }
 
 export interface PlayerActionKind {
@@ -407,7 +415,11 @@ export interface BodyBlow {
   inflicts?(target: DeepReadonly<Enemy>): StatusApplication[] | undefined;
   /** Tags the blow's skill XP goes to. */
   tags: string[];
-  /** Attribute XP of the blow, on top of the swing's STR 2 and DEX 1. */
+  /**
+   * Attribute XP of the blow, on top of the swing's STR 2 and DEX 1. Granted
+   * when the blow is priced, before it lands; the swing's XP comes after the
+   * retaliation check.
+   */
   attrXp?: { attr: 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'; amount: number };
 }
 

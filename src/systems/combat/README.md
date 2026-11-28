@@ -305,7 +305,11 @@ the overgrowth ledger that `healEnemy` wrote on a status instance.
 ### The buff slot
 
 `pickActive(ctx, 'buff')` stamps the clock of the active it performs, as
-the old buff slot did for a spell and for a defensive form.
+the old buff slot did for a spell and for a defensive form. A pick with
+`holdsSlot` (a Ready Spell form with nothing to ready) is reported once per
+fight with its reason, stamps no clock and fires nothing: no active after
+it in the rotation fires from the slot that tick (old `combat.ts` 4172;
+UI port U5c).
 
 ### Port 5: changed while building
 
@@ -423,7 +427,8 @@ are in `onKill` and `onDefeat`.
 | Coatings (`spendCoating`) | `registerBlowRider`: `perHit` for the typed slices of each hit, `afterBlow` for the conditions and the "used up" line; alchemy port. A test registers one. |
 | Skill actives (`strike`, `spell`, `buff`) | No skill record in the registry is an active. A player kind for skill ids when one exists. Combat buffs exist since port 5 (`combat/add-buff`). |
 | The approach (`pendingApproach`) | No road of floors 0 to 6 has one. Step 4: `world` applies it after `combat/fight-started`, or through a field of `combat/start-forced`. |
-| Toll golem spell reactions, wards, festival, sea | Not ported. The 30-tick address of the toll golem is ported (`introTicks`); its reward is in `world` (spine port 6). |
+| Toll golem | The 30-tick address is here (`introTicks`); the spell reactions and the spell flag are in `spellcraft/cast.ts`; the reward is in `world` (spine port 6). `closeCombat` clears the spell flag (UI port U5c). |
+| Wards, festival, sea | Not ported. |
 
 ## Skip reasons
 
@@ -587,7 +592,9 @@ skip.
   type, stun (off the target's bar), self delay (off the player's bar),
   riders per hit, size doubling, execute, splash and `splashAll`, the
   conditions it leaves on each target it reached (the spill included), its
-  XP tags and CON 3. The kind `gene` registers at rank 10.
+  XP tags and CON 3 (granted when the blow is priced, UI port U5c). The kind
+  `gene` registers at rank 10. It sets no `approach`: the magnet check reads
+  the swing's type (UI port U5c).
 
 ## Step 3 (the runecarving port)
 
@@ -750,4 +757,45 @@ rule; nothing else changed.
 - Tests: `tests/mutagens.test.ts` "Vashkāra of the Unheld Blades" (the old
   cases, plus the volley with nothing aloft, a settled rotation's working
   and a partial grant); the pure grip rules in `tests/wield.test.ts`.
+
+## UI port U5c: the combat audit gaps
+
+Seven rules of the old `combat.ts` that U5b's audit found missing, ported
+as the old code has them.
+
+- The toll spell flag (old 5334): `closeCombat` clears
+  `flag:toll_encounter_spell` (`TOLL_SPELL_FLAG`) at every ending when it
+  reads it set; a fight that never had it sends no clear. The cast writes
+  the flag at once (`counters/set-now`, `spellcraft/cast.ts`), so a working
+  that ends the fight in the same handler is read and cleared; the world's
+  handler of the collector's kill was queued before the clear and still
+  reads the flag.
+- The Vermin Hall's line (old 1874, which named `f1_storerooms` in code):
+  the spot's `clearedMsg` in `world`, sent by `siteOf`; this system writes
+  `site.clearedMsg` before the cleared line, as before.
+- The Empty stance (old 4326): a blow is `empty` when the held statuses
+  have `pureBlows` and the active is neither the body's blow nor a
+  working: the plain swing and a technique's blow alike (old `!active?.spec
+  && !active?.crafted`). It is sure and lands at its raw size.
+- The buff slot (old 4172): a pick with `holdsSlot` takes the slot for the
+  tick and does nothing (`PickedActive.holdsSlot`, below).
+- The left blade (old 4751-4758): `PickedActive.after` takes the target;
+  `martial` writes "🤲 Your <blade> lies in the dirt — you fight on
+  bare-handed." or "🗡 Your <blade> stays buried in <the foe> — you fight
+  on bare-handed." after the equipment step and before the mastery line.
+- The magnet (old 4312): the gene active sets no `approach`, so the body's
+  blow meets the magnet with the swing's type (`playerDamageType`), not its
+  own.
+- The body's attribute XP (old 4474): `BodyBlow.attrXp` (CON 3) is granted
+  when the blow is priced, before it lands; a knockout by the `onAttack`
+  retaliation no longer skips it. STR 2, DEX 1 and the skill XP stay after
+  the retaliation check.
+- Outcome digests: the floor 1 budget run's state hash only (its site,
+  saved in this slice, carries the Vermin Hall's `clearedMsg`); John's
+  three runs and the other runs are unchanged.
+- Tests: `tests/tollCollector.test.ts` (two old cases of
+  `flooded-floor.test.ts` and four new), `tests/combatSystem.test.ts` (the
+  Vermin Hall), `tests/facetAbilities.test.ts` (Empty technique blows),
+  `tests/martial.test.ts` (the held buff slot, the two bare-handed lines),
+  `tests/mutagens.test.ts` (the magnet, the CON XP).
 

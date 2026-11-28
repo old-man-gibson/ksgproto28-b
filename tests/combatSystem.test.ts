@@ -50,7 +50,9 @@ import {
   SITES,
   stage,
 } from './combatHelpers';
-import { ask, equip, makeGame, patch, setMods, slice } from './helpers';
+import { ask, equip, makeGame, patch, run, setMods, slice } from './helpers';
+import type { LogState } from '../src/systems/log';
+import { siteOf, SPOTS } from '../src/systems/world';
 
 const rats: EncounterSite = { id: 'rats', name: 'Rat Hole', encounters: [{ monsterId: 'forest_rat', weight: 1, level: [1, 1] }] };
 
@@ -261,6 +263,24 @@ describe('the site record', () => {
     g.tick(300);
     expect(combatOf(g).fight).toBeNull();
     expect(counterOf(g, 'kills')).toBe(2);
+  });
+
+  // UI port U5c (old `combat.ts` 1874, which named the spot in code): the
+  // Vermin Hall's line is its spot's `clearedMsg`, sent by `siteOf`.
+  it('clearing the Vermin Hall writes "The vermin are driven out..." and then the cleared line', () => {
+    const line = 'The vermin are driven out. A route to The Records Passage is now open.';
+    const g = makeGame({ seed: 8 });
+    const site = run(g, (ctx) => siteOf(ctx as never, SPOTS.f1_storerooms));
+    expect(site.clearedMsg).toBe(line);
+    equip(g, 1);
+    sturdy(g);
+    expect(g.dispatch(hunt({ site })).ok).toBe(true);
+    for (let i = 0; i < 20000 && counterOf(g, 'fights:f1_storerooms') < 6; i++) g.tick();
+    expect(counterOf(g, 'fights:f1_storerooms')).toBe(6);
+    const log = logOf(g);
+    expect(log.filter((l) => l === line)).toHaveLength(1);
+    expect(log[log.indexOf(line) + 1]).toBe('🏞️ The Vermin Hall cleared. No encounters remain.');
+    expect(slice<LogState>(g, 'log').log.find((e) => e.msg === line)?.kind).toBe('explore');
   });
 
   it('a monster that keeps its wounds carries them between fights, and its death ends them', () => {
