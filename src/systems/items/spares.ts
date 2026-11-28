@@ -17,8 +17,8 @@
  * Never compared, on either side: forged items, items with a conditional
  * modifier, and what the festival lends for an attempt (its issued weapon,
  * the royale's finds). An item a saved Loadout names beats and counts in the
- * hand budget but is never marked itself (the rebuild has no Loadouts yet:
- * UI port U6; the input carries the names).
+ * hand budget but is never marked itself (the input's `named`: the martial
+ * view's `loadoutUids`, UI port U6).
  *
  * Hands: of a base that fits a hand, the best K copies stay. K is the arms
  * left after the hands holding another base (each at its arm cost), over this

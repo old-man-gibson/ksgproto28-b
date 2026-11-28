@@ -11,8 +11,9 @@
  *   views publish them (`spareInputOf`); `stateWith` builds one;
  * - the festival's issued weapon and royale finds are the input's `lent`
  *   (the item rows' `lent`, from the festival's facts);
- * - a Loadout's pieces are the input's `named`: the rebuild has no Loadouts
- *   yet (UI port U6), so the panels pass none, and these cases name the uids;
+ * - a Loadout's pieces are the input's `named`: the martial view's
+ *   `loadoutUids` (UI port U6), which the panels pass to `spareInputOf`;
+ *   these cases name the uids, and "the views feed the rule" saves a plan;
  * - Sell spares is the `items/sell` command with the lot's uids.
  */
 import { describe, expect, it } from 'vitest';
@@ -48,7 +49,8 @@ import { classifyPlacement, partsOf, type Placement } from '../src/systems/smith
 import { STAT_KEYS } from '../src/systems/stats';
 import { harmOf, type StatusDef } from '../src/systems/statuses';
 import type { ContentMod } from '../src/systems/stats';
-import { makeGame, patch, slice } from './helpers';
+import { saveLoadout, type MartialView } from '../src/systems/martial';
+import { equip, makeGame, patch, slice, unequip } from './helpers';
 
 const affix = (name: string): Affix => affixOfId(AFFIX_LIST.find((a) => a.name === name)!.id);
 const SHARP = affix('Sharp'); // damage +10%
@@ -428,6 +430,27 @@ describe('the views feed the rule', () => {
     expect(spareUids(spareInputOf(k.view().systems.items as ItemsView, null, runesOpenIn(slice<CountersState>(k, 'counters'))))).toEqual(uids(plain));
     const rows = (k.view().systems.items as ItemsView).inventory;
     expect(rows.map((r) => r.lent)).toEqual([false, false]);
+  });
+
+  it('a piece a saved loadout names is never marked: the martial view names it and spareInputOf passes it on', () => {
+    const plain = vest();
+    const sturdy = vest({ affix: STURDY });
+    const k = makeGame({ seed: 2 });
+    patch(k, (s) => {
+      (s.items as ItemsState).inventory = [plain, sturdy];
+      (s.items as ItemsState).equipment = {};
+    });
+    const marks = () => {
+      const named = (k.view().systems.martial as MartialView).loadoutUids;
+      return spareUids(spareInputOf(k.view().systems.items as ItemsView, null, runesOpenIn(slice<CountersState>(k, 'counters')), named));
+    };
+    expect(marks()).toEqual(uids(plain));
+    // Wear the plain vest, save a plan, take it off: the plan names it.
+    expect(equip(k, plain.uid).ok).toBe(true);
+    expect(k.dispatch(saveLoadout({ name: 'plain vest' })).ok).toBe(true);
+    expect(unequip(k, 'chest').ok).toBe(true);
+    expect((k.view().systems.martial as MartialView).loadoutUids).toEqual([plain.uid]);
+    expect(marks()).toEqual([]);
   });
 });
 

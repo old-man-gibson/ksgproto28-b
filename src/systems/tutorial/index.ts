@@ -105,8 +105,8 @@ export const TUTORIAL_SPELL_INT = 2;
 
 /**
  * The stances the card offers, in order: no modifiers, attack, defence. The
- * other six stay on the martial panel; picking one there sets the stance but
- * not the stamp. The old `TUTORIAL_STANCES`.
+ * other six stay on the Combat panel's style block; picking one there sets
+ * the stance but not the stamp. The old `TUTORIAL_STANCES`.
  */
 export const TUTORIAL_STANCES = ['balanced', 'aggressive', 'defensive'] as const;
 

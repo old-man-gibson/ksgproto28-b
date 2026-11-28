@@ -66,10 +66,12 @@
   const stacks = $derived(arrangeInventory(view.inventory, packPrefs.sort, packPrefs.group));
   /** The same object while the blade is unchanged (the martial view keeps it): the marks rerun with the pack, not with every tick. */
   const sheathed = $derived(viewOf(martial).sheathedItem);
+  /** Every uid a saved loadout names: never marked, it beats and holds a hand. The same array while the shelf is unchanged. */
+  const named = $derived(viewOf(martial).loadoutUids);
 
   // ---- spare marks ----
 
-  const spareMap = $derived(findSpares(spareInputOf(view, sheathed, runesOpen)));
+  const spareMap = $derived(findSpares(spareInputOf(view, sheathed, runesOpen, named)));
   const tally = $derived(tallySpares(stacks, spareMap));
   const spareItems = $derived(spareLot(view.inventory, spareMap));
   const spareValue = $derived(spareItems.reduce((sum, i) => sum + i.sell, 0));

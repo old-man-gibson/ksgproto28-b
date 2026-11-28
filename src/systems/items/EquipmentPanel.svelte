@@ -45,10 +45,12 @@
   const runesOpen = $derived(runesOpenIn(viewOf(counters)));
   const stacks = $derived(arrangeInventory(view.inventory, packPrefs.sort, packPrefs.group));
   const sheathed = $derived(viewOf(martial).sheathedItem);
+  /** Every uid a saved loadout names: never marked, it beats and holds a hand. The same array while the shelf is unchanged. */
+  const named = $derived(viewOf(martial).loadoutUids);
   /** The stacks spare whole, which the slot picker folds away: read while the picker is open only. */
   const spareKeys = $derived.by(() => {
     if (selected?.kind !== 'picker') return new Set<string>();
-    const spare = findSpares(spareInputOf(view, sheathed, runesOpen));
+    const spare = findSpares(spareInputOf(view, sheathed, runesOpen, named));
     return new Set(stacks.filter((s) => isSpareStack(s, spare)).map((s) => s.key));
   });
 
