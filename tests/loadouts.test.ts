@@ -20,7 +20,7 @@
  *   commands.
  */
 import { describe, expect, it } from 'vitest';
-import type { Kernel } from '../src/kernel';
+import type { CommandResult, Kernel } from '../src/kernel';
 import { materialiseRotation, setRotation, setTrigger, type CombatState, type CombatView, type SkillTrigger } from '../src/systems/combat';
 import type { ItemsState } from '../src/systems/items';
 import { applyLoadout, deleteLoadout, saveLoadout, setSlotted, toggleDrill, type Loadout, type MartialState } from '../src/systems/martial';
@@ -60,6 +60,8 @@ const drill = (g: Kernel, technique: string) => g.dispatch(toggleDrill({ techniq
 const save = (g: Kernel, name: string) => g.dispatch(saveLoadout({ name }));
 const apply = (g: Kernel, name: string) => g.dispatch(applyLoadout({ name }));
 const setTrig = (g: Kernel, id: string, trigger: SkillTrigger) => expect(g.dispatch(setTrigger({ id, trigger })).ok).toBe(true);
+/** A refusal's reason, null when the command was done. */
+const reasonOf = (result: CommandResult): string | null => (result.ok ? null : result.reason);
 const pushPlan = (g: Kernel, plan: Loadout) =>
   patch(g, (slices) => {
     slices.martial.loadouts.push(plan);
@@ -91,14 +93,12 @@ describe('loadouts', () => {
     save(g, 'a');
     expect(mOf(g).loadouts).toHaveLength(1);
     // Blank names are refused, with the reason.
-    const blank = save(g, '  ');
-    expect(blank.ok).toBe(false);
-    expect(blank.reason).toBe('a loadout needs a name');
+    expect(reasonOf(save(g, '  '))).toBe('a loadout needs a name');
     expect(mOf(g).loadouts).toHaveLength(1);
     expect(g.dispatch(deleteLoadout({ name: 'a' })).ok).toBe(true);
     expect(mOf(g).loadouts).toHaveLength(0);
-    expect(g.dispatch(deleteLoadout({ name: 'a' })).reason).toBe('no loadout is named "a"');
-    expect(apply(g, 'a').reason).toBe('no loadout is named "a"');
+    expect(reasonOf(g.dispatch(deleteLoadout({ name: 'a' })))).toBe('no loadout is named "a"');
+    expect(reasonOf(apply(g, 'a'))).toBe('no loadout is named "a"');
   });
 
   it('applying grants nothing: unknown ids stay inert, drills stay known', () => {
