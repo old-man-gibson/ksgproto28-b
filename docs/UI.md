@@ -153,7 +153,7 @@ screenshots.
   ability that strikes with them), `systems/equipment.ts`,
   `systems/wield.ts`, `systems/mutagens.ts`; the floating weapon slot in
   `panels/EquipmentPanel.svelte`; `lib/format.ts`. Old tests:
-  `mutagens.test.ts` (17 telekinetic cases against 5 in the rebuild).
+  `mutagens.test.ts` (the word "telekinetic" 17 times, the rebuild's 5).
 - Left from U5, also in U5b: an active skill's summary in the Skills panel;
   the rail's stamina card names only the Character panel for the Exertion
   switch, and the Combat panel has it too; the items view's rows carry
