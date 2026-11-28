@@ -160,6 +160,35 @@ screenshots.
   `facts` that no panel reads, and the view rebuilds on every change to the
   counters slice.
 
+### U5c Combat audit gaps
+
+- Added 2026-11-27 after U5b. Gaps in the core port, not a UI change.
+  U5b's audit of the old `combat.ts` (its row in section 6) found seven old
+  rules that content reaches and the rebuild does not have. Each is ported
+  to match the old build:
+  1. `flag:toll_encounter_spell` is cleared when a fight closes (old 5334).
+  2. The Vermin Hall's cleared line "The vermin are driven out..." is
+     written (old 1874; the rebuild's `siteOf` sets no `clearedMsg`).
+  3. The Empty stance's undodgeable raw blow covers technique blows, not
+     only the plain swing (old 4326).
+  4. A Ready Spell form with nothing to ready holds the buff slot for the
+     tick (old 4172); the rebuild fires the next buff active.
+  5. The lines "Your <blade> lies in the dirt / stays buried in <the foe>
+     — you fight on bare-handed." are written (old 4751-4758).
+  6. A gene blow's magnet check reads the swing's damage type, not the
+     gene's (old 4312).
+  7. A gene blow's Constitution XP is granted where the old grants it, so a
+     knockout by the retaliation does not skip it (old 4474).
+- Old sources: `src/core/systems/combat.ts` at the lines above. Rebuild:
+  `src/systems/combat/engine.ts`; the toll flag is set in
+  `src/systems/spellcraft/cast.ts` and read at the collector's kill in
+  `src/systems/world/index.ts`.
+- Not ported, no content reaches them: the wind-up, the tongues,
+  `clearsField` and self `grants` of a gene blow, on-crit riders, refuting,
+  a buff gene ability, skill actives.
+- The outcome digests may change. The row in section 6 names the gap
+  behind each change.
+
 ### U6 Magic and martial panels
 
 - Spellcraft panel parity (word grammar), the martial position-graph planner
