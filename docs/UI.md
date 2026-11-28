@@ -142,6 +142,24 @@ screenshots.
   modifiers, resistances, ceilings of a condition). The stage's foe card
   and the rail's condition chips show the statuses view's `facts`.
 
+### U5b Telekinetic weapons
+
+- Added 2026-11-27 after U5. A gap in the core port, not a UI change: the
+  old combat attacks with the weapons held in telekinetic grips (a gene
+  grants `telekinetic:N`); the rebuild's combat has no such attack. The
+  rebuild's `items/wield.ts` counts the grips for the hands only.
+- Old sources: `src/core/systems/combat.ts` 324-520 (`telekineticGrip`,
+  `floatShare`, the volley, the damage share step) and 2960-2976 (the
+  ability that strikes with them), `systems/equipment.ts`,
+  `systems/wield.ts`, `systems/mutagens.ts`; the floating weapon slot in
+  `panels/EquipmentPanel.svelte`; `lib/format.ts`. Old tests:
+  `mutagens.test.ts` (17 telekinetic cases against 5 in the rebuild).
+- Left from U5, also in U5b: an active skill's summary in the Skills panel;
+  the rail's stamina card names only the Character panel for the Exertion
+  switch, and the Combat panel has it too; the items view's rows carry
+  `facts` that no panel reads, and the view rebuilds on every change to the
+  counters slice.
+
 ### U6 Magic and martial panels
 
 - Spellcraft panel parity (word grammar), the martial position-graph planner
