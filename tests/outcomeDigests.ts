@@ -74,7 +74,10 @@
  * (the Vermin Hall's new spot field `clearedMsg`, which the floor 1 run's
  * site carries in the combat slice; the run lifts the fight limit, so the
  * line is never written: the floor 1 state hash, nothing else; the other
- * six runs and John's three climbs are as recorded).
+ * six runs and John's three climbs are as recorded), and on branch `ui-u6`
+ * after UI port U6 (the `martial` slice's version 3 field `loadouts`, empty
+ * in every run and climb: every state hash, nothing else; with the field
+ * stripped the hashes are as recorded before).
  * A change that only makes the simulation faster leaves every one
  * of them equal. A change to a rule, a formula or content changes them;
  * record them again then, and say why in the commit.
@@ -90,7 +93,7 @@ export const RUN_DIGESTS: Record<RunName, Digest> = {
     'defeats': 0,
     'level': 1,
     'gold': 0,
-    'state': '010934ae'
+    'state': '01f415ae'
   },
   'poison': {
     'tick': 288000,
@@ -99,7 +102,7 @@ export const RUN_DIGESTS: Record<RunName, Digest> = {
     'defeats': 0,
     'level': 1,
     'gold': 0,
-    'state': 'f8b26d12'
+    'state': '427ec50a'
   },
   'floor1': {
     'tick': 288000,
@@ -108,7 +111,7 @@ export const RUN_DIGESTS: Record<RunName, Digest> = {
     'defeats': 0,
     'level': 9,
     'gold': 33640,
-    'state': 'e8efb167'
+    'state': 'df3d9997'
   },
   'floor6': {
     'tick': 288000,
@@ -117,7 +120,7 @@ export const RUN_DIGESTS: Record<RunName, Digest> = {
     'defeats': 0,
     'level': 26,
     'gold': 1627941,
-    'state': '17e71eeb'
+    'state': 'c5c1f299'
   },
   'world4': {
     'tick': 288000,
@@ -126,7 +129,7 @@ export const RUN_DIGESTS: Record<RunName, Digest> = {
     'defeats': 4,
     'level': 18,
     'gold': 362864,
-    'state': 'b73345e5'
+    'state': '46835527'
   },
   'world6': {
     'tick': 288000,
@@ -135,7 +138,7 @@ export const RUN_DIGESTS: Record<RunName, Digest> = {
     'defeats': 0,
     'level': 26,
     'gold': 1627942,
-    'state': '3a94b383'
+    'state': '0c3f02cd'
   },
   'worldSea': {
     'tick': 288000,
@@ -144,7 +147,7 @@ export const RUN_DIGESTS: Record<RunName, Digest> = {
     'defeats': 0,
     'level': 43,
     'gold': 3646041,
-    'state': 'e98ec7bd'
+    'state': '77a962b3'
   }
 };
 
@@ -230,7 +233,7 @@ export const JOHN_DIGESTS: Record<number, JohnDigest> = {
       'defeats': 0,
       'level': 1,
       'gold': 0,
-      'state': '4667c3eb'
+      'state': 'd8fdb8c7'
     }
   },
   '42': {
@@ -314,7 +317,7 @@ export const JOHN_DIGESTS: Record<number, JohnDigest> = {
       'defeats': 0,
       'level': 1,
       'gold': 0,
-      'state': 'cd2f49ae'
+      'state': 'c52fb5d2'
     }
   },
   '1234': {
@@ -398,7 +401,7 @@ export const JOHN_DIGESTS: Record<number, JohnDigest> = {
       'defeats': 0,
       'level': 1,
       'gold': 0,
-      'state': '2aa8b394'
+      'state': '41443040'
     }
   }
 };
