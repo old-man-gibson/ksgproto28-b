@@ -810,3 +810,18 @@ as the old code has them.
   `tests/facetAbilities.test.ts` (an ability action whose use answers
   false, with no hand free).
 
+## UI port U6
+
+- The Combat panel mounts martial's position planner
+  (`martial/MartialPlanner.svelte`) under the stance and Active Skills
+  block, and the Active Skills list mounts martial's loadouts row
+  (`martial/LoadoutsRow.svelte`) under its head, both once the martial
+  shutter is open, as in the old Combat panel.
+- The Active Skills card of a spell prints the old card lines
+  (`src/ui/spellLines.ts`) and target of the bare reading, as the old card
+  did (`resolveSpell` over the book entry's `sourceData`); the cost and the
+  clock are the view's.
+- The over-slots line and the card help name the Skills panel for the bench
+  (the old named the Skills tab).
+- Requests `combat/materialise-rotation` and `combat/apply-plan` for
+  martial's loadouts (section "Requests this system answers").

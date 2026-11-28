@@ -138,8 +138,9 @@ Spare marks (`spares.ts`, the old `gearCompare.ts`): `beats`, `findSpares`,
 `spareCount`, `isSpareStack`, `tallySpares`, `spareLot`, over items as the
 views publish them (`spareMarks.ts` `spareInputOf`: the pack and worn rows,
 `grants`, the rune shutter, the rows' `lent`, the martial view's
-`sheathedItem`). A sale of gear that cannot roll better takes a second
-press (the old build asked with a confirm dialog).
+`sheathedItem` and, since UI port U6, its `loadoutUids`). A sale of gear
+that cannot roll better takes a second press (the old build asked with a
+confirm dialog).
 
 ## Content
 
@@ -195,7 +196,9 @@ Converted with `node scripts/convert-content.mjs items affixes runes`.
 - `items` now imports `gold`.
 - Festival tokens of the stash (`stashToken`, `spendToken`,
   `tokenTechniques`) and `applyFestivalLegacy`: the festival.
-- Loadouts (`state.loadouts`): not part of the listed files.
+- Loadouts (`state.loadouts`): not part of the listed files; martial's since
+  UI port U6 (`martial/save-loadout`), which re-equips through
+  `items/equip-now`.
 - The forged class stubs of the item registry: done by the smithing port (below).
 - Rune patterns, adornments and named runes: runecarving.
 
@@ -314,3 +317,11 @@ Converted with `node scripts/convert-content.mjs items affixes runes`.
   `compareLines`), after the stat lines as before. A change of the
   counters (every kill and swing) no longer builds the items view.
 
+## UI port U6
+
+- Spare marks never mark a piece a saved loadout names, and such a piece
+  beats worse copies and holds a hand (the old `loadoutUids`):
+  `spareInputOf(view, sheathed, runesOpen, named)` takes the martial
+  view's `loadoutUids`, which the Pack and the slot picker pass. The array
+  is the same object while the shelf is unchanged, so the marks rerun with
+  the pack and the shelf only.

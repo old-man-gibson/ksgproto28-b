@@ -304,3 +304,24 @@ build applied it inside the strike.
 
 Not ported: the old skill-active spell path (`combat.ts` 4483 to 4486)
 also called both; skill actives are not ported.
+
+## UI port U6
+
+- `Grimoire.svelte`: the old Spellcraft panel's grimoire, which stood under
+  each of the table's three tabs; it stands under the Arcane, Divine and
+  Psionic panels. A row reads the bare spell (`resolveSpell`), as the old
+  grimoire did: the school icon, the name (a click opens its card: the
+  source, the card lines of `src/ui/spellLines.ts`, target, cost and
+  cooldown, "Cast now: ready." or the reason), the source line, prepare
+  (a fixed width), cast on yourself with its clock (a fixed width), rename
+  in place (the box takes the focus; Enter or a click away commits),
+  forget; "n/cap prepared for combat" with the prepared slots card; the
+  old empty line. The rows have a fixed height and scroll inside.
+- The view: a book entry's `sourceData` (the source, one copy per slice
+  object, so a view built on every tick hands out the same copy) and
+  `customName` (the player's name or null), for the bare reading in the
+  UI. `lines` and `target` stay the short form of `lines.ts` in the hands
+  of the caster; the panels and the Combat panel's card print the old
+  card lines of the bare reading.
+- `spellcraft/set-prepared-now { uid, prepared }`: the command's body
+  (`prepareSpell`) as a request, for a loadout's apply.

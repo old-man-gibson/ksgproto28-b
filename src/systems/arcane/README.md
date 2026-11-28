@@ -172,7 +172,8 @@ Heard: `spellcraft/practised` (arcane: word XP), `combat/fight-closed`
 
 ### Panel
 
-`arcane/panel.ts`, "Arcane". Blocks with reserved heights:
+Replaced in UI port U6 by the old Arcane tab (section "UI port U6"). As
+built in step 3: `arcane/panel.ts`, "Arcane". Blocks with reserved heights:
 
 - Grimoire: `prepared / cap`, one row per spell (name, sentence, mana and
   cooldown, a prepare switch). A row opens on click: rename, cast outside a
