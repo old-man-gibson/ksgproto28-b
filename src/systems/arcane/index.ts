@@ -53,6 +53,7 @@ import world, { SPOTS } from '../world';
 export * from './defs';
 export * from './grammar';
 export * from './legal';
+export * from './strip';
 
 const TEXT = Object.fromEntries((textData as TextRecord[]).map((r) => [r.id, r.text]));
 const arcaneText = registry(textSchema, textData, 'Arcane text');

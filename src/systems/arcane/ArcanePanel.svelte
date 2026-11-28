@@ -1,31 +1,57 @@
 <script lang="ts">
-  import Button from '../../ui/components/Button.svelte';
+  import FoldedDesc from '../../ui/components/FoldedDesc.svelte';
+  import Tip from '../../ui/components/Tip.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
-  import spellcraft, { castUtility, forgetSpell, renameSpell, setPrepared, specLines } from '../spellcraft';
-  import arcane, { ARCANE_WORDS, checkSentenceFor, inscribe, sentenceKey } from './index';
+  import ArtIcon from '../../ui/icons/ArtIcon.svelte';
+  import { spellCardLines, spellStatBits } from '../../ui/spellLines';
+  import { fmt, sumMods } from '../items';
+  import { SKILLS } from '../skills';
+  import Grimoire from '../spellcraft/Grimoire.svelte';
+  import type { SpellSpec } from '../spellcraft';
+  import arcane, {
+    ARCANE_WORDS,
+    checkSentenceFor,
+    foldItem,
+    inscribe,
+    insertItem,
+    mergeTarget,
+    moveItem,
+    peelLayer,
+    sentenceKey,
+    splitWordId,
+    tierFromUses,
+    tokenAt,
+    tokenLabel,
+    WORD_MASTERY,
+    WORD_MILESTONE_LEVELS,
+    WORD_POWER_PER_LEVEL,
+    wordSkillId,
+    type ArcaneWordDef,
+    type ArcaneWordKind,
+  } from './index';
 
-  // The arcane panel: the grimoire, the sentence bench of the Spellcrafting
-  // Table, and the known words. Every block has a fixed height and scrolls
-  // inside; a row's status line is reserved, so a running fight never moves
-  // the page. Click opens a spell's options; nothing opens on hover.
+  /**
+   * The arcane bench of the Spellcrafting Table, and the grimoire under it.
+   * Port of the old Spellcraft panel's Arcane tab (UI port U6): a sentence
+   * strip the player builds by dragging word tiles, because word order is the
+   * mechanic. A palette word is clicked or dragged in; a tile is dragged to
+   * reorder, dropped on its twin to merge (once mastered), clicked to remove,
+   * right-clicked to peel a layer. A word's card opens from its mark (the old
+   * card opened on hover; a click on the word speaks it).
+   *
+   * Not here: the finger's pick-and-place path of the strip (the pick bar,
+   * End, the arrows): the phone, U10.
+   */
   const view = $derived(viewOf(arcane));
-  const book = $derived(viewOf(spellcraft));
 
-  /** The spell whose options are open. */
-  let open = $state<number | null>(null);
-  let renameText = $state('');
-
-  /** The sentence under construction: word ids, a deep form as `id:tier`. */
   let sentence = $state<string[]>([]);
+  const level = $derived(view.level);
+  const cap = $derived(view.maxWords);
 
-  const KINDS = [
-    { kind: 'noun', label: 'Nouns: the substance' },
-    { kind: 'verb', label: 'Verbs: what it does' },
-    { kind: 'adverb', label: 'Adverbs: how it is spoken' },
-    { kind: 'conjunction', label: 'Conjunctions: how clauses relate' },
-    { kind: 'target', label: 'Targets: where it is sent' },
-  ] as const;
+  /** The deepest tier earned of a word, from the published facts. The old `masteredTier`. */
+  const mastered = (id: string): number => tierFromUses(id, view.facts.uses[id] ?? 0);
 
+  /** Legal speech and not already in the book: the old `checkInscription`. */
   const check = $derived.by(() => {
     if (sentence.length === 0) return null;
     const c = checkSentenceFor(view.facts, sentence);
@@ -34,340 +60,514 @@
     }
     return c;
   });
-  const lines = $derived(check?.ok && check.spec ? specLines(check.spec) : []);
-  const overPool = $derived(check?.ok && check.spec && check.spec.manaCost > view.manaMax ? check.spec.manaCost : null);
 
-  function tokenName(token: string): string {
-    const [id, t] = token.split(':');
-    const w = ARCANE_WORDS[id];
-    const tier = Number(t ?? 1);
-    if (!w) return token;
-    return tier > 1 ? (w.stacked?.[tier - 2] ?? `${w.word} ×${tier}`) : w.word;
+  /** A sentence the pool cannot pay for inscribes fine and then never casts. */
+  const overPool = $derived.by(() => {
+    const cost = check?.ok ? (check.spec?.manaCost ?? 0) : 0;
+    return cost > view.manaMax ? { cost, pool: view.manaMax } : null;
+  });
+
+  const KIND_ORDER: ArcaneWordKind[] = ['noun', 'verb', 'adverb', 'conjunction', 'target'];
+  const KIND_LABEL: Record<ArcaneWordKind, string> = {
+    noun: 'Nouns — the substance',
+    verb: 'Verbs — what it does',
+    adverb: 'Adverbs — how it is spoken',
+    conjunction: 'Conjunctions — how clauses relate',
+    target: 'Targets — where it is sent',
+  };
+
+  /** The unlocked lexicon, locked levels included (a word above the Arcana level is a goal), by kind and level. */
+  const lexicon = $derived(
+    KIND_ORDER.map((kind) => ({
+      kind,
+      words: view.words
+        .filter((w) => w.kind === kind)
+        .map((row) => ({ row, def: ARCANE_WORDS[row.id] }))
+        .filter((w): w is { row: (typeof view.words)[number]; def: ArcaneWordDef } => !!w.def)
+        .sort((a, b) => (a.def.minLevel ?? 0) - (b.def.minLevel ?? 0)),
+    })).filter((g) => g.words.length > 0),
+  );
+
+  const known = (w: ArcaneWordDef): boolean => (w.minLevel ?? 0) <= level;
+
+  /** How deep a word is worn, in numerals. Tier 1 wears nothing. */
+  const TIER_MARK: Record<number, string> = { 2: 'II', 3: 'III' };
+
+  /** What practising a word gives at each of its milestones (all three give the same). */
+  function wordGift(wordId: string): string | null {
+    const bonus = SKILLS[wordSkillId(wordId)]?.milestones?.[0]?.bonus;
+    return bonus?.length ? sumMods(bonus) : null;
   }
 
-  function speak(token: string): void {
-    if (sentence.length >= view.maxWords) return;
-    sentence = [...sentence, token];
+  /** "flame ✓ · blaze (7/15)": what folding the word further would take. */
+  function masteryLine(w: ArcaneWordDef, deep: number, uses: number): string {
+    return (w.stacked ?? []).map((name, i) => `${name} ${deep >= i + 2 ? '✓' : `(${uses}/${WORD_MASTERY[i]})`}`).join(' · ');
+  }
+
+  // Drag state: a tile in the sentence (its index) or a palette word (its id). `overIndex` is where it would land.
+  let dragIndex = $state<number | null>(null);
+  let dragWord = $state<string | null>(null);
+  let overIndex = $state<number | null>(null);
+
+  const dragged = (): string | null => (dragIndex !== null ? (sentence[dragIndex] ?? null) : dragWord);
+  const mergeAt = (index: number) => mergeTarget(sentence, index, dragged(), dragIndex, mastered);
+
+  function endDrag(): void {
+    dragIndex = null;
+    dragWord = null;
+    overIndex = null;
+  }
+
+  function speak(id: string): void {
+    if (sentence.length >= cap) return;
+    sentence = [...sentence, id];
+  }
+
+  function unspeak(index: number): void {
+    sentence = sentence.filter((_, i) => i !== index);
+  }
+
+  /** Fold the dragged word into the tile at `index`, deepening it. */
+  function merge(index: number, into: { id: string; tier: number }): void {
+    sentence = foldItem(sentence, index, tokenAt(into.id, into.tier), dragIndex);
+    endDrag();
+  }
+
+  /** Drop at `index` (`sentence.length` appends): move a tile or place a word. */
+  function dropAt(index: number): void {
+    if (dragIndex !== null) sentence = moveItem(sentence, dragIndex, index);
+    else if (dragWord) sentence = insertItem(sentence, index, dragWord, cap);
+    endDrag();
   }
 
   function doInscribe(): void {
-    send(inscribe({ words: [...sentence] }));
-    sentence = [];
+    if (send(inscribe({ words: [...sentence] })).ok) sentence = [];
   }
-
-  function toggleOpen(uid: number, name: string): void {
-    open = open === uid ? null : uid;
-    renameText = name;
-  }
-
-  const secs = (ticks: number) => `${+(ticks / 10).toFixed(1)} s`;
 </script>
 
-<section class="panel" aria-label="Arcane">
-  <h2>
-    Grimoire
-    <span class="dim num">prepared {book.prepared.length} / {book.cap}</span>
-  </h2>
-  <ul class="card list tall" aria-label="Grimoire">
-    {#each book.book as spell (spell.uid)}
-      <li class="spell" class:unprepared={!spell.prepared}>
-        <div class="row">
-          <button type="button" class="head" aria-expanded={open === spell.uid} onclick={() => toggleOpen(spell.uid, spell.name)}>
-            <span class="name">{spell.icon} {spell.name}</span>
-            <span class="num dim">{spell.manaCost} mana</span>
-          </button>
-          <span class="toggle">
-            <Button pressed={spell.prepared} onclick={() => send(setPrepared({ uid: spell.uid, prepared: !spell.prepared }))}>
-              {spell.prepared ? 'Prepared' : 'Prepare'}
-            </Button>
-          </span>
-        </div>
-        <div class="line dim clip">{spell.school}: {spell.source}, cooldown {secs(spell.cooldown)}</div>
-        {#if open === spell.uid}
-          <div class="opts">
-            <div class="row wrap">
-              <input class="text" aria-label="Name" bind:value={renameText} maxlength="40" />
-              <Button onclick={() => send(renameSpell({ uid: spell.uid, name: renameText }))}>Rename</Button>
-            </div>
-            <div class="row wrap">
-              <Button disabled={spell.utility !== null} onclick={() => send(castUtility({ uid: spell.uid }))}>Cast now</Button>
-              <span class="dim clip">{spell.utility ?? 'Ready to cast outside a fight.'}</span>
-            </div>
-            <div class="row wrap">
-              <Button onclick={() => send(forgetSpell({ uid: spell.uid }))}>Forget</Button>
-            </div>
-          </div>
-        {/if}
-      </li>
-    {:else}
-      <li class="dim">The grimoire is empty.</li>
-    {/each}
-  </ul>
+{#snippet spellStats(spec: SpellSpec)}
+  <div class="stat-row small">
+    {#each spellStatBits(spec) as bit, i (i)}<span>{bit}</span>{/each}
+  </div>
+  {#each spellCardLines(spec) as line, i (i)}
+    <div class="small spec-line">{line}</div>
+  {/each}
+{/snippet}
 
-  <h2>
-    Spellcrafting Table
-    <span class="dim num">Arcana {view.level}, {sentence.length} / {view.maxWords} words</span>
-  </h2>
+<section class="panel" aria-label="Arcane">
+  <div class="head">
+    <h2>🔮 Spellcrafting Table</h2>
+    <span class="dim">🪄 Arcane Lv {level}</span>
+  </div>
+  <FoldedDesc text="One table for every school of magic you have unlocked. Crafted spells are added to your grimoire." />
+
   {#if view.atTable}
-    <div class="card bench">
-      <div class="strip" aria-label="Sentence">
-        {#each sentence as token, i (i)}
-          <button type="button" class="tile" title="Remove" onclick={() => (sentence = sentence.filter((_, j) => j !== i))}>
-            {tokenName(token)}
-          </button>
-        {:else}
-          <span class="dim">Tap words below to build a sentence. Tap a word in the sentence to remove it.</span>
-        {/each}
-      </div>
-      <div class="check" aria-live="polite">
-        {#if check === null}
-          <div class="dim">No sentence.</div>
-        {:else if !check.ok}
-          <div class="warn">Refused: {check.reason}</div>
-        {:else if check.spec}
-          <div>{check.spec.icon} {check.spec.name}</div>
-          {#each lines as line (line)}<div class="dim">{line}</div>{/each}
-          {#if overPool !== null}
-            <div class="warn">Mana: {overPool} per cast, the pool holds {Math.floor(view.manaMax)}. It inscribes and never casts.</div>
-          {/if}
-        {/if}
-      </div>
-      <div class="row wrap">
-        <Button variant="primary" disabled={!check?.ok} onclick={doInscribe}>Inscribe</Button>
-        <Button disabled={sentence.length === 0} onclick={() => (sentence = [])}>Clear</Button>
-      </div>
-      <div class="lexicon">
-        {#each KINDS as k (k.kind)}
-          {@const ws = view.words.filter((w) => w.kind === k.kind)}
-          {#if ws.length > 0}
-            <div class="dim">{k.label}</div>
-            <div class="row wrap">
-              {#each ws as w (w.id)}
-                <Button disabled={!w.usable || sentence.length >= view.maxWords} title={w.usable ? undefined : `Needs Arcana ${w.minLevel}`} onclick={() => speak(w.id)}>
-                  {w.icon} {w.word}{w.usable ? '' : ` (Arcana ${w.minLevel})`}
-                </Button>
-                {#each w.stacked.slice(0, w.tier - 1) as deep, d (deep)}
-                  <Button disabled={!w.usable || sentence.length >= view.maxWords} onclick={() => speak(`${w.id}:${d + 2}`)}>
-                    {w.icon} {deep}
-                  </Button>
-                {/each}
-              {/each}
-            </div>
-          {/if}
-        {/each}
-      </div>
+    <div class="small dim">
+      A spell is a sentence. Word order matters: <i>fire pierce</i> starts with the noun, <i>pierce fire</i> with the verb — same words,
+      different spells. Repeating a word deepens it: <i>fire fire</i> is <i>flame</i>, a third makes <i>blaze</i> — stronger than the sum,
+      and costlier still. A numeral on a word tile says how deep you have mastered it. Targets and conjunctions never deepen; a word counts
+      at most three times.
+    </div>
+    <div class="small dim arrange">
+      <div>Add: tap a word below to put it last.</div>
+      <div>Move: a mouse drags a tile.</div>
+      <div>Merge: put a tile onto the same word (a mouse drops it) once your mastery is deep enough.</div>
+      <div>Remove: a mouse clicks a tile, or right-clicks a merged one to peel one layer.</div>
+    </div>
+
+    <div
+      class="strip"
+      role="group"
+      aria-label="Spell sentence"
+      data-testid="sentence"
+      ondragover={(e) => {
+        e.preventDefault();
+        overIndex = sentence.length;
+      }}
+      ondrop={(e) => {
+        e.preventDefault();
+        dropAt(overIndex ?? sentence.length);
+      }}
+    >
+      {#each sentence as token, i (i)}
+        {@const tok = splitWordId(token)}
+        {@const w = ARCANE_WORDS[tok.id]}
+        {@const fuses = overIndex === i ? mergeAt(i) : null}
+        <button
+          type="button"
+          class="tile kind-{w?.kind}"
+          class:drop-before={overIndex === i && !fuses}
+          class:fusing={!!fuses}
+          class:dragging={dragIndex === i}
+          draggable="true"
+          ondragstart={() => (dragIndex = i)}
+          ondragend={endDrag}
+          ondragover={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            overIndex = i;
+          }}
+          ondrop={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            // Dropped onto its own twin: deepen instead of reordering.
+            const fold = mergeAt(i);
+            if (fold) merge(i, fold);
+            else dropAt(i);
+          }}
+          onclick={() => unspeak(i)}
+          oncontextmenu={(e) => {
+            e.preventDefault();
+            sentence = peelLayer(sentence, i);
+          }}
+          title={tok.tier > 1
+            ? 'Right-click or long-press to remove one layer · select to remove the word · drag to reorder'
+            : 'Select to remove · drag to reorder, or onto the same word to deepen'}
+        >
+          {#if w}<ArtIcon of={w} />{/if}
+          {tokenLabel(token)}
+          {#if tok.tier > 1}<span class="tier-mark">{TIER_MARK[tok.tier]}</span>{/if}
+        </button>
+      {/each}
+      {#if sentence.length === 0}
+        <span class="small dim strip-hint">tap a word below to add it</span>
+      {/if}
+      <span class="cap-note small dim">{sentence.length}/{cap} words</span>
+    </div>
+
+    <div class="result" aria-live="polite" data-testid="sentence-result">
+      {#if check?.ok && check.spec}
+        <div class="preview">
+          <b>{check.spec.icon} {check.spec.name}</b>
+          {@render spellStats(check.spec)}
+        </div>
+      {:else if check}
+        <div class="small dim">🔒 {check.reason}</div>
+      {:else}
+        <div class="small dim">No words on the strip yet.</div>
+      {/if}
+      {#if overPool}
+        <div class="small too-wide">
+          💧 Costs <b>{fmt(overPool.cost)}</b> mana and your pool holds <b>{fmt(overPool.pool)}</b>. It can be inscribed, but it will not
+          cast until Intelligence raises the pool.
+        </div>
+      {/if}
+    </div>
+
+    <div class="bench-actions">
+      <button type="button" class="act primary" disabled={!check?.ok} onclick={doInscribe}>🪄 Inscribe</button>
+      <button type="button" class="act" onclick={() => (sentence = [])}>Clear</button>
+    </div>
+
+    <div class="palette" data-testid="palette">
+      {#each lexicon as group (group.kind)}
+        <div class="group">
+          <div class="small dim group-head">{KIND_LABEL[group.kind]}</div>
+          <div class="words">
+            {#each group.words as { row, def: w } (w.id)}
+              {@const isKnown = known(w)}
+              <span class="word">
+                <button
+                  type="button"
+                  class="tile kind-{w.kind}"
+                  class:locked={!isKnown}
+                  disabled={!isKnown || sentence.length >= cap}
+                  draggable={isKnown}
+                  ondragstart={() => (dragWord = w.id)}
+                  ondragend={endDrag}
+                  onclick={() => speak(w.id)}
+                  data-testid="word-{w.id}"
+                >
+                  <ArtIcon of={w} />
+                  {isKnown ? w.word : `Lv ${w.minLevel}`}
+                  <!-- The numeral is how deep this word is mastered: how far it may be folded. -->
+                  {#if isKnown && row.tier > 1}<span class="tier-mark">{TIER_MARK[row.tier]}</span>{/if}
+                  <!-- The badge is how well it is practised: how hard it lands. A slot of its own, laid out at 0. -->
+                  <span class="word-lv">{isKnown && row.level > 0 ? row.level : ''}</span>
+                </button>
+                <span class="mark">
+                  <Tip>
+                    <span aria-label="About {w.word}">ⓘ</span>
+                    {#snippet tip()}
+                      <div class="tip-line base"><ArtIcon of={w} /> {w.word}</div>
+                      <div class="tip-line sub">{w.kind}{w.mana ? ` · ${w.mana} mana` : ''}{!isKnown ? ` · needs Arcana ${w.minLevel}` : ''}</div>
+                      {#if w.desc}<div class="tip-line">{w.desc}</div>{/if}
+                      {#if isKnown}
+                        {@const lv = row.level}
+                        {@const next = WORD_MILESTONE_LEVELS.find((m) => m > lv)}
+                        {@const gift = wordGift(w.id)}
+                        <div class="tip-line sub">Practice {lv} — this word lands {Math.round(lv * WORD_POWER_PER_LEVEL * 100)}% harder</div>
+                        {#if gift}
+                          <div class="tip-line sub">
+                            {next ? `Practice ${next}: ${gift}` : `Fully practised — ${gift} from each of the three milestones`}
+                          </div>
+                        {/if}
+                      {/if}
+                      {#if w.stacked && isKnown}
+                        {@const deep = row.tier}
+                        <div class="tip-line sub">Mastery {TIER_MARK[deep] ?? 'I'} — {masteryLine(w, deep, row.uses)}</div>
+                        <div class="tip-line">
+                          {deep > 1
+                            ? `Drag one onto another in the sentence to merge them into ${w.stacked[0]}.`
+                            : `Inscribe with "${w.word}" in ${WORD_MASTERY[0]} different sentences to learn to merge it.`}
+                        </div>
+                      {/if}
+                    {/snippet}
+                  </Tip>
+                </span>
+              </span>
+            {/each}
+          </div>
+        </div>
+      {/each}
     </div>
   {:else}
-    <p class="card dim note">A sentence is inscribed at a Spellcrafting Table: {view.tables.join(', ')}.</p>
+    <p class="note dim">A sentence is inscribed at a Spellcrafting Table: {view.tables.join(', ')}.</p>
   {/if}
 
-  <h2>Words</h2>
-  <ul class="card list" aria-label="Words">
-    {#each view.words as w (w.id)}
-      <li class="word">
-        <div class="row">
-          <span class="name">{w.icon} {w.word} <span class="dim">({w.kind})</span></span>
-          <span class="num dim">Lv {w.level}</span>
-        </div>
-        <div class="bar" aria-hidden="true"><div class="fill" style:width="{Math.min(100, (w.xp / Math.max(1, w.xpNeeded)) * 100)}%"></div></div>
-        <div class="line dim clip">
-          Sentences: {w.uses}{w.nextNeed !== null ? `, next form at ${w.nextNeed}` : ''}{w.stacked.length ? `, forms: ${w.stacked.join(', ')}` : ''}
-        </div>
-        <div class="line dim clip">Gift at 10, 25, 45: {w.gift || 'none'}</div>
-      </li>
-    {:else}
-      <li class="dim">No word known.</li>
-    {/each}
-  </ul>
+  <Grimoire />
 </section>
 
 <style>
   .panel {
+    /* Word tints: the old base theme's colours, set here until a theme names them (U9). */
+    --kind-noun: var(--color-accent);
+    --kind-verb: var(--pool-xp);
+    --kind-adverb: #d648c8;
+    --kind-target: var(--pool-mana);
+    --kind-conjunction: var(--pool-spirit);
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
     max-width: 40rem;
   }
 
-  h2 {
+  .head {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
     align-items: baseline;
+    gap: var(--space-3);
+  }
+
+  h2 {
     margin: var(--space-2) 0 0;
     font-size: var(--text-lg);
   }
 
-  .card {
+  .arrange {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  /* The sentence strip: two rows of tiles reserved. */
+  .strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: center;
+    gap: 6px;
+    min-height: 4.6rem;
+    padding: var(--space-2);
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+  }
+
+  .strip-hint {
+    padding: 4px;
+  }
+
+  .cap-note {
+    margin-left: auto;
+    align-self: flex-end;
+  }
+
+  .tile {
+    --tint: var(--color-border);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border: 1px solid var(--tint);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--tint) 12%, var(--color-surface-raised));
+    color: var(--color-text);
+    font: inherit;
+    white-space: nowrap;
+    cursor: grab;
+  }
+
+  .tile:disabled {
+    cursor: default;
+  }
+
+  .tile.dragging {
+    opacity: 0.4;
+  }
+
+  .tile.drop-before {
+    box-shadow: -3px 0 0 0 var(--color-accent);
+  }
+
+  /* About to fold into its twin: the tile is outlined rather than making room. */
+  .tile.fusing {
+    box-shadow: 0 0 0 2px var(--color-accent);
+  }
+
+  .tile.locked {
+    opacity: 0.45;
+  }
+
+  .kind-noun {
+    --tint: var(--kind-noun);
+  }
+
+  .kind-verb {
+    --tint: var(--kind-verb);
+  }
+
+  .kind-adverb {
+    --tint: var(--kind-adverb);
+  }
+
+  .kind-target {
+    --tint: var(--kind-target);
+  }
+
+  .kind-conjunction {
+    --tint: var(--kind-conjunction);
+  }
+
+  .tier-mark {
+    margin-left: 1px;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    opacity: 0.75;
+    vertical-align: super;
+  }
+
+  /* Practice sits low and quiet, in a slot of two digits whether shown or not. */
+  .word-lv {
+    display: inline-block;
+    min-width: 2ch;
+    font-size: 9px;
+    font-weight: 700;
+    opacity: 0.6;
+    vertical-align: sub;
+  }
+
+  /* A fixed box that scrolls inside: the preview's lines and the warnings move nothing below. */
+  .result {
+    height: 9rem;
+    overflow-y: auto;
+  }
+
+  .preview {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: var(--space-2) var(--space-3);
+    border: var(--border);
+    border-left: 3px solid var(--color-accent);
+    border-radius: var(--radius);
+  }
+
+  .stat-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    color: var(--color-text-dim);
+  }
+
+  .too-wide {
+    margin-top: var(--space-1);
+    color: var(--color-warn);
+  }
+
+  .bench-actions {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .act {
+    min-height: var(--tap);
+    padding: var(--space-2) var(--space-4);
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .act.primary {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-accent-text);
+  }
+
+  .act:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  .palette {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    height: 20rem;
+    overflow-y: auto;
+  }
+
+  .group-head {
+    margin-bottom: 4px;
+  }
+
+  .words {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .word {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .mark {
+    color: var(--color-text-dim);
+    font-size: var(--text-sm);
+  }
+
+  .note {
+    margin: 0;
     padding: var(--space-3);
     border: var(--border);
     border-radius: var(--radius);
     background: var(--color-surface);
   }
 
-  .list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    height: 16rem;
-    margin: 0;
-    overflow-y: auto;
-    list-style: none;
-  }
-
-  .tall {
-    height: 18rem;
-  }
-
-  .spell,
-  .word {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-  }
-
-  .unprepared {
-    opacity: 0.7;
-  }
-
-  .head {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    min-width: 0;
-    min-height: var(--tap);
-    padding: 0 var(--space-2);
-    border: var(--border);
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .opts {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-2);
-  }
-
-  .toggle {
-    display: grid;
-    flex: none;
-    width: 7.5rem;
-  }
-
-  .text {
-    box-sizing: border-box;
-    flex: 1;
-    min-width: 8rem;
-    min-height: var(--tap);
-    padding: 0 var(--space-2);
-    border: var(--border);
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    font: inherit;
-  }
-
-  .bench {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  .strip {
-    display: flex;
-    flex-wrap: wrap;
-    align-content: flex-start;
-    gap: var(--space-2);
-    min-height: calc(var(--tap) * 2 + var(--space-2));
-  }
-
-  .tile {
-    min-height: var(--tap);
-    padding: 0 var(--space-3);
-    border: 1px solid var(--color-accent);
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .check {
-    height: 9rem;
-    overflow-y: auto;
+  .small {
     font-size: var(--text-sm);
-  }
-
-  .lexicon {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    height: 18rem;
-    overflow-y: auto;
-  }
-
-  .row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  .wrap {
-    flex-wrap: wrap;
-    justify-content: flex-start;
-  }
-
-  .line {
-    height: 1.4em;
-    line-height: 1.4em;
-  }
-
-  .name,
-  .clip {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .num {
-    flex: none;
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 
   .dim {
     color: var(--color-text-dim);
+  }
+
+  .tip-line {
     font-size: var(--text-sm);
   }
 
-  .warn {
-    color: var(--color-warn);
+  .tip-line.base {
+    font-weight: 600;
   }
 
-  .note {
-    margin: 0;
-  }
-
-  .bar {
-    height: 0.35rem;
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
-    overflow: hidden;
-  }
-
-  .fill {
-    height: 100%;
-    background: var(--color-accent);
+  .tip-line.sub {
+    margin-top: 2px;
+    color: var(--color-text-dim);
   }
 </style>

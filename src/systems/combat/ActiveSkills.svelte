@@ -5,7 +5,8 @@
   import { fmt, pct } from '../items/format';
   import martial, { BASE_TECHNIQUE_SLOTS, MAX_DRILLED, toggleDrill, type TechniqueRow } from '../martial';
   import mutagens, { expressedGene, geneAbility, priceGeneAbility, type Chromosome } from '../mutagens';
-  import spellcraft, { castUtility, type BookEntryView } from '../spellcraft';
+  import spellcraft, { castUtility, resolveSpell, type BookEntryView } from '../spellcraft';
+  import { spellCardLines, targetLabel } from '../../ui/spellLines';
   import { STATUSES } from '../statuses';
   import { STYLES } from '../styles';
   import combat, { setRotation } from './index';
@@ -249,9 +250,11 @@
                     {/if}
                   {:else if card.spell}
                     {@const s = card.spell}
+                    <!-- The bare reading, worded as the grimoire words it (the old card read the same lines). -->
+                    {@const bare = resolveSpell({ uid: s.uid, source: s.sourceData, ...(s.customName ? { name: s.customName } : {}) })}
                     {#if s.desc}<div class="tip-line base">{s.desc}</div>{/if}
-                    {#each s.lines as line, i (i)}<div class="tip-line line">{line}</div>{/each}
-                    <div class="tip-line sub">{s.target} · {card.cost} · ⟳ every {ticksText(s.cooldown)}</div>
+                    {#each spellCardLines(bare) as line, i (i)}<div class="tip-line line">{line}</div>{/each}
+                    <div class="tip-line sub">{targetLabel(bare)} · {card.cost} · ⟳ every {ticksText(s.cooldown)}</div>
                     {#if s.utilityKind}
                       <div class="tip-line sub">Cast now: {s.utility === null ? 'ready, ✨ casts it on you.' : s.utility}</div>
                     {/if}

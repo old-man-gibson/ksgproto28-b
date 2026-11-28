@@ -31,7 +31,7 @@ import { specLines, targetText } from './lines';
 import textData from './content/spellcraft_text.json';
 import { migrations } from './migrations';
 import { addSpell, noteCasting, noteMiracle, type SpellcraftState } from './state';
-import type { CraftedSpell } from './types';
+import type { CraftedSpell, SpellSource } from './types';
 
 export * from './book';
 export * from './cast';
@@ -84,6 +84,14 @@ export interface BookEntryView {
   desc: string;
   lines: string[];
   target: string;
+  /**
+   * The source as written, for the bare reading (`resolveSpell`) the old
+   * grimoire and the old Combat card printed (UI port U6). The same object
+   * while the book entry is the same.
+   */
+  sourceData: SpellSource;
+  /** The player's own name for it, or null. */
+  customName: string | null;
 }
 
 export interface SpellcraftView {
@@ -91,6 +99,18 @@ export interface SpellcraftView {
   prepared: number[];
   cap: number;
   book: BookEntryView[];
+}
+
+/**
+ * A copy of a book entry's source per slice object: a source never changes
+ * once written, so a view built on every tick hands out the same copy and a
+ * reader keyed on it reruns only when the book changes.
+ */
+const SOURCES = new WeakMap<object, SpellSource>();
+function sourceCopy(source: DeepReadonly<SpellSource>): SpellSource {
+  let copy = SOURCES.get(source);
+  if (!copy) SOURCES.set(source, (copy = structuredClone(source) as SpellSource));
+  return copy;
 }
 
 function sourceText(spell: DeepReadonly<CraftedSpell>): string {
@@ -243,6 +263,8 @@ const spellcraft = defineSystem<SpellcraftState, SpellcraftView>({
           desc: spec.desc ?? '',
           lines: specLines(spec),
           target: targetText(spec),
+          sourceData: sourceCopy(spell.source),
+          customName: spell.name ?? null,
         };
       }),
     };
