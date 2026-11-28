@@ -308,3 +308,26 @@ reads it as a faded inscription.
   `wordUnlocked` then holds, and the slip is refused as spent and no longer
   rolled at the Chalk Yard (`cardSpent`, handed to `world` by
   `registerCardSpent`).
+
+## UI port U6
+
+The panel is the old Arcane tab of the Spellcrafting Table: the old intro
+and the arrange lines (without the finger's clauses); the strip (a palette
+word clicked or dragged in, a tile dragged to reorder, a tile dropped on its
+twin merged once mastered, a click removes, a right click peels a layer;
+`strip.ts`: `moveItem`, `insertItem`, `foldItem` of the old
+`ui/lib/reorder.ts`, `mergeTarget` and `peelLayer` of the old panel's
+`mergeInto` and `unstack`); "n/cap words"; the preview (the cost row and the
+card lines of `src/ui/spellLines.ts`), the lock reason, the pool warning;
+🪄 Inscribe (the strip clears only when the inscription went through) and
+Clear; the palette by kind in the old order and labels, words sorted by
+level, a word above the Arcana level as "Lv <n>", the mastery numeral and
+the practice badge (a slot of its own whether shown or not), each word's
+card from a mark beside it (the old opened it on hover). The grimoire
+stands under it (`spellcraft/Grimoire.svelte`).
+
+Gone: the step 3 Words list (not in the old build; practice is on the tile
+and its card) and the palette's deep-form buttons (depth is merged on the
+strip). Not here: the finger's pick path of the strip (the pick bar, End,
+the arrows): U10. The word tints are the old base theme's colours, set on
+the panel (`--kind-*`) until a theme names them (U9).

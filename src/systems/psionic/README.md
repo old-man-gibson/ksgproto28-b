@@ -222,3 +222,27 @@ and the view.
 | `migrations.ts` | Empty (version 1). |
 | `PsionicPanel.svelte`, `panel.ts` | The bench. |
 | `content/` | `psi_axes`, `psi_quantities`, `psi_recognitions`, `psionic_text`. |
+
+## UI port U6
+
+The panel is the old Psionic tab of the Spellcrafting Table: the old intro
+text; "🧠 <n> points · cap <c>/axis · teacher tier <t> · aimed <o>% outward
+/ <i>% inward" (the aim in a slot of its own); the wheel with each wedge's
+icon, name and count on the rim; the legend rows with − and + and each
+axis's card (its description; "A teacher must open this axis."), opened by
+a click; the quantity bars (filled by transform) with each quantity's card
+(formula, description); the preview with the cost row and the card lines
+of `src/ui/spellLines.ts`, or "🔒 <reason>"; the old tier and focus
+warnings; "🧠 Held in mind n/8" with its empty-mind line, the chips (the
+shape as the chip's title, × forgets); "🧠 Shape" (disabled while the shape
+is refused or out of reach), "📌 Memorise" with its title, Clear. The
+grimoire stands under it. The bench checks a draft with `checkShapeFor`,
+the command's own check over the view's cap and open axes.
+
+The panel is listed only while the shutter is open (`panel.ts` `shown`), as
+the old table showed the tab only then. The bench stands only at a table.
+
+Differences: the step 3 panel disabled Shape for a shape the book holds and
+said so; the old button stays live and the command logs the refusal, as
+here now. Not here: the long press on a held shape's chip that opened its
+card on a touch screen (U10).

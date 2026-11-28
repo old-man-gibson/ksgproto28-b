@@ -96,8 +96,15 @@ export interface ShapeCheck {
 
 /** Whether this mind may hold the shape. The old `checkShape`, in its order. */
 export function checkShape(reads: PsiReads, shape: PsionicShape): ShapeCheck {
-  const cap = psiAxisCap(reads);
-  const open = psiOpenAxes(reads);
+  return checkShapeFor({ cap: psiAxisCap(reads), axes: psiOpenAxes(reads) }, shape);
+}
+
+/**
+ * `checkShape` over what a mind holds, as plain data: the per-axis cap and
+ * the open axes. The bench checks a draft from the published view with it.
+ */
+export function checkShapeFor(mind: { cap: number; axes: readonly string[] }, shape: PsionicShape): ShapeCheck {
+  const { cap, axes: open } = mind;
   for (const [axis, points] of Object.entries(shape) as [PsiAxisId, number][]) {
     if (!points) continue;
     if (!Number.isInteger(points) || points < 0) return { ok: false, reason: PSIONIC_TEXT.not_whole_points };

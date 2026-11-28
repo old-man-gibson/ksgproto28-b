@@ -1,7 +1,9 @@
 <script lang="ts">
-  import Button from '../../ui/components/Button.svelte';
+  import FoldedDesc from '../../ui/components/FoldedDesc.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
-  import { specLines } from '../spellcraft';
+  import { spellCardLines, spellStatBits } from '../../ui/spellLines';
+  import Grimoire from '../spellcraft/Grimoire.svelte';
+  import type { SpellSpec } from '../spellcraft';
   import divine, {
     assignFavor,
     DEITY_LIST,
@@ -15,10 +17,17 @@
     queryDeities,
   } from './index';
 
-  // The divine panel: standing with the gods, the shelf of known gods with a
-  // filter, and each god's miracles, received for favour at a Spellcrafting
-  // Table. A god opens on click and stays open until clicked again; nothing
-  // opens on hover. No block depends on fight state.
+  /**
+   * The divine bench of the Spellcrafting Table: the shelf of powers. Port of
+   * the old Spellcraft panel's Divine tab (UI port U6). Filters, then a
+   * pantheon at a time; a god opens in place on a click and pushes the gods
+   * after it down the shelf; a second click on its portrait closes it.
+   * Miracles are received at a Spellcrafting Table; away from one the shelf
+   * reads the same and the Receive button says where.
+   *
+   * Filters are a row of chips per axis (the old build folded each axis into
+   * a dropdown); a tag ORs within its axis and ANDs across them.
+   */
   const view = $derived(viewOf(divine));
 
   let openGod = $state<string | null>(null);
@@ -27,130 +36,175 @@
 
   const known = $derived(DEITY_LIST.filter((d) => view.known.includes(d.id)));
 
-  /** Per axis, the tags some known god carries. An axis nobody carries is not shown. */
-  const axes = $derived(
-    DEITY_TAG_CATEGORIES.map((axis) => {
-      const carried = new Set(known.flatMap((d) => d.tags));
-      return { axis, tags: Object.values(DEITY_TAGS).filter((t) => t.category === axis && carried.has(t.tag)) };
-    }).filter((a) => a.tags.length > 0),
-  );
+  /** The axes in the old order, with the old names. */
+  const AXIS_NAMES: { id: (typeof DEITY_TAG_CATEGORIES)[number]; name: string }[] = [
+    { id: 'scope', name: 'Worship' },
+    { id: 'membership', name: 'Pantheon' },
+    { id: 'nature', name: 'Nature' },
+    { id: 'alignment', name: 'Alignment' },
+    { id: 'temperament', name: 'Temperament' },
+    { id: 'domain', name: 'Domain' },
+  ];
 
+  /** Per axis, the aspects some power carries (any god, known or not, as the old `axisOptions`). */
+  const AXES = AXIS_NAMES.map((axis) => {
+    const carried = new Set(DEITY_LIST.flatMap((d) => d.tags));
+    return { axis: axis.id, name: axis.name, tags: Object.values(DEITY_TAGS).filter((t) => t.category === axis.id && carried.has(t.tag)) };
+  }).filter((a) => a.tags.length > 0);
+
+  // Unknown gods are absent from the shelf; favour only accrues with known gods.
   const groups = $derived(deityGroups(queryDeities({ search, tags: chosen }, known)));
+  const filtering = $derived(chosen.length > 0 || search.trim() !== '');
 
   function toggleTag(tag: string): void {
     chosen = chosen.includes(tag) ? chosen.filter((t) => t !== tag) : [...chosen, tag];
   }
 
-  const names = (ids: { name: string }[]) => ids.map((d) => d.name).join(', ');
-  const label = (axis: string) => axis[0].toUpperCase() + axis.slice(1);
+  const favorOf = (id: string): number => view.favor[id] ?? 0;
 </script>
 
+{#snippet spellStats(spec: SpellSpec)}
+  <div class="stat-row small">
+    {#each spellStatBits(spec) as bit, i (i)}<span>{bit}</span>{/each}
+  </div>
+  {#each spellCardLines(spec) as line, i (i)}
+    <div class="small spec-line">{line}</div>
+  {/each}
+{/snippet}
+
 <section class="panel" aria-label="Divine">
-  <h2>
-    Standing
-    <span class="dim num">Devotion {view.devotion}, unassigned favor {view.floating}</span>
-  </h2>
-  <p class="card dim note">
-    Miracles are not composed. Each belongs to one god and costs favor with that god, spent once. Each quest turn-in
-    earns favor with every god you know. Miracles of hostile gods cannot be prepared together.
-  </p>
+  <div class="head">
+    <h2>🔮 Spellcrafting Table</h2>
+    <span class="dim">🙏 Divine Lv {view.devotion}</span>
+  </div>
+  <FoldedDesc text="One table for every school of magic you have unlocked. Crafted spells are added to your grimoire." />
+
+  <div class="small dim">
+    Miracles cannot be composed. Each is one deity's power, bought with that deity's favor. Deeds done for others earn favor today;
+    deity-aligned deeds and altars will earn it later. Miracles of hostile deities cannot be <i>prepared</i> together.
+  </div>
+  {#if view.floating > 0}
+    <div class="small floating">🕯️ Unassigned favor: <b>{view.floating}</b>. Open a god below and press "+1 favor" to place it.</div>
+  {/if}
   {#if !view.atTable}
-    <p class="card dim note">Miracles are received at a Spellcrafting Table: {view.tables.join(', ')}.</p>
+    <p class="note dim">Miracles are received at a Spellcrafting Table: {view.tables.join(', ')}.</p>
   {/if}
 
-  <h2>Gods <span class="dim num">{known.length} known</span></h2>
-  <div class="card filters">
-    <div class="row wrap">
-      <input class="text" type="search" placeholder="Search names, epithets, descriptions" aria-label="Search the gods" bind:value={search} />
-      <Button disabled={chosen.length === 0 && search.trim() === ''} onclick={() => ((chosen = []), (search = ''))}>Clear</Button>
-    </div>
-    {#each axes as a (a.axis)}
+  <div class="shelf-filters">
+    {#each AXES as a (a.axis)}
       <div class="axis">
-        <span class="dim axis-name">{label(a.axis)}</span>
-        <div class="row wrap">
-          {#each a.tags as t (t.tag)}
-            <Button pressed={chosen.includes(t.tag)} onclick={() => toggleTag(t.tag)}>{t.icon} {t.name}</Button>
-          {/each}
-        </div>
+        <span class="small dim axis-name">{a.name}</span>
+        {#each a.tags as t (t.tag)}
+          <button type="button" class="fchip" aria-pressed={chosen.includes(t.tag)} title={t.desc ?? ''} onclick={() => toggleTag(t.tag)}>
+            {t.icon} {t.name}
+          </button>
+        {/each}
       </div>
     {/each}
+    <div class="search-row">
+      <input class="god-search" type="search" placeholder="Search the powers…" aria-label="Search the powers" bind:value={search} />
+      <button type="button" class="tiny" disabled={!filtering} onclick={() => ((chosen = []), (search = ''))}>clear</button>
+    </div>
   </div>
 
-  <div class="shelf">
-    {#each groups as group (group.pantheon?.id ?? '')}
-      <div class="group">
-        <div class="dim">{group.pantheon ? `${group.pantheon.icon} ${group.pantheon.name}` : groups.length > 1 ? 'No pantheon' : ''}</div>
-        <div class="grid">
+  <div class="shelf" data-testid="god-shelf">
+    {#each groups as group (group.pantheon?.id ?? 'alone')}
+      <div class="pantheon">
+        {#if group.pantheon}
+          <div class="pantheon-head small">
+            <b>{group.pantheon.icon} {group.pantheon.name}</b>
+            {#if group.pantheon.desc}<span class="dim">{group.pantheon.desc}</span>{/if}
+          </div>
+        {:else if groups.length > 1}
+          <div class="pantheon-head small"><span class="dim">No pantheon</span></div>
+        {/if}
+
+        <div class="god-grid">
           {#each group.deities as deity (deity.id)}
             {#if openGod === deity.id}
-              {@const friends = deitiesInRelation(deity.id, 'synergy', known)}
-              {@const foes = deitiesInRelation(deity.id, 'hostile', known)}
-              <div class="card god-open">
-                <button type="button" class="tile open" aria-expanded="true" onclick={() => (openGod = null)}>
-                  <span class="glyph">{deity.icon}</span>
-                  <span class="ident">
-                    <span class="name">{deity.name}</span>
-                    <span class="dim clip">{deity.epithet}</span>
-                  </span>
-                  <span class="num">Favor {view.favor[deity.id] ?? 0}</span>
-                </button>
-                <div class="row wrap">
-                  {#each deity.tags as t (t)}
-                    <span class="chip">{DEITY_TAGS[t]?.icon ?? ''} {DEITY_TAGS[t]?.name ?? t}</span>
+              {@const friends = deitiesInRelation(deity.id, 'synergy')}
+              {@const foes = deitiesInRelation(deity.id, 'hostile')}
+              <div class="god-open">
+                <div class="god-open-head">
+                  <button type="button" class="god-portrait open" title="Close" aria-label="Close {deity.name}" onclick={() => (openGod = null)}>
+                    <span class="god-glyph">{deity.icon}</span>
+                  </button>
+                  <div class="god-ident">
+                    <div class="god-name">
+                      <b>{deity.name}</b>
+                      <span class="dim epithet">{deity.epithet}</span>
+                    </div>
+                    <div class="chips">
+                      {#each deity.tags as t (t)}
+                        <span class="chip">{DEITY_TAGS[t]?.icon ?? ''} {DEITY_TAGS[t]?.name ?? t}</span>
+                      {/each}
+                    </div>
+                    <div class="standing small">
+                      <span>🕊️ Favor <b>{favorOf(deity.id)}</b></span>
+                      {#if view.floating > 0}
+                        <button type="button" class="tiny" onclick={() => send(assignFavor({ deity: deity.id }))}>+1 favor (unassigned)</button>
+                      {/if}
+                      <span class="dim">·</span>
+                      <span>🙏 Devotion <b>Lv {view.devotion}</b></span>
+                    </div>
+                    <div class="small dim">{deity.desc}</div>
+                    {#if friends.length || foes.length}
+                      <div class="small relations">
+                        {#if friends.length}<span class="rel-good">✨ {friends.map((d) => d.name).join(', ')}</span>{/if}
+                        {#if foes.length}<span class="rel-bad">⚡ {foes.map((d) => d.name).join(', ')}</span>{/if}
+                      </div>
+                    {/if}
+                  </div>
+                </div>
+
+                <div class="miracles">
+                  {#each miraclesOf(deity.id) as miracle (miracle.id)}
+                    {@const reason = view.checks[miracle.id]}
+                    {@const spec = miracleSpec(miracle.id)}
+                    <div class="card" class:owned={reason === 'Already received'}>
+                      <div class="card-head">
+                        <b>{miracle.icon} {miracle.name}</b>
+                        <span class="small dim">{miracle.favorCost} favor{miracle.minLevel ? ` · Devotion ${miracle.minLevel}` : ''}</span>
+                      </div>
+                      <div class="small dim">{miracle.desc}</div>
+                      {#if spec}{@render spellStats(spec)}{/if}
+                      {#if reason === 'Already received'}
+                        <div class="small owned-note">✅ In your grimoire</div>
+                      {:else}
+                        <button
+                          type="button"
+                          class="tiny receive"
+                          disabled={reason !== null || !view.atTable}
+                          onclick={() => send(learnMiracle({ miracle: miracle.id }))}
+                        >
+                          {#if reason !== null}🔒 {reason}{:else if !view.atTable}🔒 Received at a Spellcrafting Table{:else}🙏 Receive{/if}
+                        </button>
+                      {/if}
+                    </div>
                   {/each}
                 </div>
-                <p class="desc">{deity.desc}</p>
-                <div class="dim">Friends: {friends.length ? names(friends) : 'none known'}</div>
-                <div class="dim">Foes: {foes.length ? names(foes) : 'none known'}</div>
-                {#if view.floating > 0}
-                  <div class="row wrap">
-                    <Button onclick={() => send(assignFavor({ deity: deity.id }))}>+1 favor (unassigned {view.floating})</Button>
-                  </div>
-                {/if}
-                <ul class="miracles" aria-label="Miracles of {deity.name}">
-                  {#each miraclesOf(deity.id) as m (m.id)}
-                    {@const reason = view.checks[m.id]}
-                    {@const spec = miracleSpec(m.id)}
-                    <li class="miracle" class:owned={reason === 'Already received'}>
-                      <div class="row">
-                        <span class="name">{m.icon} {m.name}</span>
-                        <span class="num dim">Favor {m.favorCost}{m.minLevel ? `, Devotion ${m.minLevel}` : ''}</span>
-                      </div>
-                      {#if m.desc}<div class="dim">{m.desc}</div>{/if}
-                      {#if spec}
-                        <div class="lines">{#each specLines(spec) as line (line)}<div class="dim">{line}</div>{/each}</div>
-                      {/if}
-                      <div class="row wrap">
-                        {#if reason === 'Already received'}
-                          <span class="dim">In your grimoire.</span>
-                        {:else if view.atTable}
-                          <Button variant="primary" disabled={reason !== null} onclick={() => send(learnMiracle({ miracle: m.id }))}>Receive</Button>
-                          <span class="dim clip">{reason ?? 'Ready to receive.'}</span>
-                        {:else}
-                          <span class="dim clip">{reason ?? 'Affordable. Receive it at a Spellcrafting Table.'}</span>
-                        {/if}
-                      </div>
-                    </li>
-                  {/each}
-                </ul>
               </div>
             {:else}
-              <button type="button" class="tile" aria-expanded="false" onclick={() => (openGod = deity.id)}>
-                <span class="glyph">{deity.icon}</span>
-                <span class="ident">
-                  <span class="name">{deity.name}</span>
-                  <span class="dim clip">{deity.epithet}</span>
+              <button type="button" class="god-tile" onclick={() => (openGod = deity.id)}>
+                <span class="god-portrait"><span class="god-glyph">{deity.icon}</span></span>
+                <span class="god-label">
+                  <b>{deity.name}</b>
+                  <span class="dim epithet small">{deity.epithet}</span>
                 </span>
-                <span class="num">{view.favor[deity.id] ?? 0}</span>
+                <span class="god-favor small">🕊️ {favorOf(deity.id)}</span>
               </button>
             {/if}
           {/each}
         </div>
       </div>
-    {:else}
-      <p class="dim">No known god matches.</p>
     {/each}
+
+    {#if groups.length === 0}
+      <div class="small dim">No deity matches that search.</div>
+    {/if}
   </div>
+
+  <Grimoire />
 </section>
 
 <style>
@@ -161,27 +215,27 @@
     max-width: 48rem;
   }
 
-  h2 {
+  .head {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
     align-items: baseline;
+    gap: var(--space-3);
+  }
+
+  h2 {
     margin: var(--space-2) 0 0;
     font-size: var(--text-lg);
   }
 
-  .card {
+  .note {
+    margin: 0;
     padding: var(--space-3);
     border: var(--border);
     border-radius: var(--radius);
     background: var(--color-surface);
   }
 
-  .note {
-    margin: 0;
-  }
-
-  .filters {
+  .shelf-filters {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -189,12 +243,48 @@
 
   .axis {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
   }
 
   .axis-name {
+    min-width: 6rem;
     font-weight: 600;
+  }
+
+  .fchip {
+    padding: 2px 8px;
+    border: var(--border);
+    border-radius: 999px;
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  .fchip[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface-raised));
+  }
+
+  .search-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .god-search {
+    flex: 1;
+    min-width: 140px;
+    padding: 3px 8px;
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-sm);
   }
 
   .shelf {
@@ -203,142 +293,224 @@
     gap: var(--space-3);
   }
 
-  .group {
+  .pantheon {
     display: flex;
     flex-direction: column;
+    gap: 6px;
+  }
+
+  .pantheon-head {
+    display: flex;
+    align-items: baseline;
     gap: var(--space-2);
   }
 
-  .grid {
+  /* An opened god replaces its tile with a panel across every column: the gods after it move down the shelf, nothing else. */
+  .god-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    align-items: start;
     gap: var(--space-2);
   }
 
-  .tile {
-    display: grid;
-    grid-template-columns: 2rem minmax(0, 1fr) auto;
+  .god-tile {
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: var(--space-2);
-    min-height: calc(var(--tap) + var(--space-2));
-    padding: var(--space-1) var(--space-2);
+    gap: 4px;
+    padding: 8px 6px 6px;
     border: var(--border);
     border-radius: var(--radius);
-    background: var(--color-surface-raised);
+    background: var(--color-surface);
     color: var(--color-text);
     font: inherit;
-    text-align: left;
+    text-align: center;
     cursor: pointer;
   }
 
-  .tile.open {
+  .god-tile:hover {
     border-color: var(--color-accent);
+    background: var(--color-surface-raised);
   }
 
-  .glyph {
-    font-size: var(--text-lg);
-    text-align: center;
+  .god-portrait {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--color-bg);
   }
 
-  .ident {
+  .god-glyph {
+    font-size: 34px;
+    line-height: 1;
+  }
+
+  .god-label {
     display: flex;
     flex-direction: column;
-    min-width: 0;
+    line-height: 1.25;
+  }
+
+  .god-favor {
+    color: var(--color-text-dim);
+    font-variant-numeric: tabular-nums;
   }
 
   .god-open {
     display: flex;
     flex-direction: column;
     grid-column: 1 / -1;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+  }
+
+  .god-open-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .god-portrait.open {
+    flex-shrink: 0;
+    width: 132px;
+    color: var(--color-text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .god-portrait.open:hover {
+    border-color: var(--color-accent);
+  }
+
+  .god-portrait.open .god-glyph {
+    font-size: 56px;
+  }
+
+  .god-ident {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .god-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
     gap: var(--space-2);
+  }
+
+  .epithet {
+    font-style: italic;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
   }
 
   .chip {
     padding: 0 var(--space-2);
     border: var(--border);
-    border-radius: var(--radius);
+    border-radius: 999px;
     font-size: var(--text-sm);
     line-height: 1.8;
   }
 
-  .desc {
-    margin: 0;
+  .standing {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .relations {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  .rel-good {
+    color: var(--color-ok);
+  }
+
+  .rel-bad {
+    color: var(--color-danger);
   }
 
   .miracles {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: var(--space-2);
   }
 
-  .miracle {
+  .card {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 4px;
     padding: var(--space-2);
     border: var(--border);
     border-radius: var(--radius);
   }
 
-  .owned {
-    opacity: 0.75;
+  .card.owned {
+    border-color: var(--pool-xp);
   }
 
-  .lines {
+  .card-head {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
   }
 
-  .text {
-    box-sizing: border-box;
-    flex: 1;
-    min-width: 8rem;
-    min-height: var(--tap);
-    padding: 0 var(--space-2);
+  .stat-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    color: var(--color-text-dim);
+  }
+
+  .owned-note {
+    color: var(--color-ok);
+  }
+
+  .tiny {
+    align-self: flex-start;
+    min-height: 1.7rem;
+    padding: 0 8px;
     border: var(--border);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
     font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
   }
 
-  .row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    min-width: 0;
+  .tiny:disabled {
+    cursor: default;
+    opacity: 0.6;
   }
 
-  .wrap {
-    flex-wrap: wrap;
-    justify-content: flex-start;
+  .floating {
+    margin-top: 2px;
   }
 
-  .name {
-    font-weight: 600;
-  }
-
-  .name,
-  .clip {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .num {
-    flex: none;
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+  .small {
+    font-size: var(--text-sm);
   }
 
   .dim {
     color: var(--color-text-dim);
-    font-size: var(--text-sm);
   }
 </style>

@@ -209,7 +209,8 @@ Used: `spellcraft/add`, `skills/check-discovery`, `skills/grant-xp`,
 
 ### Panel
 
-`divine/panel.ts`, "Divine". Blocks with reserved heights:
+Brought to the old Divine tab in UI port U6 (section "UI port U6"). As
+built in step 3: `divine/panel.ts`, "Divine". Blocks with reserved heights:
 
 - Standing: Devotion level, unassigned favour (the line is always there;
   "0" when none).
@@ -336,3 +337,27 @@ No tick.
   `divine/grant-favor-all` with 2 and bumps `votive:baseline` by 2; each
   later one bumps `favor:floating`. The old rarefinds case runs whole in
   `tests/consumables.test.ts`.
+
+## UI port U6
+
+The panel is the old Divine tab of the Spellcrafting Table, line by line:
+the old intro text; the unassigned favour line while there is any; the
+filters (a row of chips per axis, in the old order and with the old names,
+Worship, Pantheon, Nature, Alignment, Temperament, Domain; an axis offers
+the tags any god carries, known or not, as the old `axisOptions`; the
+search "Search the powers…"; clear); pantheon heads with their description
+and "No pantheon"; a tile with the portrait box (the glyph: no deity names
+an art file in either build), name, epithet, "🕊️ <favour>"; an open god
+with its portrait (a click closes it), tags, "🕊️ Favor", "+1 favor
+(unassigned)", "🙏 Devotion Lv", the description and the relations of
+every god, known or not, as the old `deitiesInRelation` ("✨" friends, "⚡"
+foes, only when there are any); a miracle card with "<cost> favor ·
+Devotion <n>", the description, the cost row and the card lines of
+`src/ui/spellLines.ts`, "✅ In your grimoire" or the button ("🙏 Receive",
+"🔒 <reason>"). Away from a table the button reads "🔒 Received at a
+Spellcrafting Table" and a line names where the tables are (the old tab
+lived in the table's window). The grimoire stands under the shelf
+(`spellcraft/Grimoire.svelte`), as under every tab of the old table.
+
+Differences: the filters are chips (the old folded each axis into a
+dropdown, `TagPicker`); the shelf is readable away from a table.
