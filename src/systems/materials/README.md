@@ -51,9 +51,12 @@ held is absent; an emptied bucket is removed.
 ## Panel
 
 `panel.ts` declares the inventory panel (`InventoryPanel.svelte`): gold, the
-pack (`Pack.svelte` of the `items` folder), the held materials with their
-grades in a box of fixed height, and the rune pile once runecarving is open.
-The discard commands have no button yet.
+pack (`Pack.svelte` of the `items` folder), the runes held once runecarving
+is open and the plain materials, each a collection (UI port U5,
+`src/ui/components/CollectionSection.svelte`) with its window (a rune's
+effect in a weapon, armor and an accessory, Sell, Discard; a material's
+price, Sell all). Graded raw stock is the Provisions panel's ingredients
+pouch.
 
 ## Content
 

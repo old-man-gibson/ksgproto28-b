@@ -78,13 +78,18 @@ mounts `cooking/DishSlots.svelte` (decision 29).
 
 `rows`: one per held stack, best grade first: id, quality, name, icon,
 grade, colour, quantity, the use verb, the effects as "Label: fact" lines,
-and the refusal reason or null.
+the refusal reason or null, and `cooling` (ticks until it may be used
+again; the tick is read only for an item with a stored cooldown).
 
 ## Panel
 
-Provisions (`ProvisionsPanel.svelte`): one row per stack, a fixed row
-height, a list box of fixed height that scrolls, the use button, the facts
-on click.
+Provisions (`ProvisionsPanel.svelte`, UI port U5): the held consumables as
+a collection (`src/ui/components/CollectionSection.svelte`): a tile opens
+the old card (`provisionText.ts` `provisionLines`), Eat or Use, Sell, Sell
+all and Discard; a double click eats or uses one; the selection sells or
+dumps a lot and the chips select up to a grade. The ingredients pouch
+(graded raw stock) opens from the header: sell or dump up to a grade, and
+each grade's Sell and Dump.
 
 ## Old rules ported as they are
 

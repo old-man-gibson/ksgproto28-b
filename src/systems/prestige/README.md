@@ -117,3 +117,10 @@ the new run: the new run starts one tick earlier.
 
 - The view's `startLevel`: the level a run starts at (`startingLevel`, Head
   Start). The level bar's card in the Vitals box reads it.
+
+## UI port U5
+
+- The view's `foresight` (`hasForesight`), `talents` (`talentBonus` by skill
+  id, those above 0) and `endowments` (`endowmentBonus` by attribute). The
+  Skills panel reads them for the talent and endowment bars and lines, and
+  for when the next milestone shows.

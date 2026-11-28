@@ -147,3 +147,17 @@ where the clamp changed it; condition immunity reads it.
   (`formulaAttr`: fused, held to the attribute ceiling). The attribute chips
   of the Vitals box show it in place of the effective value when it is
   lower (the old chip's Weakest Weapon Master ceiling).
+
+## UI port U5
+
+- The view's `tags` (the wield tags, `unarmed` with bare hands) and
+  `breakdown` (`publishBreakdown`: per stat and attribute the modifier lines
+  by source, the trained bases, Endowment, the fused pairs). The stat
+  tooltips read it through `statBreakdownOf` and `attrBreakdownOf`, which
+  answer what `statBreakdown` and `attrBreakdown` answer over
+  `kernel.modifiers()` (tests/statTips.test.ts).
+- The view is kept per output of the `stats/` resolver (a weak map): every
+  value in it is a function of the modifiers under `stats/`, and that output
+  is the same object while they are unchanged (kernel decision 32). A build
+  after another source's touch hands back the same object, so the breakdown
+  is computed once per change of the stat modifiers.

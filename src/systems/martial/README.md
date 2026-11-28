@@ -451,3 +451,12 @@ Spine port 5:
   festival's door). `martial/return-sheathed { held, lent }`: a sheathed
   blade among `lent` is taken back; the held blade goes into the sheath
   when it is empty, and is answered (for the pack) when it is not.
+
+## UI port U5
+
+- `homeSkillOf(def, held)`: `techniqueHomeSkill` with the held skills as a
+  test; the Skills panel groups the known techniques by it.
+- The view: a technique row's `pathId` (the chosen fork's id) and
+  `sheathedItem` (the sheathed blade, one copy per slice object, so a view
+  build hands out the same copy while the blade is unchanged). The pack's
+  spare marks count the sheathed blade as a beater.

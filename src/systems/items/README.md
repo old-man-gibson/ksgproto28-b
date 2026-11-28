@@ -113,20 +113,31 @@ equipment list keeps its length. `inventory`: one row per pack item with
 name, emoji `icon`, `art` (an icon name; the files are bought art and are not
 in this repository, so a panel shows the emoji), facts as label and fact,
 `canEquip`, `requires`, and per slot it may take the wield note and the
-comparison with the worn piece. `runesOpen`, `runes`, `stash`, `arms`.
+comparison with the worn piece, the affix it carries (name and modifiers),
+and `lent` (the festival lends it for an attempt; read only while one holds).
+`runesOpen`, `runes`, `stash`, `arms`, `grants` (the body's capability
+grants).
 
 ## Panel
 
-`panel.ts` declares the equipment panel (`EquipmentPanel.svelte`): one row
-per slot of the view, each `--tap` high whether filled or not, a `Take off`
-button per row (disabled on an empty slot), and the facts of the selected
-slot in a box of fixed height that scrolls inside. `Pack.svelte` is the pack
-list, mounted by the inventory panel of the `materials` folder: stacks
-(`arrangeInventory`), a sort choice, the facts of the selected item, one
-`Equip: <slot>` button per slot it may take with the wield note and the
-comparison against the worn piece. The list and the detail box have fixed
-heights. Checked in a browser at 1280 and 375 pixels wide: equipping and
-unequipping moved no element.
+UI port U5 ported the old Equipment panel (`panels/EquipmentPanel.svelte`).
+`panel.ts` declares the equipment panel (`EquipmentPanel.svelte`): a tile
+per slot the body has (`ItemCell.svelte`); a worn piece opens its window
+(`ItemTitle.svelte`, `ItemDetail.svelte`: description, wield and fit, hand
+bonuses, modifiers, the on-hit rider, requirements, rune slots to fill or
+empty) with Unequip, Swap and Move to the other hand; an empty slot opens
+the pack pieces that fit it with their difference from the worn piece
+(`SlotPicker.svelte`). `Pack.svelte`, mounted by the inventory panel of the
+`materials` folder, is the pack grid: sort, stacking, selection with filter
+chips, a stack's window with the comparison, Equip per hand, Sell and Sell
+all, and the spare marks. Words they share: `itemUi.ts`.
+
+Spare marks (`spares.ts`, the old `gearCompare.ts`): `beats`, `findSpares`,
+`spareCount`, `isSpareStack`, `tallySpares`, `spareLot`, over items as the
+views publish them (`spareMarks.ts` `spareInputOf`: the pack and worn rows,
+`grants`, `runesOpen`, the rows' `lent`, the martial view's
+`sheathedItem`). A sale of gear that cannot roll better takes a second
+press (the old build asked with a confirm dialog).
 
 ## Content
 

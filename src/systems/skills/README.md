@@ -108,7 +108,15 @@ curve inline.
   table emit the requests above when they are ported.
 - Talent, cap raises of the legacy, Foresight: read as facts the prestige
   port states (see the stats README).
-- A skill panel of its own. The character panel shows the tree.
+- The Skills panel (UI port U5, `SkillsPanel.svelte`, the old Skills tab):
+  the attributes' training and the tree by category; a row opens its
+  effects at the level, milestones, ranks, where it trains (Wayfinding), the
+  techniques that call it home and its branches. Static words come from
+  content; the view adds `latent` (a hinted skill's banked XP). Talent,
+  Endowment and Foresight are read from the prestige view; the techniques
+  from the martial view (`homeSkillOf`); "Trains at" from the world view's
+  `discovered` (`trainingSpotsFrom`) with a recipe's unlock tested on the
+  views (`src/ui/viewReader.ts`).
 
 ## Step 4 port W: the two senses
 

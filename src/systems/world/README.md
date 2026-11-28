@@ -402,3 +402,7 @@ cold and lightning are set in `spellcraft` (`cast.ts`).
 - The Location panel's knockout return line and its Stay button moved into
   the Stations row (`stations/StationsRow.svelte`), mounted between the
   panel's head and the map.
+- UI port U5: the view's `discovered` (the discovered spots in the order
+  found). The Skills panel's "Trains at" (Wayfinding) lists in that order
+  through `trainingSpotsFrom`, the half of `trainingSpots` that takes the
+  spot list and the craft test as arguments.

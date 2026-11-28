@@ -163,9 +163,11 @@ outcome, not a skip: the request answers null.
 - Styles (`effectiveStyleId` reads
   `statusForcedStyle`), the fast's dulling of penalties and its ward
   (mutagens), weather doses, food grants.
-- The full tooltip (`statusTipLines` of the old interface): the view carries
-  the description and a few facts; per-second damage and modifier lines need
-  the format library.
+- The full tooltip is ported (UI port U5): `tipLines.ts` `statusTipLines`,
+  read by the rail's condition chips and the stage's foe card. The view
+  carries what it reads: `ticksLeft`, `ledger` (dealt, healed, debt,
+  surplus), `debtPool`, `removal` (the instance's override) and
+  `resistance` (`conditionReadout`, a monster's from its own stat block).
 - Tests left behind are `it.todo` in `tests/statuses.test.ts`,
   `tests/conditionResist.test.ts` and `tests/derivedcache.test.ts`, each
   with the port it waits for.
