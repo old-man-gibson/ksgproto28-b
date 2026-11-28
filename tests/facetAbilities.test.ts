@@ -1,11 +1,24 @@
-import { describe, expect, it } from 'vitest';
-import { CORE } from '../src/systems/facet';
+import { afterEach, describe, expect, it } from 'vitest';
+import { CORE, FACET_ACTION } from '../src/systems/facet';
 
 // Skipped without the Facet core (docs/SETUP.md); tests/facet.test.ts says so.
 import { catchUp, createKernel, runHeadless, type Kernel } from '../src/kernel';
 import { systems } from '../src/systems';
 import { attrXpNeeded, grantAttrXp, type AttributesState } from '../src/systems/attributes';
-import { fightStarted, fightWon, enemyKilled, setRotation, setTrigger, statueLanded, sweepRequest, type Enemy } from '../src/systems/combat';
+import {
+  fightStarted,
+  fightWon,
+  enemyKilled,
+  playerActionHandler,
+  registerPlayerAction,
+  setRotation,
+  setTrigger,
+  statueLanded,
+  sweepRequest,
+  unregisterAction,
+  type Enemy,
+} from '../src/systems/combat';
+import { grantsOf, handsFrom, type ItemsState } from '../src/systems/items';
 import { consumableUsed, useConsumable } from '../src/systems/consumables';
 import { CALORIES_PER_WELL_FED, dishCalories } from '../src/systems/cooking';
 import {
@@ -228,6 +241,45 @@ describe.skipIf(!CORE)('Sun Blast', () => {
     intoFight(k);
     charged(k, 0.7);
     expect(k.dispatch(pressAction({ key: 'sun_blast' })).ok).toBe(false);
+  });
+});
+
+// UI port U5c (old `combat.ts` 4252 and 4286): when the ability action's use
+// answers false, the bar goes on as a plain swing, and that swing takes the
+// hand check. The facet kind's own pick, with only its use made to answer
+// false; a body whose two grips the mind holds has no hand free.
+describe.skipIf(!CORE)('an ability action whose use answers false', () => {
+  const BLAST = 'facet:sun_blast';
+  const real = playerActionHandler(FACET_ACTION)!;
+  const restore = () => {
+    unregisterAction('player', FACET_ACTION);
+    registerPlayerAction(FACET_ACTION, real);
+  };
+  afterEach(restore);
+
+  it('leaves a plain swing that takes the hand check: with no hand free the bar is held', () => {
+    unregisterAction('player', FACET_ACTION);
+    registerPlayerAction(FACET_ACTION, {
+      ...real,
+      pick: (ctx, id, slot, fight) => {
+        const picked = real.pick(ctx, id, slot, fight);
+        return picked && typeof picked === 'object' ? { ...picked, takesFill: () => false } : picked;
+      },
+    });
+    const k = holding('solar_charge');
+    patch(k, (slices) => {
+      slices.items.bearer = { ...slices.items.bearer, grants: ['telekinetic:2'] };
+    });
+    expect(handsFrom(grantsOf(slice<ItemsState>(k, 'items')))).toBe(0);
+    k.dispatch(setRotation({ order: [BLAST] }));
+    intoFight(k);
+    hardenFoes(k, 1e6);
+    charged(k, 1);
+    const lines = () => transcript(k).map((l) => l.text);
+    for (let t = 0; t < 200 && combatOf(k).fight; t++) k.tick();
+    expect(lines().some((t) => t.includes('No free hand for a weapon attack'))).toBe(true);
+    expect(lines().filter((t) => t.startsWith('⚔️ You hit'))).toEqual([]);
+    expect(lines().filter((t) => t.includes('You use Sun Blast'))).toEqual([]);
   });
 });
 

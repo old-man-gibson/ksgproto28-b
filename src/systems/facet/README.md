@@ -346,6 +346,12 @@ is missing. `facet/stacks` (skip log): a document wrote a set cell.
   above 0 (`heldWith`), so a stance with Power 0 does nothing.
 - `spendPool` is in the host though no bank document spends since Little
   Moons' cost was removed (user, 2026-11-03).
+- An ability action the rotation picks whose use answers false leaves the
+  bar to a plain swing, and that swing takes the hand check: with no hand
+  free the bar is held ("🧘 No free hand for a weapon attack"). The old bar
+  asked it of every active that was not a working, a gene blow or a skill
+  spell (old `combat.ts` 4286); the pick's `usesHands` is true (UI port
+  U5c).
 - Step 4 port F:
   - A clone at a bench short of stock waits for the next pass and says
     nothing (old `cloneCraft` previewed first for that reason).

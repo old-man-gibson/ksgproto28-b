@@ -226,7 +226,11 @@ registerPlayerAction(FACET_ACTION, {
     const key = id.slice(FACET_ACTION.length);
     const ready = withReads(ctx, state, () => actionsOf(state.docs).some((a) => a.key === key && a.ready));
     if (!ready) return null;
-    return { id, cooldown: 0, usesHands: false, takesFill: (c) => c.request(useAction, { key }) };
+    // The use takes the fill before the hand check. When it answers false the
+    // bar goes on as a plain swing, and that swing takes the hand check: the
+    // old bar asked it of every active that was not a working, a gene blow or
+    // a skill spell (old `combat.ts` 4286). UI port U5c.
+    return { id, cooldown: 0, usesHands: true, takesFill: (c) => c.request(useAction, { key }) };
   },
 });
 

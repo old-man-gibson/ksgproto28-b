@@ -428,7 +428,9 @@ are in `onKill` and `onDefeat`.
 | Skill actives (`strike`, `spell`, `buff`) | No skill record in the registry is an active. A player kind for skill ids when one exists. Combat buffs exist since port 5 (`combat/add-buff`). |
 | The approach (`pendingApproach`) | No road of floors 0 to 6 has one. Step 4: `world` applies it after `combat/fight-started`, or through a field of `combat/start-forced`. |
 | Toll golem | The 30-tick address is here (`introTicks`); the spell reactions and the spell flag are in `spellcraft/cast.ts`; the reward is in `world` (spine port 6). `closeCombat` clears the spell flag (UI port U5c). |
-| Wards, festival, sea | Not ported. |
+| Wards | Ported in step 4 port C1 by `src/systems/wards`: it hears `combat/fight-closed` (each standing enemy's `hurt`, added for it) and `combat/kill` to mark a window's threat fought. |
+| Festival | Ported in step 4 ports C4 and C5 by `src/systems/festival`: it starts the dark room's waves and the royale's fights with `combat/start-staged`, and hears `combat/kill` (kills by weapon family) and `combat/fight-won` (the dark room's next wave, the royale's field). |
+| Sea | Ported in step 4 port C3 by `src/systems/sea`: it hears `combat/kill` (a side's prey on a water) and `combat/fight-won` (`fights:<water>`; a water has no fight budget); the road approach it brought is this system's `approach` (section "Step 4 port C3"). |
 
 ## Skip reasons
 
@@ -790,6 +792,11 @@ as the old code has them.
   when the blow is priced, before it lands; a knockout by the `onAttack`
   retaliation no longer skips it. STR 2, DEX 1 and the skill XP stay after
   the retaliation check.
+- The ability action's fall-through (old 4252 and 4286; asked after the
+  first report): a picked `facet:` action whose `takesFill` answers false
+  leaves a plain swing, and the swing takes the hand check. The facet
+  kind's pick has `usesHands: true`; this system reads the flag only after
+  the use answered false.
 - Outcome digests: the floor 1 budget run's state hash only (its site,
   saved in this slice, carries the Vermin Hall's `clearedMsg`); John's
   three runs and the other runs are unchanged.
@@ -797,5 +804,7 @@ as the old code has them.
   `flooded-floor.test.ts` and four new), `tests/combatSystem.test.ts` (the
   Vermin Hall), `tests/facetAbilities.test.ts` (Empty technique blows),
   `tests/martial.test.ts` (the held buff slot, the two bare-handed lines),
-  `tests/mutagens.test.ts` (the magnet, the CON XP).
+  `tests/mutagens.test.ts` (the magnet, the CON XP),
+  `tests/facetAbilities.test.ts` (an ability action whose use answers
+  false, with no hand free).
 
