@@ -224,8 +224,8 @@ at the player's spot.
   they wait for the last of the six ports.
 - Drill manuals (`ConsumableSpec.teachesTechnique`, study cards): consumables
   and crafting, a later step 3 port. `martial/learn` is the door they use.
-- Loadouts (`Loadout`, `fitTechniqueSlots` on apply): the UI step; the
-  function is ported and tested.
+- Loadouts (`Loadout`, `fitTechniqueSlots` on apply): done in UI port U6
+  (section "UI port U6").
 - Syncretic acquisition: not built in the old build either.
 - Weakest Weapon Master: Facet abilities; `drillsAll` and `repMult` are read
   already.
@@ -296,8 +296,6 @@ readied spell".
 
 ## Left behind
 
-- Loadouts (`saveLoadout`, `applyLoadout`): the UI step. `martial/fit-slots`
-  is the call an apply makes.
 - Drill manuals and study cards (`ConsumableSpec.teachesTechnique`): the
   consumables port; `martial/learn` is their door, and the reach rule of
   `lessonState` is the gate they read.
@@ -344,6 +342,8 @@ Commands:
 | `martial/choose-fork { technique, fork }` | no technique has the id; the Honed choice is not open; the fork is not offered |
 | `martial/toggle-sheathe` | no weapon is wielded; only a dagger can be sheathed |
 | `martial/reset`, `martial/clear-fork` (debug) | not known; no fork |
+| `martial/save-loadout { name }` | a loadout needs a name (blank; the old returned silently) |
+| `martial/apply-loadout { name }`, `martial/delete-loadout { name }` | no loadout is named "<name>" (the old returned silently) |
 
 `tutorial/choose-stance` and `styles/set`: see their READMEs.
 
@@ -475,3 +475,32 @@ Spine port 5:
   the blade by `itemName`, the foe through `the`), then the mastery line.
 - Ready Spell with nothing to ready holds the buff slot (`holdsSlot`,
   section "Skip reasons").
+
+## UI port U6
+
+Loadouts, the old `saveLoadout`, `applyLoadout` and `deleteLoadout` of
+`core/game.ts` and the old `Loadout` type. Slice version 3: `loadouts`, one
+step (`tests/fixtures/martial/v3.json`). A prestige starts the shelf empty,
+as the old run's new state did.
+
+- `martial/save-loadout { name }`: the name trimmed; the order is
+  `combat/materialise-rotation` (the old `materialisedOrder`, which writes
+  the whole order back to the rotation); the bench switches, the drills,
+  every ordered entry's trigger (copied), the prepared spells and the worn
+  uid per slot. The same name overwrites. No log line, as the old.
+- `martial/apply-loadout { name }`: `combat/apply-plan` (the order whole;
+  the plan's triggers replace every ordered entry's, or, for a plan with
+  no `triggers`, its bench switches only); the drills filtered to known
+  techniques; `fitTechniqueSlots`; every prepared spell the plan did not
+  prepare stood down, every one it did that the book still holds readied,
+  both through `spellcraft/set-prepared-now` (the cap and the veto, logged);
+  each slot dressed with its uid when that piece is in the pack and its
+  requirements hold (`items/equip-now`); a piece worn in another slot is
+  left. Logs "⚔️ Loadout applied: <name>" (combat). Grants nothing.
+- `martial/delete-loadout { name }`.
+- The view: `loadouts` (names) and `loadoutUids` (every uid a plan names,
+  for the spare marks: the old `loadoutUids`). Both are kept per shelf
+  array (a weak map), and every write of the shelf writes a new array, so a
+  view built on every tick hands out the same arrays.
+- Tests: `tests/loadouts.test.ts` (the old "loadouts" cases of
+  `tests/triggers.test.ts`), the slot trim in `tests/martial.test.ts`.

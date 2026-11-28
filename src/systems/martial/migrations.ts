@@ -17,4 +17,6 @@ export const migrations: Record<number, (data: Json) => Json> = {
     impaled: null,
     readiedSpell: null,
   }),
+  /** UI port U6: the loadout shelf. Nobody arrives with plans on file (old save step v28 to v29). */
+  2: (data) => ({ ...(data as Obj), loadouts: [] }),
 };

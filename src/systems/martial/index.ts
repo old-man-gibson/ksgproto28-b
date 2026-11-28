@@ -29,11 +29,13 @@ import {
 import { grantAttrXp } from '../attributes';
 import combat, {
   addBuff,
+  applyPlan,
   damageEnemy,
   enableAction,
   fightClosed,
   registerPositionWatch,
   hook,
+  materialiseRotation,
   movePlayer,
   playerDamageType,
   playerPosition,
@@ -51,9 +53,21 @@ import combat, {
   type EnemyStrike,
   type Fight,
   type PickedActive,
+  type SkillTrigger,
 } from '../combat';
 import counters, { conditionsMet, counterChanged, counterValue, setCounter, type Condition } from '../counters';
-import items, { giveBack, itemDefOf, itemName, runeEffectAt, runeRefKey, takeWeapon, type ItemInstance } from '../items';
+import items, {
+  canEquip,
+  equipNow,
+  giveBack,
+  itemDefOf,
+  itemName,
+  runeEffectAt,
+  runeRefKey,
+  takeWeapon,
+  type ItemInstance,
+  type SlotId,
+} from '../items';
 import { feedLine, fillText, logLine, textSchema, the, type DamageReport, type DamageStep, type TextRecord } from '../log';
 import { NPCS } from '../npcs';
 import prestige, { legacyTechniqueSlots } from '../prestige';
@@ -62,10 +76,12 @@ import skills, { conditionReader, enterSkill, grantSkillXp, SKILLS } from '../sk
 import { statBlockOf, type DerivedStats } from '../stats';
 import spellcraft, {
   castCraftedAttack,
+  findSpell,
   preparedSpells,
   registerHeldSpell,
   resolveSpell,
   resolveSpellFor,
+  setPreparedNow,
   type SchoolReads,
 } from '../spellcraft';
 import world from '../world';
@@ -137,6 +153,30 @@ export interface MartialState {
   impaled: ItemInstance | null;
   /** Grimoire uid of the working held in the spell-ready seat. The old `combat.readiedSpell` (step 3: not ported). */
   readiedSpell: number | null;
+  /** Saved plans, by name. The old `state.loadouts` (UI port U6, slice version 3). */
+  loadouts: Loadout[];
+}
+
+/**
+ * A saved combat plan: a whole fighting identity under one name. Rotation
+ * order, bench switches, drills, firing conditions, prepared spells and worn
+ * gear. Applying one grants nothing. The old `Loadout`.
+ *
+ * `triggers`, `spells` and `equipment` are optional, as the old type: a plan
+ * built without them still applies, and skips the half it lacks.
+ */
+export interface Loadout {
+  name: string;
+  order: string[];
+  /** Ids whose switch is off in the plan; honoured on its own by a plan with no `triggers`. */
+  benched: string[];
+  drilling: string[];
+  /** The firing conditions per ordered entry, whole. Authoritative when present. */
+  triggers?: Record<string, SkillTrigger>;
+  /** Grimoire uids prepared under the plan. */
+  spells?: number[];
+  /** Worn item uid per slot when saved. */
+  equipment?: Partial<Record<SlotId, number>>;
 }
 
 /** States what the position the player stands in does to incoming blows and to dodge. */
@@ -667,6 +707,12 @@ export const toggleSheathe = defineCommand<void>('martial/toggle-sheathe');
 export const resetTechnique = defineCommand<{ technique: string }>('martial/reset');
 /** Debug: reopen the Honed choice. The old `clearFork`. */
 export const clearFork = defineCommand<{ technique: string }>('martial/clear-fork');
+/** Save the current plan under a name; the same name overwrites. The old `saveLoadout` (UI port U6). */
+export const saveLoadout = defineCommand<{ name: string }>('martial/save-loadout');
+/** Put a saved plan back. It grants nothing. The old `applyLoadout` (UI port U6). */
+export const applyLoadout = defineCommand<{ name: string }>('martial/apply-loadout');
+/** Forget a saved plan. The old `deleteLoadout` (UI port U6). */
+export const deleteLoadout = defineCommand<{ name: string }>('martial/delete-loadout');
 
 // ---- a monster's technique ----
 
@@ -1133,6 +1179,30 @@ export interface MartialView {
   /** The sheathed dagger itself, for the pack's spare marks (it beats a worse copy). The same object while the blade is unchanged. */
   sheathedItem: ItemInstance | null;
   canSheathe: boolean;
+  /** Saved loadouts' names, in save order. The same array while the shelf is unchanged. */
+  loadouts: string[];
+  /**
+   * Every item uid a saved loadout names: spare marks never mark one and it
+   * holds a hand (the old `loadoutUids`). The same array while the shelf is
+   * unchanged.
+   */
+  loadoutUids: number[];
+}
+
+/**
+ * The shelf's names and named uids per shelf array. Every write of the
+ * shelf writes a new array, so a view built on every tick hands out the
+ * same two arrays until a plan is saved or deleted.
+ */
+const SHELVES = new WeakMap<object, { names: string[]; uids: number[] }>();
+function shelfOf(list: DeepReadonly<Loadout[]>): { names: string[]; uids: number[] } {
+  let shelf = SHELVES.get(list);
+  if (!shelf) {
+    const uids = new Set<number>();
+    for (const plan of list) for (const uid of Object.values(plan.equipment ?? {})) if (typeof uid === 'number') uids.add(uid);
+    SHELVES.set(list, (shelf = { names: list.map((l) => l.name), uids: [...uids] }));
+  }
+  return shelf;
 }
 
 /** A copy of the sheathed blade per slice object: a view build hands out the same copy while the blade is the same object. */
@@ -1182,7 +1252,7 @@ function rowOf(ctx: ActionCtx, m: MState, c: CState, def: TechniqueDef, runes: r
 
 const martial: SystemDef<MartialState, MartialView> = defineSystem<MartialState, MartialView>({
   id: 'martial',
-  version: 2,
+  version: 3,
   migrations,
   initial: () => ({
     techniques: {},
@@ -1192,6 +1262,7 @@ const martial: SystemDef<MartialState, MartialView> = defineSystem<MartialState,
     grounded: null,
     impaled: null,
     readiedSpell: null,
+    loadouts: [],
   }),
   content: { positions, fork_archetypes: forkArchetypes, techniques, teachers, martial_text: martialText },
 
@@ -1347,6 +1418,69 @@ const martial: SystemDef<MartialState, MartialView> = defineSystem<MartialState,
       delete held.path;
       return OK;
     }),
+    handle(saveLoadout, (ctx, { name }) => {
+      const trimmed = typeof name === 'string' ? name.trim() : '';
+      if (!trimmed) return skipped('a loadout needs a name');
+      // The order written out whole, as the old `materialisedOrder`: saving writes it back.
+      const order = ctx.request(materialiseRotation, undefined);
+      const c = ctx.read(combat);
+      const equipment: Partial<Record<SlotId, number>> = {};
+      for (const [slot, item] of Object.entries(ctx.read(items).equipment) as [SlotId, DeepReadonly<ItemInstance> | undefined][]) {
+        if (item) equipment[slot] = item.uid;
+      }
+      // Copied deeply: a saved plan never aliases live state, so an edit of one cannot rewrite the other.
+      const triggers: Record<string, SkillTrigger> = {};
+      for (const id of order) {
+        const trigger = c.triggers[id];
+        if (trigger) triggers[id] = structuredClone(trigger) as SkillTrigger;
+      }
+      const plan: Loadout = {
+        name: trimmed,
+        order: [...order],
+        benched: order.filter((id) => c.triggers[id]?.enabled === false),
+        drilling: [...ctx.state.drilling],
+        triggers,
+        spells: preparedSpells(ctx.read(spellcraft)).map((spell) => spell.uid),
+        equipment,
+      };
+      const at = ctx.state.loadouts.findIndex((l) => l.name === trimmed);
+      // A new array on every write: the view's shelf is kept per array.
+      ctx.state.loadouts = at >= 0 ? ctx.state.loadouts.map((l, i) => (i === at ? plan : l)) : [...ctx.state.loadouts, plan];
+      return OK;
+    }),
+    handle(applyLoadout, (ctx, { name }) => {
+      const plan = ctx.state.loadouts.find((l) => l.name === name);
+      if (!plan) return skipped(`no loadout is named "${name}"`);
+      // Unknown ids in the order stay inert: the rotation already passes over them.
+      ctx.request(applyPlan, {
+        order: [...plan.order],
+        ...(plan.triggers ? { triggers: structuredClone(plan.triggers) } : {}),
+        benched: [...plan.benched],
+      });
+      ctx.state.drilling = plan.drilling.filter((id) => !!ctx.state.techniques[id]);
+      // A plan saved before the slots, or with techniques learned since, can hold more than the slots: the first ones keep them.
+      fitTechniqueSlots(ctx);
+      // Spells come back prepared only if still in the book, within the cap and the veto.
+      const want = new Set(plan.spells ?? []);
+      for (const spell of preparedSpells(ctx.read(spellcraft))) {
+        if (!want.has(spell.uid)) ctx.request(setPreparedNow, { uid: spell.uid, prepared: false });
+      }
+      for (const uid of want) if (findSpell(ctx.read(spellcraft), uid)) ctx.request(setPreparedNow, { uid, prepared: true });
+      // A slot is dressed only with a piece still in the pack whose requirements hold; anything else stays as it is.
+      for (const [slot, uid] of Object.entries(plan.equipment ?? {}) as [SlotId, number][]) {
+        const held = ctx.read(items);
+        if (held.equipment[slot]?.uid === uid) continue;
+        const owned = held.inventory.find((i) => i.uid === uid);
+        if (owned && canEquip(ctx, owned)) ctx.request(equipNow, { uid, slot });
+      }
+      log(ctx, 'loadout_applied', { name: plan.name }, 'combat');
+      return OK;
+    }),
+    handle(deleteLoadout, (ctx, { name }) => {
+      if (!ctx.state.loadouts.some((l) => l.name === name)) return skipped(`no loadout is named "${name}"`);
+      ctx.state.loadouts = ctx.state.loadouts.filter((l) => l.name !== name);
+      return OK;
+    }),
   ],
 
   events: [
@@ -1418,6 +1552,8 @@ const martial: SystemDef<MartialState, MartialView> = defineSystem<MartialState,
       sheathed: sheathedDef?.name ?? null,
       sheathedItem: sheathedCopy(m.sheathed),
       canSheathe: !!m.sheathed || (!!weapon && (itemDefOf(weapon)?.tags ?? []).includes('dagger')),
+      loadouts: shelfOf(m.loadouts).names,
+      loadoutUids: shelfOf(m.loadouts).uids,
     };
   },
 });

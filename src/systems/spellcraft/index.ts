@@ -9,7 +9,21 @@
  * `cast` and the player kind `grimoire:`. A school of magic registers itself
  * here with `registerSchool`.
  */
-import { answer, defineCommand, defineSystem, handle, OK, on, PLAYER, registry, skipped, type DeepReadonly } from '../../kernel';
+import {
+  answer,
+  defineCommand,
+  defineRequest,
+  defineSystem,
+  handle,
+  OK,
+  on,
+  PLAYER,
+  registry,
+  skipped,
+  type CommandResult,
+  type Ctx,
+  type DeepReadonly,
+} from '../../kernel';
 import clock, { totalTicksOf } from '../clock';
 import { fightClosed, registerTriggerSubject } from '../combat';
 import { fillText, logLine, textSchema, type TextRecord } from '../log';
@@ -51,6 +65,12 @@ const spellcraftText = registry(textSchema, textData, 'Spellcraft text');
 
 /** Ready a spell for combat, or stand it down. The old `setPrepared`. */
 export const setPrepared = defineCommand<{ uid: number; prepared: boolean }>('spellcraft/set-prepared');
+/**
+ * `spellcraft/set-prepared` as a request, for a caller that needs it done in
+ * its own handler (a loadout's apply, UI port U6). The same rules and log
+ * lines; answers whether it was done. The old `setPrepared` of the core.
+ */
+export const setPreparedNow = defineRequest<{ uid: number; prepared: boolean }, boolean>('spellcraft/set-prepared-now');
 /** Strike a spell from the book. The old `forgetSpell`. */
 export const forgetSpell = defineCommand<{ uid: number }>('spellcraft/forget');
 /** Name a spell; an empty name drops the name. The old `renameSpell`. */
@@ -121,6 +141,35 @@ function sourceText(spell: DeepReadonly<CraftedSpell>): string {
   return source.shape.filter((p) => p.value > 0).map((p) => `${p.axis} ${p.value}`).join(' · ') || 'an empty shape';
 }
 
+/**
+ * Ready a spell or stand it down: the cap and the deity veto on readying,
+ * each refusal logged. The body of `spellcraft/set-prepared` and of
+ * `spellcraft/set-prepared-now`. The old `setPrepared`.
+ */
+function prepareSpell(ctx: Ctx<SpellcraftState>, uid: number, prepared: boolean): CommandResult {
+  const entry = ctx.state.grimoire.find((s) => s.uid === uid);
+  if (!entry) return skipped(`no spell has the uid ${uid}`);
+  if (prepared && !entry.prepared) {
+    const cap = preparedCap(ctx);
+    if (preparedSpells(ctx.state).length >= cap) {
+      ctx.emit(logLine, { msg: fillText(TEXT.prepared_cap, { cap }), kind: 'danger' });
+      return skipped(`all ${cap} prepared pages are in use`);
+    }
+  }
+  // A worn dogma-defying title (the fact `defiesDogma` of `titles`)
+  // waives the veto. The old `dogmaDefied`.
+  if (prepared && factValue(ctx, 'defiesDogma') <= 0) {
+    const conflict = deityConflict(ctx.state, entry, (id) => ctx.content.get<{ name: string }>('deities', id)?.name ?? id);
+    if (conflict) {
+      ctx.emit(logLine, { msg: fillText(TEXT.prepare_conflict, { conflict }), kind: 'danger' });
+      return skipped(conflict);
+    }
+  }
+  if (prepared) entry.prepared = true;
+  else delete entry.prepared;
+  return OK;
+}
+
 const spellcraft = defineSystem<SpellcraftState, SpellcraftView>({
   id: 'spellcraft',
   version: 2,
@@ -129,29 +178,7 @@ const spellcraft = defineSystem<SpellcraftState, SpellcraftView>({
   content: { spellcraft_text: spellcraftText },
 
   commands: [
-    handle(setPrepared, (ctx, { uid, prepared }) => {
-      const entry = ctx.state.grimoire.find((s) => s.uid === uid);
-      if (!entry) return skipped(`no spell has the uid ${uid}`);
-      if (prepared && !entry.prepared) {
-        const cap = preparedCap(ctx);
-        if (preparedSpells(ctx.state).length >= cap) {
-          ctx.emit(logLine, { msg: fillText(TEXT.prepared_cap, { cap }), kind: 'danger' });
-          return skipped(`all ${cap} prepared pages are in use`);
-        }
-      }
-      // A worn dogma-defying title (the fact `defiesDogma` of `titles`)
-      // waives the veto. The old `dogmaDefied`.
-      if (prepared && factValue(ctx, 'defiesDogma') <= 0) {
-        const conflict = deityConflict(ctx.state, entry, (id) => ctx.content.get<{ name: string }>('deities', id)?.name ?? id);
-        if (conflict) {
-          ctx.emit(logLine, { msg: fillText(TEXT.prepare_conflict, { conflict }), kind: 'danger' });
-          return skipped(conflict);
-        }
-      }
-      if (prepared) entry.prepared = true;
-      else delete entry.prepared;
-      return OK;
-    }),
+    handle(setPrepared, (ctx, { uid, prepared }) => prepareSpell(ctx, uid, prepared)),
     handle(forgetSpell, (ctx, { uid }) => {
       const i = ctx.state.grimoire.findIndex((s) => s.uid === uid);
       if (i < 0) return skipped(`no spell has the uid ${uid}`);
@@ -209,6 +236,7 @@ const spellcraft = defineSystem<SpellcraftState, SpellcraftView>({
   ],
 
   requests: [
+    answer(setPreparedNow, (ctx, { uid, prepared }) => prepareSpell(ctx, uid, prepared).ok),
     answer(addSpell, (ctx, { source, name, prepared }) => {
       const spell: CraftedSpell = { uid: ctx.state.nextUid++, source: structuredClone(source) };
       if (name) spell.name = name;

@@ -44,7 +44,7 @@
  *   writes the fight directly, as the old `c.position = x`;
  * - `activeRotation(state)` takes a context and the rotation order.
  *
- * Left as `it.todo`: the loadout case (UI step), old save migrations (the
+ * Left as `it.todo`: old save migrations (the
  * save here starts at version 1). The study card runs in
  * `tests/consumables.test.ts` since the alchemy port.
  */
@@ -67,6 +67,7 @@ import {
 import { counterValue, setCounter, type CountersState } from '../src/systems/counters';
 import { ITEM_LIST, type ItemsState } from '../src/systems/items';
 import martial, {
+  applyLoadout,
   BASE_TECHNIQUE_SLOTS,
   checkLearning,
   chooseFork,
@@ -112,6 +113,7 @@ import martial, {
   resetTechnique,
   ROUGH_STAMINA_MULT,
   runeModsOf,
+  saveLoadout,
   selfLearnProgress,
   setSlotted,
   slottedTechniques,
@@ -621,7 +623,15 @@ describe('technique slots', () => {
     expect(mOf(g).drilling).toEqual([order[0]]);
   });
 
-  it.todo('a loadout holding more techniques than slots is trimmed to its first ones (UI step: loadouts; `martial/fit-slots` is the call an apply makes, tested above)');
+  it('a loadout holding more techniques than slots is trimmed to its first ones', () => {
+    const g = fresh(45);
+    const ids = first(CAP + 2);
+    for (const id of ids) learn(g, id);
+    expect(g.dispatch(setRotation({ order: ids.map((id) => `technique:${id}`) })).ok).toBe(true);
+    expect(g.dispatch(saveLoadout({ name: 'wide' })).ok).toBe(true); // saved with every technique slotted
+    expect(g.dispatch(applyLoadout({ name: 'wide' })).ok).toBe(true);
+    expect(slotted(g)).toEqual(ids.slice(0, CAP));
+  });
 });
 
 // ---------- Forks ----------

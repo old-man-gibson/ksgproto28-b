@@ -101,6 +101,8 @@ registered by `weather` (`registerSiteSky` in `spawn.ts`).
 | `combat/damage-enemy` `{ entity, strikes[], source, penetration?, kind? }` | The body of a strike on an enemy from outside the normal attack (`abilityStrike`, each strike of `castCraftedAttack`): `monsterSlice` per strike, HP, `lastHit`, the ledger, `enemyTookDamage`, the graft harvest. | `{ dealt, killed, slices }`, or null for an entity that is not a living enemy |
 | `combat/stamp-action` `{ entity, index, cooldown }` | `spendMonsterAction` and the clock stamp | false for an unknown entity |
 | `combat/enable-action` `{ id, enabled }` | The `enabled` half of `benchTechnique` and `setTechniqueSlotted` (step 3, martial) | void. Creates the trigger `{ conditions: [] }` when the id has none. |
+| `combat/materialise-rotation` | `Game.materialisedOrder` (UI port U6, a loadout's save) | The order written out whole: the stored order (the actives when it is empty), then every active it lacks. Writes it to `rotation`; answers a copy. |
+| `combat/apply-plan` `{ order, triggers?, benched }` | The rotation half of `applyLoadout` (UI port U6) | void. `rotation` is the order. With `triggers`, every ordered entry's trigger is the plan's copy or none; without, each ordered entry is switched by `benched` and keeps its conditions. |
 
 `combat/damage-enemy` does not sweep the dead. The tick sweeps at the point
 the old tick swept after the strikes of the run's ability.

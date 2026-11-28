@@ -7,5 +7,6 @@
   { "id": "school_taught", "text": "🥋 {teacher} teaches you the {icon} {name} school. Its stance is now in the Combat tab." },
   { "id": "mastery_reached", "text": "🎓 {name} mastery tier reached: {tier}." },
   { "id": "weapon_grounded", "text": "🤲 Your {item} lies in the dirt — you fight on bare-handed." },
-  { "id": "weapon_impaled", "text": "🗡 Your {item} stays buried in {foe} — you fight on bare-handed." }
+  { "id": "weapon_impaled", "text": "🗡 Your {item} stays buried in {foe} — you fight on bare-handed." },
+  { "id": "loadout_applied", "text": "⚔️ Loadout applied: {name}" }
 ]

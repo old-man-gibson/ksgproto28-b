@@ -219,6 +219,22 @@ export const markEvent = defineRequest<{ event: string }, void>('combat/mark-eve
  * `benchTechnique`, `setTechniqueSlotted`).
  */
 export const enableAction = defineRequest<{ id: string; enabled: boolean }, void>('combat/enable-action');
+/**
+ * The order the rotation is tried in, written out whole: the stored order
+ * (the actives now when it is empty), then every active it does not name.
+ * Answers a copy. The old `Game.materialisedOrder`, which a loadout's save
+ * calls (UI port U6).
+ */
+export const materialiseRotation = defineRequest<void, string[]>('combat/materialise-rotation');
+/**
+ * A saved plan's rotation half (UI port U6, the old `applyLoadout`): the order
+ * whole; with `triggers`, every ordered entry's trigger replaced by the
+ * plan's (absent in the plan: none); without, each ordered entry switched on
+ * or off by `benched`, the rest of its trigger kept.
+ */
+export const applyPlan = defineRequest<{ order: string[]; triggers?: Record<string, SkillTrigger>; benched: string[] }, void>(
+  'combat/apply-plan',
+);
 export const takePrevented = defineRequest<{ by: 'onHit' | 'onParry' }, number>('combat/take-prevented');
 /** The cost of attacking under the player's conditions, for a working that takes the swing's place. True when fatal. */
 export const retaliateAttack = defineRequest<void, boolean>('combat/attack-retaliation');
@@ -479,6 +495,24 @@ const combat = defineSystem<CombatState, CombatView>({
     answer(enableAction, (ctx, { id, enabled }) => {
       const trigger = (ctx.state.triggers[id] ??= { conditions: [] });
       trigger.enabled = enabled;
+    }),
+    answer(materialiseRotation, (ctx) => {
+      const c = ctx as unknown as Ctx<CombatState>;
+      if (ctx.state.rotation.length === 0) ctx.state.rotation = activeRotation(c, []);
+      const order = ctx.state.rotation;
+      for (const id of activeRotation(c, order)) if (!order.includes(id)) order.push(id);
+      return [...order];
+    }),
+    answer(applyPlan, (ctx, { order, triggers, benched }) => {
+      ctx.state.rotation = [...order];
+      if (triggers) {
+        // The plan is the plan: an ordered entry it does not mention has its trigger cleared.
+        for (const id of order) delete ctx.state.triggers[id];
+        for (const id of order) if (triggers[id]) ctx.state.triggers[id] = copy(triggers[id]);
+      } else {
+        // A plan with no triggers knew only the bench switches; the conditions stay as they are.
+        for (const id of order) (ctx.state.triggers[id] ??= { conditions: [] }).enabled = !benched.includes(id);
+      }
     }),
     answer(startForced, (ctx, { site }) => {
       const issue = siteIssue(site);

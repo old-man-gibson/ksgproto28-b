@@ -179,8 +179,9 @@ and the veto read the bare `resolveSpell`, as the old code did.
 - The title that defies dogma, `learnMiracle` and favour: done in the
   divine port (below).
 - `shapePsionic`, the psionic school and its `reading`: psionic.
-- Loadouts that re-prepare spells: the UI step (the old `applyLoadout`
-  called `setPrepared`).
+- Loadouts that re-prepare spells: done in UI port U6, through the request
+  `spellcraft/set-prepared-now { uid, prepared }` (the command's rules and
+  log lines; answers whether it was done).
 - The refuting body (`registerRefuter`): mutagens.
 
 ### Old rules ported as they are (step 3)
