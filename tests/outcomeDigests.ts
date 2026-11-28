@@ -70,7 +70,11 @@
  * and on branch `ui-u2` after UI port U2 (the new slice `stations`, empty:
  * every state hash, nothing else), and on branch `ui-u3` after UI port U3
  * (the `bonus` slice's version 2 field `spending`, false in every run:
- * every state hash, nothing else).
+ * every state hash, nothing else), and on branch `ui-u5c` after UI port U5c
+ * (the Vermin Hall's new spot field `clearedMsg`, which the floor 1 run's
+ * site carries in the combat slice; the run lifts the fight limit, so the
+ * line is never written: the floor 1 state hash, nothing else; the other
+ * six runs and John's three climbs are as recorded).
  * A change that only makes the simulation faster leaves every one
  * of them equal. A change to a rule, a formula or content changes them;
  * record them again then, and say why in the commit.
@@ -104,7 +108,7 @@ export const RUN_DIGESTS: Record<RunName, Digest> = {
     'defeats': 0,
     'level': 9,
     'gold': 33640,
-    'state': 'ee5107f2'
+    'state': 'e8efb167'
   },
   'floor6': {
     'tick': 288000,
