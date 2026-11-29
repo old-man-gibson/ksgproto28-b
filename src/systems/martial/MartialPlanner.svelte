@@ -1,7 +1,7 @@
 <script lang="ts">
   import { send, viewOf } from '../../ui/game.svelte';
-  import combat, { setRotation } from '../combat';
-  import { moveBefore, slotTarget, triggerWords, tuned } from '../combat/rotationText';
+  import combat, { moveActive } from '../combat';
+  import { slotTarget, triggerWords, tuned } from '../combat/rotationText';
   import items, { condsText, itemDefOf } from '../items';
   import martial, {
     entryPositions,
@@ -27,8 +27,8 @@
    * A click on a move (its edge, its chip or its row) or on a position holds
    * it on the graph and in the caption until the next click (the old also
    * showed it on hover; nothing here opens on hover). A mouse drags a plan
-   * row; the order is the rotation's, written whole as the Active Skills
-   * list writes it.
+   * row; the order is the rotation's, moved as the Active Skills list moves
+   * it (`combat/move-active`).
    *
    * Not here: the ⚙ that opened a move's window and the double click that
    * did (the entry config window, U7); the grip that picks a row up for a
@@ -339,7 +339,8 @@
     if (dragging) {
       const slot = beforeId === null ? plannedIds.length : plannedIds.indexOf(beforeId);
       const target = slotTarget(plannedIds, dragging, slot);
-      if (target !== undefined) send(setRotation({ order: moveBefore(fight.actives, dragging, target) }));
+      // The old `moveSkillTo` (`combat/move-active`): an id the plan does not draw keeps its place.
+      if (target !== undefined) send(moveActive({ id: dragging, before: target }));
     }
     dragging = null;
     dropTarget = null;

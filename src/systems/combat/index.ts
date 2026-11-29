@@ -121,8 +121,28 @@ export const keepLastFight = defineCommand<void>('combat/keep-fight');
 export const dropKeptFight = defineCommand<{ id: number }>('combat/drop-fight');
 /** The player's explicit order of actives. */
 export const setRotation = defineCommand<{ order: string[] }>('combat/set-rotation');
+/**
+ * Put an active before another (last for `before: null`) in the whole order:
+ * the order is written out first (the materialised order), so the ids the
+ * panels do not draw (a spell stood down, a benched technique) keep their
+ * places and travel along. The old `Game.moveSkillTo`.
+ */
+export const moveActive = defineCommand<{ id: string; before: string | null }>('combat/move-active');
 /** The player's own trigger on a rotation id. `trigger: null` removes it. */
 export const setTrigger = defineCommand<{ id: string; trigger: SkillTrigger | null }>('combat/set-trigger');
+
+/**
+ * The rotation order written out whole, in place: the stored order (the
+ * actives now when it is empty), then every active it does not name. Answers
+ * the stored array. The old `Game.materialisedOrder`, shared by
+ * `combat/move-active` and `combat/materialise-rotation`.
+ */
+function materialisedRotation(ctx: Ctx<CombatState>): string[] {
+  if (ctx.state.rotation.length === 0) ctx.state.rotation = activeRotation(ctx, []);
+  const order = ctx.state.rotation;
+  for (const id of activeRotation(ctx, order)) if (!order.includes(id)) order.push(id);
+  return order;
+}
 
 // ---- requests ----
 
@@ -478,6 +498,23 @@ const combat = defineSystem<CombatState, CombatView>({
       ctx.state.rotation = [...new Set(order)];
       return OK;
     }),
+    handle(moveActive, (ctx, { id, before }) => {
+      if (typeof id !== 'string' || id === '') return skipped('the rotation id is empty');
+      // As the old `moveSkillTo`: the order is written out whole first, whatever follows.
+      const order = materialisedRotation(ctx as unknown as Ctx<CombatState>);
+      const from = order.indexOf(id);
+      if (from === -1) return skipped(`"${id}" is not in the rotation`);
+      if (id === before) return skipped(`"${id}" cannot go before itself`);
+      order.splice(from, 1);
+      const at = before === null ? order.length : order.indexOf(before);
+      if (at === -1) {
+        // An unknown target: put it back.
+        order.splice(from, 0, id);
+        return skipped(`"${before}" is not in the rotation`);
+      }
+      order.splice(at, 0, id);
+      return OK;
+    }),
     handle(setTrigger, (ctx, { id, trigger }) => {
       if (typeof id !== 'string' || id === '') return skipped('the rotation id is empty');
       if (trigger === null) {
@@ -496,13 +533,7 @@ const combat = defineSystem<CombatState, CombatView>({
       const trigger = (ctx.state.triggers[id] ??= { conditions: [] });
       trigger.enabled = enabled;
     }),
-    answer(materialiseRotation, (ctx) => {
-      const c = ctx as unknown as Ctx<CombatState>;
-      if (ctx.state.rotation.length === 0) ctx.state.rotation = activeRotation(c, []);
-      const order = ctx.state.rotation;
-      for (const id of activeRotation(c, order)) if (!order.includes(id)) order.push(id);
-      return [...order];
-    }),
+    answer(materialiseRotation, (ctx) => [...materialisedRotation(ctx as unknown as Ctx<CombatState>)]),
     answer(applyPlan, (ctx, { order, triggers, benched }) => {
       ctx.state.rotation = [...order];
       if (triggers) {

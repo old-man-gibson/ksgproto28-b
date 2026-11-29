@@ -2,11 +2,12 @@
  * UI port U4: the Combat panel's Active Skills list and style block. The
  * pure cases are the old `tests/rotationview.test.ts` and
  * `tests/reorder.test.ts` (slotTarget, stepTarget, visibleIds, rankNote),
- * with `moveSkillTo` as `moveBefore` written through `combat/set-rotation`.
+ * with `moveSkillTo` as the command `combat/move-active` (UI port U6; U4
+ * wrote `moveBefore` of the drawn actives through `combat/set-rotation`).
  */
 import { describe, expect, it } from 'vitest';
-import { enableAction, setRotation, type CombatView } from '../src/systems/combat';
-import { moveBefore, rankNote, slotTarget, stepTarget, visibleIds, whenText, triggerWords } from '../src/systems/combat/rotationText';
+import { enableAction, moveActive, setRotation, type CombatView } from '../src/systems/combat';
+import { rankNote, slotTarget, stepTarget, visibleIds, whenText, triggerWords } from '../src/systems/combat/rotationText';
 import { exertDetail, exertionLines, STANCE_GRID, styleTipRows } from '../src/systems/combat/styleText';
 import type { MartialView } from '../src/systems/martial';
 import { STYLES, type StylesView } from '../src/systems/styles';
@@ -76,7 +77,7 @@ describe('slotTarget (old reorder.test.ts)', () => {
   });
 });
 
-describe('moving a card: the old moveSkillTo through combat/set-rotation', () => {
+describe('moving a card: the old moveSkillTo through combat/move-active', () => {
   const T = ['technique:gather', 'technique:lunge', 'technique:heavy_blow', 'technique:sidestep', 'technique:riposte'];
   const actives = (k: ReturnType<typeof makeGame>) => (k.view().systems.combat as CombatView).actives;
 
@@ -96,7 +97,7 @@ describe('moving a card: the old moveSkillTo through combat/set-rotation', () =>
       for (let slot = 0; slot <= T.length; slot++) {
         const k = fighter();
         const before = slotTarget(T, id, slot);
-        if (before !== undefined) k.dispatch(setRotation({ order: moveBefore(actives(k), id, before) }));
+        if (before !== undefined) expect(k.dispatch(moveActive({ id, before })).ok).toBe(true);
         const expected = [...T];
         if (before !== undefined) {
           expected.splice(expected.indexOf(id), 1);
@@ -113,16 +114,23 @@ describe('moving a card: the old moveSkillTo through combat/set-rotation', () =>
     const v = k.view().systems.combat as CombatView;
     const drawn = visibleIds(v.actives, v.triggers);
     expect(drawn).toEqual(['technique:gather', 'technique:heavy_blow', 'technique:sidestep', 'technique:riposte']);
-    k.dispatch(setRotation({ order: moveBefore(v.actives, 'technique:riposte', slotTarget(drawn, 'technique:riposte', 0) ?? null) }));
+    k.dispatch(moveActive({ id: 'technique:riposte', before: slotTarget(drawn, 'technique:riposte', 0) ?? null }));
     expect(actives(k)).toEqual(['technique:riposte', 'technique:gather', 'technique:lunge', 'technique:heavy_blow', 'technique:sidestep']);
   });
 
-  it('moveBefore onto itself or onto an unknown id changes nothing', () => {
-    expect(moveBefore(ABC, 'a', 'a')).toEqual(ABC);
-    expect(moveBefore(ABC, 'a', 'z')).toEqual(ABC);
-    expect(moveBefore(ABC, 'z', 'a')).toEqual(ABC);
-    expect(moveBefore(ABC, 'c', 'a')).toEqual(['c', 'a', 'b']);
-    expect(moveBefore(ABC, 'a', null)).toEqual(['b', 'c', 'a']);
+  it('a move onto itself, of an unknown id or before an unknown id changes nothing and says why', () => {
+    const k = fighter();
+    const why = (id: string, before: string | null) => {
+      const r = k.dispatch(moveActive({ id, before }));
+      return r.ok ? null : r.reason;
+    };
+    expect(why('technique:gather', 'technique:gather')).toBe('"technique:gather" cannot go before itself');
+    expect(why('technique:gather', 'technique:zz')).toBe('"technique:zz" is not in the rotation');
+    expect(why('technique:zz', 'technique:gather')).toBe('"technique:zz" is not in the rotation');
+    expect(actives(k)).toEqual(T);
+    expect(why('technique:riposte', 'technique:gather')).toBeNull();
+    expect(why('technique:gather', null)).toBeNull();
+    expect(actives(k)).toEqual(['technique:riposte', 'technique:lunge', 'technique:heavy_blow', 'technique:sidestep', 'technique:gather']);
   });
 
   it('a technique row carries its status as data and its move in words', () => {

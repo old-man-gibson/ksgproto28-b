@@ -10,8 +10,8 @@
   import { spellCardLines, targetLabel } from '../../ui/spellLines';
   import { STATUSES } from '../statuses';
   import { STYLES } from '../styles';
-  import combat, { setRotation } from './index';
-  import { moveBefore, rankNote, stepTarget, ticksText, triggerWords, tuned, visibleIds, whenText, statusLong, type StatusState } from './rotationText';
+  import combat, { moveActive } from './index';
+  import { rankNote, stepTarget, ticksText, triggerWords, tuned, visibleIds, whenText, statusLong, type StatusState } from './rotationText';
 
   /**
    * The Combat panel's Active Skills list: every active in the order the
@@ -116,10 +116,14 @@
   const valueLabel = (subject: string, v: string): string =>
     subject.endsWith('status') ? (STATUSES[v]?.name ?? v) : subject === 'combat.position' ? posName(v) : subject.startsWith('style.') ? (STYLES[v]?.name ?? v) : v;
 
-  /** Move a card before another (last for null): the whole order is written, as the old `moveSkillTo`. */
+  /**
+   * Move a card before another (last for null) with `combat/move-active`, the
+   * old `moveSkillTo`: the whole order is written first, so a spell stood down
+   * or another id the list does not draw keeps its place.
+   */
   function move(id: string, before: string | null | undefined): void {
     if (before === undefined) return;
-    send(setRotation({ order: moveBefore(fight.actives, id, before) }));
+    send(moveActive({ id, before }));
   }
 
   // ---- drag with a mouse ----

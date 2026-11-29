@@ -2,7 +2,8 @@
  * The Combat panel's Active Skills list without a browser: which cards are
  * drawn, where a move puts a card, and the words of a card's right-hand slot
  * and of its card. Port of the old `ui/lib/rotationView.ts`, the slot rules
- * of `ui/lib/reorder.ts`, `Game.moveSkillTo`, and `whenText`, `statusText`,
+ * of `ui/lib/reorder.ts` (the move itself is `combat/move-active`, the old
+ * `Game.moveSkillTo`), and `whenText`, `statusText`,
  * `statusLong` of the old Combat panel, with the trigger names of the old
  * `core/systems/triggers.ts`.
  */
@@ -39,28 +40,12 @@ export function slotTarget(visible: readonly string[], id: string, slot: number)
   return slot === visible.length ? null : visible[slot];
 }
 
-/** One place up (-1) or down (+1) among the drawn cards: the target for `moveBefore`, or undefined at an end. */
+/** One place up (-1) or down (+1) among the drawn cards: the `before` of `combat/move-active`, or undefined at an end. */
 export function stepTarget(visible: readonly string[], id: string, dir: -1 | 1): string | null | undefined {
   const from = visible.indexOf(id);
   return slotTarget(visible, id, dir === -1 ? from - 1 : from + 2);
 }
 
-/**
- * The whole order with `id` moved before `beforeId` (last for null). The
- * old `moveSkillTo`: the order tried now is written out whole, so the ids
- * not ordered by the player take their places, and hidden ones travel along.
- * Unchanged when `id` is not in it or the target is unknown.
- */
-export function moveBefore(order: readonly string[], id: string, beforeId: string | null): string[] {
-  const out = [...order];
-  const from = out.indexOf(id);
-  if (from === -1 || id === beforeId) return out;
-  out.splice(from, 1);
-  const at = beforeId === null ? out.length : out.indexOf(beforeId);
-  if (at === -1) out.splice(from, 0, id);
-  else out.splice(at, 0, id);
-  return out;
-}
 
 /** "5s", "1m 5s" (old `ticksToTime`). */
 export function ticksText(ticks: number): string {
