@@ -148,7 +148,7 @@ the save starts at version 1), the six rune cases of
 |---|---|
 | `defs.ts` | Registries and schemas; composition (`carvedKey`, `namedRuneFor`, `patternEffectAt`, `adornmentEffectAt`, `composeCarved`, `clearCarvedCache`, `RESONANCE`); the bench rules (`countPatterns`, `REPEAT_MIN_QUALITY`, `availablePatterns`, `patternSlots`, `failureChance`, `previewCarve`); `describeRuneEffect` |
 | `index.ts` | The slice, `registerCarving`, the commands, the subscriber to `items/carvings-freed`, `weaponRuneBonuses`, `runeSellPrice`, the view |
-| `RunesPanel.svelte`, `panel.ts` | The Runes panel |
+| `RunesPanel.svelte`, `panel.ts`, `bench.ts` | The Runes panel (the Rune Table) and its card lines |
 | `content/*.json` | `rune_patterns`, `rune_adornments`, `named_runes`, `runecarving_text` |
 
 ## Skip reasons
@@ -208,26 +208,48 @@ the save starts at version 1), the six rune cases of
 
 ## Panel as built
 
+Step 3 built a panel of its own design. UI port U7b replaced it with the
+carving bench of the old `panels/BenchPanel.svelte` (docs/UI.md, U7b).
+
 `RunesPanel.svelte`, order -8.01 (after the Chromosome panel, before
-Equipment). Shut: one line naming the flag. Open: the Rune Table card (away
-from a table: the line naming The Long Bench), the effect context switch
-(weapon, armor, accessory), one full-width row per open station, the picker
-well (14rem, scrolls inside), the preview box (7.5rem: name, three context
-lines, split chance, or the reason), Carve. The loose runes (catalogue
-first, then carvings, as the old socket list) with Sell and Discard. The
-gear with rune slots (worn first, then the pack); a click opens its sockets
-in a box of fixed height: Remove per rune, a select per empty slot. Carve
-clears the spent stations and keeps the patterns and the tool (old
-`clearConsumed`).
+Equipment). `panel.ts` lists it only while the shutter is open (the old room
+left the Rune Table out while it was shut). The head: the bench's icon and
+name, "Runecarving · Lv n", the bench's text. Away from a table: the line
+naming the spots that hold one. At a table: "Showing effects in a" with the
+three contexts; the slab in the middle with the cuts open at the level (one
+above, two below) and the four stations around it (inlay, color, two
+adornments, the carving tool), each cell with its grade badge and held
+count and a card from the ⓘ beside it (old `describePiece`); the next slot
+to open ("🔒 Second Rune at Runecarving 10"); the picker well (14rem, one
+height open or not; the slot's name, clear, ✕; each option with the old
+option card's facts; Escape closes it); the preview line (name, "known
+work", the split chance) with its card, or the reason; Carve (off with the
+reason as its title) and Clear; the carved pile, a square per carving with
+its card. Carve clears the spent stations and keeps the cuts and the tool
+(old `clearConsumed`). The bench opens with the layout last left at it,
+the open slots only (old `startingLayout`): `checkCraft` refuses a layout
+that holds a closed slot. The card lines and option facts are
+`bench.ts`.
+
+Loose runes are sold and thrown away on the Inventory panel's rune
+collection and socketed from a piece of gear's window (UI port U5), where
+the old Equipment tab had them; the step 3 panel's copies of both are gone,
+and with them the view's `gear` list and `goldGain` field. A held rune's
+view carries `quality` and `cuts` (the pile's square and card) and, per
+context line, `has` (the card lists only the contexts a rune works in).
 
 ## Left behind
 
-- `base_workshop` (the player base) and its Rune Table: not ported.
-- Shadow Clones at the table, festival tokens of runes: not ported.
+- `base_workshop` (the player base) and its Rune Table: not ported in step
+  3. The spot is in the world now (off floor 11's gatehouse) and the view
+  lists it among the tables.
+- Shadow Clones at the table (the old bench offered none for carving),
+  festival tokens of runes: not ported.
 - The glyph design (`docs/runecarving-review` branch): not on old `main`.
-- The damage stat tooltip lines per rider (`statTipLines`): UI step
-  (`it.todo` in `tests/runecarving.test.ts`).
-- Rune pips on the Equipment list, the rune slot range on shop wares, the
-  collection list's grade sweep of carvings, Sell spares: UI step.
+- The damage stat tooltip lines per rider (`statTipLines`): ported by UI
+  port U5.
+- Rune pips on the Equipment list, the collection list's grade sweep of
+  carvings, Sell spares: ported by UI port U5. The rune slot range on shop
+  wares: in no port yet (docs/UI.md, U7b).
 - The martial technique surgery of catalogue runes is read by `martial`
   (ported); no pattern carries surgery in content.

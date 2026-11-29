@@ -27,10 +27,8 @@ import counters, { counterValue } from '../counters';
 import { addGold } from '../gold';
 import items, {
   carvingsFreed,
-  itemDefOf,
   registerCarving,
   resolveRune,
-  runeContextFor,
   runeRiders,
   RUNES,
   RUNECARVING_FLAG,
@@ -192,6 +190,8 @@ export function weaponRuneBonuses(
 export interface RuneLine {
   context: RuneContext;
   text: string;
+  /** Whether the rune has an effect in this context (a line reads "inert" without one). */
+  has: boolean;
 }
 
 export interface HeldRuneView {
@@ -200,29 +200,16 @@ export interface HeldRuneView {
   name: string;
   icon: string;
   qty: number;
-  /** The slab grade of a carving; null for a catalogue rune. */
+  /** The slab grade's name of a carving; null for a catalogue rune. */
   grade: string | null;
+  /** The slab grade of a carving; null for a catalogue rune. */
+  quality: QualityTier | null;
+  /** The cuts in a carving; 0 for a catalogue rune. */
+  cuts: number;
   desc: string | null;
   effects: RuneLine[];
   /** Price of one. */
   sell: number;
-}
-
-export interface SocketedView {
-  name: string;
-  icon: string;
-  text: string;
-}
-
-export interface GearView {
-  uid: number;
-  name: string;
-  icon: string;
-  /** The slot it is worn in; null in the pack. */
-  worn: SlotId | null;
-  slots: number;
-  context: RuneContext;
-  runes: SocketedView[];
 }
 
 export interface StockView {
@@ -250,8 +237,6 @@ export interface RunecarvingView {
   patterns: { id: string; name: string; icon: string; desc: string | null }[];
   carved: HeldRuneView[];
   pile: HeldRuneView[];
-  gear: GearView[];
-  goldGain: number;
 }
 
 const TABLE_SPOTS = Object.values(SPOTS).filter((spot) => spot.benches?.includes(RUNECARVING.id));
@@ -261,7 +246,10 @@ const CONTEXTS: readonly RuneContext[] = ['weapon', 'armor', 'accessory'];
 
 function linesOf(ref: DeepReadonly<RuneRef>): RuneLine[] {
   const rune = resolveRune(ref);
-  return CONTEXTS.map((context) => ({ context, text: describeRuneEffect(rune.effects.find((e) => e.context === context)) }));
+  return CONTEXTS.map((context) => {
+    const effect = rune.effects.find((e) => e.context === context);
+    return { context, text: describeRuneEffect(effect), has: effect !== undefined };
+  });
 }
 
 const runecarving = defineSystem<RunecarvingState, RunecarvingView>({
@@ -403,6 +391,8 @@ const runecarving = defineSystem<RunecarvingState, RunecarvingView>({
         icon: rune.icon,
         qty: 1,
         grade: QUALITY_TIERS[c.stone.quality]?.name ?? c.stone.quality,
+        quality: c.stone.quality,
+        cuts: c.patterns.length,
         desc: rune.desc ?? null,
         effects: linesOf(c),
         sell: runeSellPrice(rune.value, goldGain),
@@ -418,32 +408,13 @@ const runecarving = defineSystem<RunecarvingState, RunecarvingView>({
           icon: rune.icon,
           qty,
           grade: null,
+          quality: null,
+          cuts: 0,
           desc: rune.desc ?? null,
           effects: linesOf(id),
           sell: runeSellPrice(rune.value, goldGain),
         };
       });
-    const gearOf = (item: DeepReadonly<ItemInstance>, worn: SlotId | null): GearView | null => {
-      const def = itemDefOf(item);
-      if (!def || (item.slots ?? 0) <= 0) return null;
-      const context = runeContextFor(def.slot);
-      return {
-        uid: item.uid,
-        name: def.name,
-        icon: def.icon,
-        worn,
-        slots: item.slots ?? 0,
-        context,
-        runes: (item.runes ?? []).map((ref) => {
-          const rune = resolveRune(ref);
-          return { name: rune.name, icon: rune.icon, text: describeRuneEffect(rune.effects.find((e) => e.context === context)) };
-        }),
-      };
-    };
-    const gear: GearView[] = [
-      ...(Object.entries(inv.equipment) as [SlotId, DeepReadonly<ItemInstance>][]).map(([slot, item]) => gearOf(item, slot)),
-      ...inv.inventory.map((item) => gearOf(item, null)),
-    ].filter((g): g is GearView => !!g);
     return {
       unlocked: counterValue(ctx.read(counters), RUNECARVING_UNLOCK) >= 1,
       atTable: !!SPOTS[spot]?.benches?.includes(RUNECARVING.id),
@@ -464,8 +435,6 @@ const runecarving = defineSystem<RunecarvingState, RunecarvingView>({
       patterns: availablePatterns(level).map((p) => ({ id: p.id, name: p.name, icon: p.icon, desc: p.desc ?? null })),
       carved,
       pile,
-      gear,
-      goldGain,
     };
   },
 });
