@@ -7,7 +7,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { enableAction, moveActive, setRotation, type CombatView } from '../src/systems/combat';
-import { rankNote, slotTarget, stepTarget, visibleIds, whenText, triggerWords } from '../src/systems/combat/rotationText';
+import { rankNote, slotTarget, stepTarget, visibleIds, whenText } from '../src/systems/combat/rotationText';
+import { triggerLine } from '../src/ui/triggerPicker';
 import { exertDetail, exertionLines, STANCE_GRID, styleTipRows } from '../src/systems/combat/styleText';
 import type { MartialView } from '../src/systems/martial';
 import { STYLES, type StylesView } from '../src/systems/styles';
@@ -153,11 +154,12 @@ describe('the card words', () => {
     expect(whenText(null, 0, false, undefined, undefined, icon)).toBe('ready');
   });
 
-  it('a trigger reads as its event, then each condition', () => {
-    expect(triggerWords({ event: 'onHit', conditions: [{ subject: 'enemy.hpPct', op: '<', value: 50 }] })).toBe('On being hit · Enemy HP < 50%');
-    expect(triggerWords({ conditions: [{ subject: 'player.status', op: 'isNot', value: 'poison' }] }, (_s, v) => v.toUpperCase())).toBe(
-      'You Are Afflicted By is not POISON',
-    );
+  it('a trigger reads as its event, then each condition (the words of src/ui/triggerPicker.ts, UI port U7)', () => {
+    expect(triggerLine({ event: 'onHit', conditions: [{ subject: 'enemy.hpPct', op: '<', value: 50 }] })).toBe('On being hit · Enemy HP < 50%');
+    expect(triggerLine({ conditions: [{ subject: 'player.status', op: 'isNot', value: 'poison' }] })).toBe('You Are Afflicted By is not 🤢 Poisoned');
+    // U4 printed a pool's and a technique's subject by its id ("player.hpPct <= 30") and an enum value without its glyph.
+    expect(triggerLine({ conditions: [{ subject: 'player.hpPct', op: '<=', value: 30 }] })).toBe('Your HP <= 30%');
+    expect(triggerLine({ conditions: [{ subject: 'enemy.range', op: 'is', value: 'ranged' }] })).toBe('Enemy Reach is 🏹 Ranged');
   });
 });
 

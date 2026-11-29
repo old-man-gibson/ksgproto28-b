@@ -8,7 +8,7 @@
  * `core/systems/triggers.ts`.
  */
 import type { DeepReadonly } from '../../kernel';
-import type { SkillTrigger, TriggerCondition } from './triggers';
+import type { SkillTrigger } from './triggers';
 
 type Triggers = Readonly<Record<string, DeepReadonly<SkillTrigger> | undefined>>;
 
@@ -161,41 +161,11 @@ export const EVENT_NAMES: Record<string, string> = {
   onEnemyCast: 'On an enemy casting',
 };
 
-/** Trigger subjects by name, with the unit of a number (old `TRIGGER_SUBJECTS`). */
-export const SUBJECT_NAMES: Record<string, { name: string; unit?: '%' }> = {
-  'player.status': { name: 'You Are Afflicted By' },
-  'player.statusCount': { name: 'Your Afflictions' },
-  'enemy.status': { name: 'Enemy Is Afflicted By' },
-  'enemy.statusCount': { name: 'Enemy Afflictions' },
-  'enemy.hpPct': { name: 'Enemy HP', unit: '%' },
-  'enemy.level': { name: 'Enemy Level' },
-  'enemy.count': { name: 'Enemies Remaining' },
-  'combat.position': { name: 'Your Position' },
-  'style.active': { name: 'Combat Style (active)' },
-  'style.selected': { name: 'Combat Stance (selected)' },
-  'enemy.tier': { name: 'Enemy Tier' },
-  'enemy.rarity': { name: 'Enemy Rarity' },
-  'enemy.damageType': { name: 'Enemy Damage Type' },
-  'enemy.range': { name: 'Enemy Reach' },
-  'enemy.castSchool': { name: 'Enemy Spell School' },
-  'enemy.castElement': { name: 'Enemy Spell Element' },
-  'enemy.bar': { name: 'Enemy Action Bar', unit: '%' },
-};
-
-/** One condition in words (old `describeCondition`). `label` names an enum value. */
-export function conditionWords(c: DeepReadonly<TriggerCondition>, label: (subject: string, value: string) => string = (_s, v) => v): string {
-  const subject = SUBJECT_NAMES[c.subject];
-  if (!subject) return `${c.subject} ${c.op} ${c.value}`;
-  if (c.op === 'is' || c.op === 'isNot') return `${subject.name} ${c.op === 'isNot' ? 'is not' : 'is'} ${label(c.subject, String(c.value))}`;
-  return `${subject.name} ${c.op} ${c.value}${subject.unit === '%' ? '%' : ''}`;
-}
+// The subjects, a condition in words and the card's trigger line are
+// `src/ui/triggerPicker.ts` (UI port U7): the subjects' options read martial
+// content, which this system cannot import.
 
 /** Whether the player set anything on a card: conditions or an event. */
 export function tuned(trigger: DeepReadonly<SkillTrigger> | undefined): boolean {
   return !!trigger && ((trigger.conditions?.length ?? 0) > 0 || !!trigger.event);
-}
-
-/** The card's trigger line: the event, then each condition, joined. */
-export function triggerWords(trigger: DeepReadonly<SkillTrigger>, label?: (subject: string, value: string) => string): string {
-  return [...(trigger.event ? [EVENT_NAMES[trigger.event] ?? trigger.event] : []), ...(trigger.conditions ?? []).map((c) => conditionWords(c, label))].join(' · ');
 }

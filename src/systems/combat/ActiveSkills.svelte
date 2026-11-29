@@ -8,10 +8,9 @@
   import mutagens, { expressedGene, geneAbility, priceGeneAbility, type Chromosome } from '../mutagens';
   import spellcraft, { castUtility, isUtilityWorking, resolveSpell, type BookEntryView, type SpellSpec } from '../spellcraft';
   import { spellCardLines, targetLabel } from '../../ui/spellLines';
-  import { STATUSES } from '../statuses';
-  import { STYLES } from '../styles';
   import combat, { moveActive } from './index';
-  import { rankNote, stepTarget, ticksText, triggerWords, tuned, visibleIds, whenText, statusLong, type StatusState } from './rotationText';
+  import { triggerLine } from '../../ui/triggerPicker';
+  import { rankNote, stepTarget, ticksText, tuned, visibleIds, whenText, statusLong, type StatusState } from './rotationText';
 
   /**
    * The Combat panel's Active Skills list: every active in the order the
@@ -117,10 +116,6 @@
   const posIcon = (id: string) => mart.positions.find((p) => p.id === id)?.icon ?? id;
   const posName = (id: string) => mart.positions.find((p) => p.id === id)?.name ?? id;
   const posColor = (id: string) => mart.positions.find((p) => p.id === id)?.color ?? ANY_COLOR;
-
-  /** Labels of an enum trigger value: a condition, a position or a style by name. */
-  const valueLabel = (subject: string, v: string): string =>
-    subject.endsWith('status') ? (STATUSES[v]?.name ?? v) : subject === 'combat.position' ? posName(v) : subject.startsWith('style.') ? (STYLES[v]?.name ?? v) : v;
 
   /**
    * Move a card before another (last for null) with `combat/move-active`, the
@@ -283,7 +278,7 @@
                     <div class="tip-line line">{statusLong(status, posName)}</div>
                   {/if}
                   {#if trigger && tuned(trigger)}
-                    <div class="tip-line total">⚡ {triggerWords(trigger, valueLabel)}</div>
+                    <div class="tip-line total">⚡ {triggerLine(trigger)}</div>
                   {/if}
                 {/snippet}
               </Tip>

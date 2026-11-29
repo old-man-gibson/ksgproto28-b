@@ -106,6 +106,8 @@ export * from './ledger';
 export * from './spawn';
 export { TEXT } from './text';
 export * from './types';
+// The trigger events' words, for the UI's trigger picker (src/ui/triggerPicker.ts, UI port U7).
+export { EVENT_NAMES } from './rotationText';
 
 // ---- commands ----
 

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { send, viewOf } from '../../ui/game.svelte';
   import combat, { moveActive } from '../combat';
-  import { slotTarget, triggerWords, tuned } from '../combat/rotationText';
+  import { slotTarget, tuned } from '../combat/rotationText';
+  import { describeCondition } from '../../ui/triggerPicker';
   import items, { condsText, itemDefOf } from '../items';
   import martial, {
     entryPositions,
@@ -271,10 +272,11 @@
     return st === 'planned' ? 'in your plan' : st === 'benched' ? 'known, benched' : 'not yet learned';
   }
 
-  /** The player's own conditions on a move, in words, or null. */
+  /** The player's own conditions on a move, in words, or null. The old `overlayOf` named the event by its id. */
   function overlayOf(t: TechniqueDef): string | null {
     const trigger = fight.triggers[`${PREFIX}${t.id}`];
-    return trigger && tuned(trigger) ? triggerWords(trigger, (subject, v) => (subject === 'combat.position' ? posName(v) : v)) : null;
+    if (!trigger || !tuned(trigger)) return null;
+    return [...(trigger.event ? [trigger.event] : []), ...(trigger.conditions ?? []).map((c) => describeCondition(c))].join(' · ');
   }
 
   /** The caption's one line: the held move or position, or how to hold one. */
