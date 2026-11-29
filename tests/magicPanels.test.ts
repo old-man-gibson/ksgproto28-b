@@ -7,13 +7,15 @@ import { render } from 'svelte/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Command, Kernel } from '../src/kernel';
 import ArcanePanel from '../src/systems/arcane/ArcanePanel.svelte';
+import ActiveSkills from '../src/systems/combat/ActiveSkills.svelte';
 import DivinePanel from '../src/systems/divine/DivinePanel.svelte';
+import { resolveSpell, type SpellcraftState } from '../src/systems/spellcraft';
 import { inscribe } from './combatHelpers';
 import { DEITY_LIST, meetDeity } from '../src/systems/divine';
 import psionicPanel from '../src/systems/psionic/panel';
 import PsionicPanel from '../src/systems/psionic/PsionicPanel.svelte';
 import { checkShape, checkShapeFor, PSIONICS_UNLOCK, psiAxisCap, psiOpenAxes, type PsionicShape } from '../src/systems/psionic';
-import { ask, makeGame, patch, reads } from './helpers';
+import { ask, makeGame, patch, reads, slice } from './helpers';
 
 const page = vi.hoisted(() => ({ kernel: null as Kernel | null }));
 
@@ -116,5 +118,18 @@ describe('the grimoire away from a Spellcrafting Table (UI port U6, the old wind
     expect(body).not.toContain('at a Spellcrafting Table"');
     expect(body).toContain('title="Rename"');
     expect(body).toContain('title="Forget"');
+  });
+});
+
+describe("the Combat panel's spell card reads the bare spell, as the old card", () => {
+  it('its name, its cost and its clock are the bare reading of the book entry', () => {
+    const g = makeGame({ seed: 5 });
+    const id = inscribe(g, { school: 'arcane', words: ['fire', 'pierce'] });
+    page.kernel = g;
+    const entry = slice<SpellcraftState>(g, 'spellcraft').grimoire.find((s) => `grimoire:${s.uid}` === id)!;
+    const bare = resolveSpell(entry);
+    const body = render(ActiveSkills).body;
+    expect(body).toContain(bare.name);
+    expect(body).toContain(`💧${bare.manaCost}`);
   });
 });

@@ -6,7 +6,7 @@
   import martial, { BASE_TECHNIQUE_SLOTS, MAX_DRILLED, toggleDrill, type TechniqueRow } from '../martial';
   import LoadoutsRow from '../martial/LoadoutsRow.svelte';
   import mutagens, { expressedGene, geneAbility, priceGeneAbility, type Chromosome } from '../mutagens';
-  import spellcraft, { castUtility, resolveSpell, type BookEntryView } from '../spellcraft';
+  import spellcraft, { castUtility, isUtilityWorking, resolveSpell, type BookEntryView, type SpellSpec } from '../spellcraft';
   import { spellCardLines, targetLabel } from '../../ui/spellLines';
   import { STATUSES } from '../statuses';
   import { STYLES } from '../styles';
@@ -49,6 +49,8 @@
     blocked?: string;
     tech?: TechniqueRow;
     spell?: BookEntryView;
+    /** A spell's bare reading: what the card prints, as the old card read it. */
+    spec?: SpellSpec;
     gene?: { lines: string[]; from: string };
   }
 
@@ -63,19 +65,23 @@
     if (id.startsWith('grimoire:')) {
       const spell = book.find((s) => s.id === id);
       if (!spell) return null;
-      const costs = spell.manaCost > 0 ? [`💧${fmt(spell.manaCost)}`] : [];
-      if (spell.focusCost) costs.push(`🧠${spell.focusCost.toFixed(1)}`);
-      if (spell.staminaCost) costs.push(`🫁${pct(spell.staminaCost, 0)}`);
+      // The bare reading, as the old card read it (old `CombatPanel.svelte` 139-153): name, cost, clock and mark.
+      const spec = resolveSpell({ uid: spell.uid, source: spell.sourceData, ...(spell.customName ? { name: spell.customName } : {}) });
+      // Each school spends its own pool: only what this working costs.
+      const costs = spec.manaCost > 0 ? [`💧${spec.manaCost}`] : [];
+      if (spec.focusCost) costs.push(`🧠${spec.focusCost.toFixed(1)}`);
+      if (spec.staminaCost) costs.push(`🫁${pct(spec.staminaCost, 0)}`);
       return {
         id,
-        icon: spell.icon,
-        name: spell.name,
+        icon: spec.icon,
+        name: spec.name,
         // A counterspell is a trap before anything else: it waits for an enemy's casting.
-        mark: spell.counter ? '🪤' : (SCHOOL_MARK[spell.school] ?? '📖'),
+        mark: spec.counter ? '🪤' : (SCHOOL_MARK[spec.school] ?? '📖'),
         cost: costs.join(' '),
-        cooldown: spell.cooldown,
-        counter: spell.counter,
+        cooldown: spec.cooldown,
+        counter: !!spec.counter,
         spell: spell as BookEntryView,
+        spec,
       };
     }
     if (id.startsWith('technique:')) {
@@ -257,14 +263,14 @@
                     {#if mart.unlocked}
                       <div class="tip-line sub">Drill: {t.drilled ? 'on. Reps bank toward mastery.' : 'off. Reps do not count.'}</div>
                     {/if}
-                  {:else if card.spell}
+                  {:else if card.spell && card.spec}
                     {@const s = card.spell}
-                    <!-- The bare reading, worded as the grimoire words it (the old card read the same lines). -->
-                    {@const bare = resolveSpell({ uid: s.uid, source: s.sourceData, ...(s.customName ? { name: s.customName } : {}) })}
-                    {#if s.desc}<div class="tip-line base">{s.desc}</div>{/if}
+                    <!-- The bare reading, worded as the grimoire words it: the old card read the same spell (old `CombatPanel.svelte` 1043-1055). -->
+                    {@const bare = card.spec}
+                    {#if bare.desc}<div class="tip-line base">{bare.desc}</div>{/if}
                     {#each spellCardLines(bare) as line, i (i)}<div class="tip-line line">{line}</div>{/each}
-                    <div class="tip-line sub">{targetLabel(bare)} · {card.cost} · ⟳ every {ticksText(s.cooldown)}</div>
-                    {#if s.utilityKind}
+                    <div class="tip-line sub">{targetLabel(bare)} · {card.cost} · ⟳ every {ticksText(bare.cooldown)}</div>
+                    {#if isUtilityWorking(bare)}
                       <div class="tip-line sub">Cast now: {s.utility === null ? 'ready, ✨ casts it on you.' : s.utility}</div>
                     {/if}
                   {:else if card.gene}
@@ -294,7 +300,7 @@
                     onclick={() => send(toggleDrill({ technique: card.tech!.id }))}>🏋️</button
                   >
                 {/if}
-              {:else if card.spell && card.spell.utilityKind}
+              {:else if card.spell && card.spec && isUtilityWorking(card.spec)}
                 <!-- A working that lands on you can be fired with no fight on. -->
                 <button
                   type="button"
