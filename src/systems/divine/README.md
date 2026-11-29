@@ -361,3 +361,8 @@ lived in the table's window). The grimoire stands under the shelf
 
 Differences: the filters are chips (the old folded each axis into a
 dropdown, `TagPicker`); the shelf is readable away from a table.
+
+After the first report (the user's decision): "+1 favor (unassigned)" is
+off away from a Spellcrafting Table and reads "🔒 +1 favor at a
+Spellcrafting Table", as Receive reads its own; a UI gate only, as the old
+window's (the command does not check the spot, as the old one did not).

@@ -518,8 +518,9 @@ The panels (UI port U6), placed as the old build placed them:
   "in plan", the unlock terms of an unknown move), "What I'm holding" (the
   worn pieces' tags, "unarmed" without a weapon), Clear; a click holds a
   move or a position (the entry pulses in, the exit out, the caption says
-  it); the plan list in rotation order with its slots, a drag writes the
-  whole order (`combat/set-rotation`, as the Active Skills list), ✕ benches.
+  it); the plan list in rotation order with its slots, a drag moves the
+  row with `combat/move-active` (the old `moveSkillTo`, as the Active Skills
+  list), ✕ benches.
   Not ported: the ⚙ and the double click (U7), the finger's grip and arrows
   (U10), the hover that showed a move (a click holds it).
 - `LoadoutsRow.svelte`, the old loadouts row, in the Active Skills list

@@ -88,6 +88,7 @@ registered by `weather` (`registerSiteSky` in `spawn.ts`).
 | `combat/set-hunt-rest` `{ at, toFull }` | Old `setHuntRest`. |
 | `combat/keep-fight`, `combat/drop-fight` `{ id }` | The notebook. |
 | `combat/set-rotation` `{ order }` | The player's explicit order of actives. |
+| `combat/move-active` `{ id, before }` | Old `Game.moveSkillTo` (UI port U6): the order written out whole (`materialisedRotation`, the old `materialisedOrder`), then the id moved before `before` (last for null). Ids the list does not draw (a spell stood down, a benched technique) keep their places. The Active Skills arrows and drag and the planner's drag send it. |
 
 ### Requests this system answers
 
@@ -444,6 +445,9 @@ are in `onKill` and `onDefeat`.
 - `combat/keep-fight`: no fight has ended yet; the fight is already kept.
 - `combat/drop-fight`: no kept fight has the id.
 - `combat/set-rotation`: the order is not a list of ids.
+- `combat/move-active`: the rotation id is empty; the id is not in the
+  rotation; it cannot go before itself; the target is not in the rotation
+  (the order is written out whole first in every case, as the old).
 - `combat/start-forced`, `combat/start-staged`: a site or member issue, as
   for `combat/hunt`; a staged fight needs a member.
 - `combat/damage-enemy`, `combat/stamp-action`, `combat/heal-enemy`,
@@ -823,5 +827,10 @@ as the old code has them.
   clock are the view's.
 - The over-slots line and the card help name the Skills panel for the bench
   (the old named the Skills tab).
+- Fixed after the first report: a move (the arrows, a drag) sends
+  `combat/move-active`, so a spell stood down keeps its place (U4 wrote the
+  drawn actives through `combat/set-rotation`; rotationText's `moveBefore`
+  is gone); the spell card's cost, name, clock, mark and cast button read
+  the bare spell, as the old card did (U4 read the reading in hand).
 - Requests `combat/materialise-rotation` and `combat/apply-plan` for
   martial's loadouts (section "Requests this system answers").

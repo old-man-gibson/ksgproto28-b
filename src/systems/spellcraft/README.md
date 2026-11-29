@@ -325,3 +325,10 @@ also called both; skill actives are not ported.
   card lines of the bare reading.
 - `spellcraft/set-prepared-now { uid, prepared }`: the command's body
   (`prepareSpell`) as a request, for a loadout's apply.
+- The table gate (after the first report, the user's decision): away from a
+  Spellcrafting Table the grimoire's prepare and stand down, rename, forget
+  and cast on yourself of a spell that is not prepared are off, each with
+  its reason, and a line under the head names the tables (`atTable` and
+  `tables` from the hosting panel's view). The rows read anywhere; a
+  prepared working is cast anywhere. A UI gate only: the commands do not
+  check the spot, as the old ones did not.
