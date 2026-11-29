@@ -27,8 +27,29 @@
    * A row reads the bare spell (`resolveSpell`), as the old grimoire did; the
    * bench shows a working in the caster's hands. A row has a fixed height and
    * its buttons fixed widths, so the cast clock running down moves nothing.
+   *
+   * The rows read anywhere. Preparing, standing down, renaming, forgetting
+   * and casting a spell that is not prepared work at a Spellcrafting Table
+   * only, as the old table's window allowed (it opened at a table only); a
+   * prepared working is cast anywhere, as from the old Combat panel's card.
+   * Away from a table those controls are off and say why, and a line under
+   * the head (laid out at a table too, empty) names the tables. A UI gate
+   * only: the commands do not check the spot, as the old ones did not.
    */
+  interface Props {
+    /** The player stands at a Spellcrafting Table: the hosting panel's view says so. */
+    atTable: boolean;
+    /** Names of the spots that hold one. */
+    tables: readonly string[];
+  }
+
+  let { atTable, tables }: Props = $props();
+
   const book = $derived(viewOf(spellcraft));
+
+  const AT_TABLE = 'at a Spellcrafting Table';
+  /** Why a spell that is not prepared is not cast here, or null. */
+  const castLock = (entry: Entry): string | null => (!atTable && !entry.prepared ? `A spell that is not prepared is cast ${AT_TABLE}` : null);
 
   type Entry = DeepReadonly<BookEntryView>;
 
@@ -68,6 +89,11 @@
     renaming = null;
   }
 
+  // Leaving the table closes an open rename box without renaming.
+  $effect(() => {
+    if (!atTable) renaming = null;
+  });
+
   /** The rename box takes the focus when it opens, so Enter and a click away both commit. */
   function focusOnMount(el: HTMLInputElement): void {
     el.focus();
@@ -89,6 +115,9 @@
       {/snippet}
     </Tip>
   </div>
+  <p class="small gate" data-testid="grimoire-gate">
+    {#if !atTable}🔒 Prepare, stand down, rename, forget, and cast a spell that is not prepared: {AT_TABLE} ({tables.join(', ')}).{/if}
+  </p>
   <div class="rows" data-testid="grimoire">
     {#each book.book as entry (entry.uid)}
       {@const spec = bareOf(entry)}
@@ -118,7 +147,7 @@
                   · ⏱️ {(spec.cooldown / 10).toFixed(1)}s
                 </div>
                 {#if isUtilityWorking(spec)}
-                  <div class="tip-line sub">Cast now: {entry.utility === null ? 'ready.' : entry.utility}</div>
+                  <div class="tip-line sub">Cast now: {castLock(entry) ?? (entry.utility === null ? 'ready.' : entry.utility)}</div>
                 {/if}
               {/snippet}
             </Tip>
@@ -131,6 +160,8 @@
             class="tiny prep-toggle"
             class:selected={entry.prepared}
             aria-pressed={entry.prepared}
+            disabled={!atTable}
+            title={atTable ? undefined : `Prepared and stood down ${AT_TABLE}`}
             onclick={() => send(setPrepared({ uid: entry.uid, prepared: !entry.prepared }))}
           >
             {entry.prepared ? '⚔️ prepared' : 'prepare'}
@@ -140,15 +171,29 @@
             <button
               type="button"
               class="tiny cast"
-              disabled={entry.utility !== null}
-              title={entry.utility === null ? `Cast ${spec.name} on yourself` : entry.utility}
+              disabled={entry.utility !== null || castLock(entry) !== null}
+              title={castLock(entry) ?? (entry.utility === null ? `Cast ${spec.name} on yourself` : entry.utility)}
               onclick={() => send(castUtility({ uid: entry.uid }))}
             >
               {entry.utilityWait > 0 ? `⏳ ${(entry.utilityWait / 10).toFixed(0)}s` : '✨ cast'}
             </button>
           {/if}
-          <button type="button" class="tiny" title="Rename" aria-label="Rename {spec.name}" onclick={() => startRename(entry, spec)}>✏️</button>
-          <button type="button" class="tiny" title="Forget" aria-label="Forget {spec.name}" onclick={() => send(forgetSpell({ uid: entry.uid }))}>🗑️</button>
+          <button
+            type="button"
+            class="tiny"
+            disabled={!atTable}
+            title={atTable ? 'Rename' : `Renamed ${AT_TABLE}`}
+            aria-label="Rename {spec.name}"
+            onclick={() => startRename(entry, spec)}>✏️</button
+          >
+          <button
+            type="button"
+            class="tiny"
+            disabled={!atTable}
+            title={atTable ? 'Forget' : `Forgotten ${AT_TABLE}`}
+            aria-label="Forget {spec.name}"
+            onclick={() => send(forgetSpell({ uid: entry.uid }))}>🗑️</button
+          >
         </div>
       </div>
     {:else}
@@ -174,6 +219,15 @@
   h3 {
     margin: 0;
     font-size: var(--text-lg);
+  }
+
+  /* The table's line: two lines laid out whether it says anything or not, so arriving at a table moves nothing. */
+  .gate {
+    height: 2.6em;
+    margin: 0;
+    overflow: hidden;
+    color: var(--color-text-dim);
+    line-height: 1.3em;
   }
 
   /* A fixed height that scrolls inside: a new spell moves nothing below it. */

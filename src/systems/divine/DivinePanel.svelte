@@ -22,8 +22,10 @@
    * the old Spellcraft panel's Divine tab (UI port U6). Filters, then a
    * pantheon at a time; a god opens in place on a click and pushes the gods
    * after it down the shelf; a second click on its portrait closes it.
-   * Miracles are received at a Spellcrafting Table; away from one the shelf
-   * reads the same and the Receive button says where.
+   * Miracles are received, and unassigned favour is placed, at a
+   * Spellcrafting Table; away from one the shelf reads the same and the
+   * Receive and +1 favor buttons say where (a UI gate: the commands do not
+   * check the spot, as the old ones did not).
    *
    * Filters are a row of chips per axis (the old build folded each axis into
    * a dropdown); a tag ORs within its axis and ANDs across them.
@@ -142,7 +144,10 @@
                     <div class="standing small">
                       <span>🕊️ Favor <b>{favorOf(deity.id)}</b></span>
                       {#if view.floating > 0}
-                        <button type="button" class="tiny" onclick={() => send(assignFavor({ deity: deity.id }))}>+1 favor (unassigned)</button>
+                        <!-- Placed at a Spellcrafting Table only, as the old table's window allowed; away from one it says so. -->
+                        <button type="button" class="tiny" disabled={!view.atTable} onclick={() => send(assignFavor({ deity: deity.id }))}>
+                          {view.atTable ? '+1 favor (unassigned)' : '🔒 +1 favor at a Spellcrafting Table'}
+                        </button>
                       {/if}
                       <span class="dim">·</span>
                       <span>🙏 Devotion <b>Lv {view.devotion}</b></span>
@@ -204,7 +209,7 @@
     {/if}
   </div>
 
-  <Grimoire />
+  <Grimoire atTable={view.atTable} tables={view.tables} />
 </section>
 
 <style>

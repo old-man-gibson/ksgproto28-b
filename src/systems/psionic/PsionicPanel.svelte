@@ -285,7 +285,7 @@
     </div>
   {/if}
 
-  <Grimoire />
+  <Grimoire atTable={view.atTable} tables={view.tables} />
 </section>
 
 <style>

@@ -325,7 +325,7 @@
     <p class="note dim">A sentence is inscribed at a Spellcrafting Table: {view.tables.join(', ')}.</p>
   {/if}
 
-  <Grimoire />
+  <Grimoire atTable={view.atTable} tables={view.tables} />
 </section>
 
 <style>

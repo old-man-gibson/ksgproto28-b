@@ -6,7 +6,9 @@
 import { render } from 'svelte/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Command, Kernel } from '../src/kernel';
+import ArcanePanel from '../src/systems/arcane/ArcanePanel.svelte';
 import DivinePanel from '../src/systems/divine/DivinePanel.svelte';
+import { inscribe } from './combatHelpers';
 import { DEITY_LIST, meetDeity } from '../src/systems/divine';
 import psionicPanel from '../src/systems/psionic/panel';
 import PsionicPanel from '../src/systems/psionic/PsionicPanel.svelte';
@@ -76,5 +78,43 @@ describe('the divine shelf', () => {
     const body = render(DivinePanel).body;
     expect(body).toContain(`<b>${god.name}</b>`);
     expect(body).toMatch(/🕊️ \d+/);
+  });
+});
+
+describe('the grimoire away from a Spellcrafting Table (UI port U6, the old window opened at a table only)', () => {
+  const LOCK = 'A spell that is not prepared is cast at a Spellcrafting Table';
+  function bookOfThree(): Kernel {
+    const g = makeGame({ seed: 4 });
+    inscribe(g, { school: 'arcane', words: ['fire', 'pierce'] }); // prepared, not a working on you
+    inscribe(g, { school: 'arcane', words: ['water', 'mend'] }); // prepared, lands on you
+    inscribe(g, { school: 'divine', litany: 'fold_space' }, { prepared: false }); // lands on you, not prepared
+    page.kernel = g;
+    return g;
+  }
+  const at = (g: Kernel, spot: string) =>
+    patch(g, (slices) => {
+      Object.assign(slices.world, { spot, travel: null, travelPlan: [], travelIntent: null, activity: null });
+    });
+
+  it('away from one: the rows read; prepare, rename, forget and casting the unprepared working are off and say why', () => {
+    bookOfThree();
+    const body = render(ArcanePanel).body;
+    expect(body).toContain('🔒 Prepare, stand down, rename, forget, and cast a spell that is not prepared: at a Spellcrafting Table (');
+    expect(body.match(/title="Prepared and stood down at a Spellcrafting Table"/g)).toHaveLength(3);
+    expect(body.match(/title="Renamed at a Spellcrafting Table"/g)).toHaveLength(3);
+    expect(body.match(/title="Forgotten at a Spellcrafting Table"/g)).toHaveLength(3);
+    // Only the working that is not prepared is held back; a prepared one is cast anywhere.
+    expect(body.split(`title="${LOCK}"`)).toHaveLength(2);
+    expect(body).toContain('Fire Pierce');
+  });
+
+  it('at one: every control is on and no line is drawn', () => {
+    const g = bookOfThree();
+    at(g, 'the_reading_hall');
+    const body = render(ArcanePanel).body;
+    expect(body).not.toContain('🔒 Prepare, stand down');
+    expect(body).not.toContain('at a Spellcrafting Table"');
+    expect(body).toContain('title="Rename"');
+    expect(body).toContain('title="Forget"');
   });
 });
