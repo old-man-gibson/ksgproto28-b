@@ -703,7 +703,7 @@
             aria-expanded={benchPicking}
             onclick={() => (benchPicking = !benchPicking)}
           >
-            {#if subject && subjectDef}{subjectDef.icon}<GradeBadge tier={subject.quality} corner /><span class="qty" class:short={heldCopies < 1}>{heldCopies}</span>{:else}<span class="plus">+</span>{/if}
+            {#if subject && subjectDef}{subjectDef.icon}<GradeBadge tier={subject.quality} corner /><span class="cell-qty" class:short={heldCopies < 1}>{heldCopies}</span>{:else}<span class="plus">+</span>{/if}
           </button>
         </span>
       </div>
@@ -729,7 +729,7 @@
                     onclick={() => ((bench = { subject: opt.stack }), (benchPicking = false))}
                   >
                     <span class="glyph">{opt.icon}<GradeBadge tier={opt.stack.quality} corner /></span>
-                    <span class="ident"
+                    <span class="opt-ident"
                       ><span class="clip">{opt.name}</span><span class="dim clip">{grade.name} · {opt.qty} held · ×{grade.mult} strength</span></span
                     >
                   </button>
@@ -991,6 +991,22 @@
   .socket.on-route circle {
     stroke: var(--color-accent);
     stroke-width: 1.6;
+  }
+
+  /* A press leaves no box around a socket or a connection; the keyboard's focus shows on the stroke. */
+  .socket:focus,
+  .edge-btn:focus {
+    outline: none;
+  }
+
+  .socket:focus-visible circle {
+    stroke: var(--color-accent);
+    stroke-width: 1.6;
+  }
+
+  .edge-btn:focus-visible .edge {
+    opacity: 1;
+    stroke: var(--color-accent);
   }
 
   .socket .tag {
@@ -1435,7 +1451,7 @@
     font-size: var(--text-lg);
   }
 
-  .qty {
+  .cell-qty {
     position: absolute;
     right: 1px;
     bottom: 0;
@@ -1445,7 +1461,7 @@
     line-height: 1.1;
   }
 
-  .qty.short {
+  .cell-qty.short {
     color: var(--color-danger);
     font-weight: 700;
   }
@@ -1496,7 +1512,7 @@
     text-align: center;
   }
 
-  .ident {
+  .opt-ident {
     display: flex;
     flex-direction: column;
     min-width: 0;
