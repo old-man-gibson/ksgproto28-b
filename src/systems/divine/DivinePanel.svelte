@@ -1,5 +1,6 @@
 <script lang="ts">
   import FoldedDesc from '../../ui/components/FoldedDesc.svelte';
+  import TagPicker from '../../ui/components/TagPicker.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
   import { spellCardLines, spellStatBits } from '../../ui/spellLines';
   import Grimoire from '../spellcraft/Grimoire.svelte';
@@ -27,8 +28,8 @@
    * Receive and +1 favor buttons say where (a UI gate: the commands do not
    * check the spot, as the old ones did not).
    *
-   * Filters are a row of chips per axis (the old build folded each axis into
-   * a dropdown); a tag ORs within its axis and ANDs across them.
+   * Filters fold each axis into a dropdown (`TagPicker.svelte`, the old
+   * `TagPicker`, UI port U7); a tag ORs within its axis and ANDs across them.
    */
   const view = $derived(viewOf(divine));
 
@@ -51,15 +52,17 @@
   /** Per axis, the aspects some power carries (any god, known or not, as the old `axisOptions`). */
   const AXES = AXIS_NAMES.map((axis) => {
     const carried = new Set(DEITY_LIST.flatMap((d) => d.tags));
-    return { axis: axis.id, name: axis.name, tags: Object.values(DEITY_TAGS).filter((t) => t.category === axis.id && carried.has(t.tag)) };
-  }).filter((a) => a.tags.length > 0);
+    const tags = Object.values(DEITY_TAGS).filter((t) => t.category === axis.id && carried.has(t.tag));
+    return { axis: axis.id, name: axis.name, options: tags.map((t) => ({ id: t.tag, name: t.name, icon: t.icon, desc: t.desc })) };
+  }).filter((a) => a.options.length > 0);
 
   // Unknown gods are absent from the shelf; favour only accrues with known gods.
   const groups = $derived(deityGroups(queryDeities({ search, tags: chosen }, known)));
   const filtering = $derived(chosen.length > 0 || search.trim() !== '');
 
-  function toggleTag(tag: string): void {
-    chosen = chosen.includes(tag) ? chosen.filter((t) => t !== tag) : [...chosen, tag];
+  /** Swap one axis's picks, leaving the other axes alone (old `setAxisTags`). */
+  function setAxisTags(axis: string, next: string[]): void {
+    chosen = [...chosen.filter((t) => DEITY_TAGS[t]?.category !== axis), ...next];
   }
 
   const favorOf = (id: string): number => view.favor[id] ?? 0;
@@ -92,21 +95,14 @@
     <p class="note dim">Miracles are received at a Spellcrafting Table: {view.tables.join(', ')}.</p>
   {/if}
 
+  <!-- Filters in the Bestiary's idiom: a tag ORs within its axis and ANDs across them; the search reads names, epithets and character. -->
   <div class="shelf-filters">
     {#each AXES as a (a.axis)}
-      <div class="axis">
-        <span class="small dim axis-name">{a.name}</span>
-        {#each a.tags as t (t.tag)}
-          <button type="button" class="fchip" aria-pressed={chosen.includes(t.tag)} title={t.desc ?? ''} onclick={() => toggleTag(t.tag)}>
-            {t.icon} {t.name}
-          </button>
-        {/each}
-      </div>
+      <TagPicker label={a.name} options={a.options} multi selected={chosen.filter((t) => DEITY_TAGS[t]?.category === a.axis)} onchange={(next) => setAxisTags(a.axis, next)} />
     {/each}
-    <div class="search-row">
-      <input class="god-search" type="search" placeholder="Search the powers…" aria-label="Search the powers" bind:value={search} />
-      <button type="button" class="tiny" disabled={!filtering} onclick={() => ((chosen = []), (search = ''))}>clear</button>
-    </div>
+    <input class="god-search" type="search" placeholder="Search the powers…" aria-label="Search the powers" bind:value={search} />
+    <!-- Shown while a filter is on, as the old; its place is kept so nothing moves. -->
+    <button type="button" class="tiny" class:hidden={!filtering} onclick={() => ((chosen = []), (search = ''))}>clear</button>
   </div>
 
   <div class="shelf" data-testid="god-shelf">
@@ -242,43 +238,18 @@
 
   .shelf-filters {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .axis {
-    display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 6px;
-  }
-
-  .axis-name {
-    min-width: 6rem;
-    font-weight: 600;
-  }
-
-  .fchip {
-    padding: 2px 8px;
-    border: var(--border);
-    border-radius: 999px;
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    font: inherit;
-    font-size: var(--text-sm);
-    cursor: pointer;
-  }
-
-  .fchip[aria-pressed='true'] {
-    border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface-raised));
-  }
-
-  .search-row {
-    display: flex;
-    align-items: center;
     gap: var(--space-2);
   }
+  .hidden {
+    visibility: hidden;
+  }
+
+
+
+
+
 
   .god-search {
     flex: 1;

@@ -300,10 +300,6 @@ readied spell".
 - Drill manuals and study cards (`ConsumableSpec.teachesTechnique`): the
   consumables port; `martial/learn` is their door, and the reach rule of
   `lessonState` is the gate they read.
-- The per-entry configuration window (the planner's ⚙ and its double
-  click): UI port U7. The ring, the lens and the drag are UI port U6's.
-- The picker of trigger subjects (UI step); `visibleTechniqueSubjects`
-  states which `technique.<id>` subjects it may offer.
 - `faces_of_threshold` and `a_taste_of_everything`: they need all six system
   people; they wait for the last of the six ports.
 - Syncretic acquisition: not built in the old build either; the form is
@@ -521,8 +517,8 @@ The panels (UI port U6), placed as the old build placed them:
   it); the plan list in rotation order with its slots, a drag moves the
   row with `combat/move-active` (the old `moveSkillTo`, as the Active Skills
   list), ✕ benches.
-  Not ported: the ⚙ and the double click (U7), the finger's grip and arrows
-  (U10), the hover that showed a move (a click holds it).
+  Not ported: the finger's grip and arrows (U10), the hover that showed a
+  move (a click holds it). The ⚙ and the double click are UI port U7's.
 - `LoadoutsRow.svelte`, the old loadouts row, in the Active Skills list
   under its head: a chip per plan (apply, ✕ delete), the name box, Save
   current; shown once the martial shutter is open.
@@ -537,3 +533,12 @@ The panels (UI port U6), placed as the old build placed them:
   Active Skills cards), the positions (the style block's strip and the
   planner), the edge list (the planner), the sheathe row (the style block's
   concealment).
+
+## UI port U7
+
+- A plan row's ⚙ and a double click on its move open the move's entry
+  config window (`combat/EntryConfig.svelte`, the old `EntryConfigModal`);
+  the plan's head reads "— priority: top first · ⚙ configures", as the old.
+- A move's own conditions read in the old words (`describeCondition` of
+  `src/ui/triggerPicker.ts`; the event by its id, as the old planner wrote
+  it).

@@ -273,8 +273,8 @@ pairing, skip settling; `setSkipSettling` remains for tests).
 - Tests: the old "Vashkāra of the Unheld Blades" cases are real tests
   (`tests/mutagens.test.ts`); the old "grips the mind holds" cases are in
   `tests/wield.test.ts`. Still left behind: the wind-up, on-crit riders,
-  conferred conditions, the fast, tongues, refuting, the ability card text
-  (U7).
+  conferred conditions, the fast, tongues, refuting. The ability card text
+  is UI port U7's (`src/ui/geneLines.ts`).
 
 
 ## UI port U7: the Chromosome board

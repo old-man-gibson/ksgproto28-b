@@ -10,6 +10,7 @@
   import { spellCardLines, targetLabel } from '../../ui/spellLines';
   import combat, { moveActive } from './index';
   import { triggerLine } from '../../ui/triggerPicker';
+  import EntryConfig from './EntryConfig.svelte';
   import { rankNote, stepTarget, ticksText, tuned, visibleIds, whenText, statusLong, type StatusState } from './rotationText';
 
   /**
@@ -22,9 +23,10 @@
    * it goes off. A mouse can also drag a card. The ids come from the combat
    * view (`actives`); each owning system's view says what an id is.
    *
-   * Not here: the window that sets when a card fires (the old
-   * `EntryConfigModal`, port U7), the finger's pick-and-place path (the
-   * phone, U10). The loadouts row under the head is martial's
+   * The ⚙ on a card opens the window that sets when it fires
+   * (`EntryConfig.svelte`, the old `EntryConfigModal`, UI port U7: the old
+   * opened it from a click on the name, which opens the card's details here).
+   * Not here: the finger's pick-and-place path (the phone, U10). The loadouts row under the head is martial's
    * (`LoadoutsRow.svelte`, UI port U6).
    */
   const fight = $derived(viewOf(combat));
@@ -117,6 +119,9 @@
   const posName = (id: string) => mart.positions.find((p) => p.id === id)?.name ?? id;
   const posColor = (id: string) => mart.positions.find((p) => p.id === id)?.color ?? ANY_COLOR;
 
+  /** Which entry's config window is open (`EntryConfig.svelte`). */
+  let configId = $state<string | null>(null);
+
   /**
    * Move a card before another (last for null) with `combat/move-active`, the
    * old `moveSkillTo`: the whole order is written first, so a spell stood down
@@ -165,6 +170,7 @@
         <span class="dim small">Fires: top to bottom.</span>
         {#snippet tip()}
           <div class="tip-line line">Order: drag a card with a mouse, or use the ▲ and ▼ buttons to move it one place.</div>
+          <div class="tip-line line">Conditions: the ⚙ on a card sets when it fires.</div>
           <div class="tip-line line">Details: click a card's name.</div>
           {#if mart.unlocked}
             <div class="tip-line line">Drill: the 🏋️ button on a technique card. Only drilled techniques bank reps.</div>
@@ -306,6 +312,8 @@
                   onclick={() => send(castUtility({ uid: card.spell!.uid }))}>{card.spell.utilityWait > 0 ? '⏳' : '✨'}</button
                 >
               {/if}
+              <!-- When this card fires: its own control, since a click on the name opens its details. -->
+              <button type="button" class="tiny cog" aria-label="Configure {card.name}" title="When should this fire?" onclick={() => (configId = card.id)}>⚙</button>
             </div>
             <div class="line2 small">
               <span class="mark dim">{card.mark}{card.cost ? ` ${card.cost}` : ''}</span>
@@ -318,6 +326,8 @@
       {/each}
     </ol>
   {/if}
+
+  {#if configId}<EntryConfig id={configId} onclose={() => (configId = null)} />{/if}
 
   <!-- Buffs on you in this fight. One line, always there. -->
   <p class="small buffs" data-testid="fight-buffs">
@@ -443,6 +453,11 @@
   .tiny:disabled {
     cursor: default;
     opacity: 0.4;
+  }
+
+  /* The config control sits at the far end of the card's first line. */
+  .tiny.cog {
+    margin-left: auto;
   }
 
   .tiny.on {

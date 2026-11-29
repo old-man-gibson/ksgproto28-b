@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { DeepReadonly } from '../../kernel';
+  import TagPicker from '../../ui/components/TagPicker.svelte';
   import { viewOf } from '../../ui/game.svelte';
   import { enemyArtUrl } from '../../ui/licensed';
   import { ITEMS, RUNES } from '../items';
@@ -34,11 +35,16 @@
 
   const view = $derived(viewOf(bestiary));
   const tagGroups = tagsInUse();
-  const pickers = TAG_CATEGORIES.filter((c) => tagGroups[c]?.length).map((c) => ({ id: c, tags: tagGroups[c]! }));
+  // Only offer axes something in the book uses; each folds into a dropdown (`TagPicker.svelte`, the old `TagPicker`, UI port U7).
+  const pickers = TAG_CATEGORIES.filter((c) => tagGroups[c]?.length).map((c) => ({
+    id: c,
+    name: CATEGORY_NAMES[c],
+    multi: !SINGLE.has(c),
+    options: tagGroups[c]!.map((id) => ({ id, name: MONSTER_TAGS[id]?.name ?? id, icon: MONSTER_TAGS[id]?.icon ?? '', desc: MONSTER_TAGS[id]?.desc })),
+  }));
 
   let search = $state('');
   let selectedTags = $state<string[]>([]);
-  let filtersOpen = $state(false);
   let selectedId = $state<string | null>(null);
   let shownTag = $state<string | null>(null);
   let collapsed = $state<string[]>([]);
@@ -54,14 +60,11 @@
   const selected = $derived<MonsterDef | null>(entry ? MONSTERS[entry.id] : null);
   const profile = $derived(entry ? monsterProfile(entry.id, [entry.levels[0], entry.levels[1]]) : null);
 
-  function toggleTag(cat: MonsterTagCategory, tag: string): void {
-    if (selectedTags.includes(tag)) {
-      selectedTags = selectedTags.filter((t) => t !== tag);
-      return;
-    }
-    const rest = SINGLE.has(cat) ? selectedTags.filter((t) => MONSTER_TAGS[t]?.category !== cat) : selectedTags;
-    selectedTags = [...rest, tag];
+  /** Swap one category's picks, leaving the other axes alone (old `setCategory`). */
+  function setCategory(cat: MonsterTagCategory, next: string[]): void {
+    selectedTags = [...selectedTags.filter((t) => MONSTER_TAGS[t]?.category !== cat), ...next];
   }
+  const picked = (cat: MonsterTagCategory): string[] => selectedTags.filter((t) => MONSTER_TAGS[t]?.category === cat);
 
   function toggleShelf(tag: string): void {
     collapsed = collapsed.includes(tag) ? collapsed.filter((t) => t !== tag) : [...collapsed, tag];
@@ -172,28 +175,14 @@
     Insight: {pct(view.insight)} per kill at difficulty 1 (Hunting, Intelligence, Wisdom). Habitat: {view.habitatNeeded} sightings.
   </p>
 
+  <!-- Filters only narrow what is known: an unrecorded species answers nothing. -->
   <div class="card filters">
-    <div class="row">
-      <input class="search" type="search" placeholder="Search name or tag" aria-label="Search name or tag" bind:value={search} />
-      <button type="button" class="btn" aria-expanded={filtersOpen} onclick={() => (filtersOpen = !filtersOpen)}>
-        Tags ({selectedTags.length})
-      </button>
-      <button type="button" class="btn" disabled={!filtering} onclick={() => ((selectedTags = []), (search = ''))}>Clear</button>
-    </div>
-    {#if filtersOpen}
-      {#each pickers as p (p.id)}
-        <div class="picker">
-          <span class="dim cat">{CATEGORY_NAMES[p.id]}</span>
-          <div class="chips">
-            {#each p.tags as tag (tag)}
-              <button type="button" class="chip" aria-pressed={selectedTags.includes(tag)} onclick={() => toggleTag(p.id, tag)}>
-                {MONSTER_TAGS[tag]?.icon} {MONSTER_TAGS[tag]?.name ?? tag}
-              </button>
-            {/each}
-          </div>
-        </div>
-      {/each}
-    {/if}
+    {#each pickers as p (p.id)}
+      <TagPicker label={p.name} options={p.options} multi={p.multi} selected={picked(p.id)} onchange={(next) => setCategory(p.id, next)} />
+    {/each}
+    <input class="search" type="search" placeholder="Search name or tag…" aria-label="Search name or tag" bind:value={search} />
+    <!-- Shown while a filter is on, as the old; its place is kept so nothing moves. -->
+    <button type="button" class="btn" class:hidden={!filtering} onclick={() => ((selectedTags = []), (search = ''))}>Clear</button>
   </div>
 
   <div class="split">
@@ -416,10 +405,10 @@
     opacity: 0.75;
   }
 
-  .row {
+  .chips {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
+    gap: var(--space-1);
   }
 
   .search {
@@ -469,25 +458,16 @@
 
   .filters {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-2);
   }
-
-  .picker {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
+  .hidden {
+    visibility: hidden;
   }
 
-  .cat {
-    font-size: var(--text-sm);
-  }
 
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-  }
+
 
   .taginfo {
     min-height: 2.6em;

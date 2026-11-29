@@ -214,9 +214,9 @@ built in step 3: `divine/panel.ts`, "Divine". Blocks with reserved heights:
 
 - Standing: Devotion level, unassigned favour (the line is always there;
   "0" when none).
-- Shelf filters: a search box and one row of tag chips per axis that some
-  known god carries. A tap toggles a chip. Tags OR within an axis and AND
-  across them, by `queryDeities`.
+- Shelf filters: a dropdown per axis (`src/ui/components/TagPicker.svelte`,
+  UI port U7) and a search box. Tags OR within an axis and AND across
+  them, by `queryDeities`.
 - The shelf: known gods only, grouped by pantheon (`deityGroups`). A tile:
   icon, name, epithet, favour. A tap opens the god in place: tags, favour,
   Devotion, the description, friends and foes, "+1 favor (unassigned)"
@@ -359,8 +359,9 @@ Spellcrafting Table" and a line names where the tables are (the old tab
 lived in the table's window). The grimoire stands under the shelf
 (`spellcraft/Grimoire.svelte`), as under every tab of the old table.
 
-Differences: the filters are chips (the old folded each axis into a
-dropdown, `TagPicker`); the shelf is readable away from a table.
+Differences: the shelf is readable away from a table. (UI port U7: the
+filters fold each axis into a dropdown, the old `TagPicker`; they were
+chips.)
 
 After the first report (the user's decision): "+1 favor (unassigned)" is
 off away from a Spellcrafting Table and reads "🔒 +1 favor at a

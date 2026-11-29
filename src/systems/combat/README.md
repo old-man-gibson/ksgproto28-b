@@ -834,3 +834,35 @@ as the old code has them.
   the bare spell, as the old card did (U4 read the reading in hand).
 - Requests `combat/materialise-rotation` and `combat/apply-plan` for
   martial's loadouts (section "Requests this system answers").
+
+## UI port U7
+
+- `EntryConfig.svelte` is the old `ui/lib/EntryConfigModal.svelte`: one
+  rotation entry's window. What the entry is (a technique: its text, its
+  move, its positions, its built-in reflex, its reps with the drill switch
+  and the drill line; a prepared spell: its bare reading's text, card lines
+  and cost line; the body's tool: the old card lines of
+  `src/ui/geneLines.ts` and "From your chromosome"; the held ability's
+  action: its facts and where its button is), then the editor: Enabled (a
+  technique's bench switch, `martial/set-slotted`, off with the old title
+  while every slot is in use), the event, one row per condition (subject,
+  operator, the value as an option list or a number with its unit, ✕), "+
+  Add condition", and the Loadouts line once the martial shutter is open.
+  Every edit writes the whole trigger with `combat/set-trigger`.
+- The Active Skills card has its own ⚙ for it (the old opened it from a
+  click on the name, which opens the card's details here; UI port U4). The
+  help card names it. The position planner opens it from a plan row's ⚙ and
+  a double click on the row's move (martial README).
+- `src/ui/triggerPicker.ts` is the picker of the old `triggers.ts`: the
+  events, the subjects in the old order (a pool's `player.<id>Pct` first,
+  then the fixed subjects, then a `technique.<id>` once that technique is
+  known), each enum's options, `opsFor`, `freshCondition`,
+  `describeCondition` and the card's trigger line. It sits in `src/ui/`
+  because the subjects' options read martial content (positions,
+  techniques), and martial imports this system.
+- The card's ⚡ line reads in the old words: an enum value by its option's
+  label ("🤢 Poisoned", "🏹 Ranged"), a pool and a technique by their
+  subjects' names. U4's words named a pool or a technique subject by its id
+  ("player.hpPct >= 50") and an enum value without its glyph.
+  `rotationText.ts` keeps `EVENT_NAMES` (exported for the picker) and drops
+  `SUBJECT_NAMES`, `conditionWords` and `triggerWords`.

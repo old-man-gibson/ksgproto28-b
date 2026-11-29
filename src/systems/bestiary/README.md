@@ -122,3 +122,11 @@ Tests: `tests/bestiary.test.ts`, the cages case of `tests/onboarding.test.ts`.
 - `veilIssues(monsters, { skills, quests })`: the veil half of the old forge
   validator's veil and lore rule (an empty veil hides nothing; a condition
   names a real skill or quest). The lore half is `loreIssues` in `npcs`.
+
+## UI port U7
+
+- The filters fold each category into a dropdown (`src/ui/components/TagPicker.svelte`,
+  the old `TagPicker`): Material takes one tag, the others several. The
+  search box reads "Search name or tag…" and Clear shows while a filter
+  is on, as the old; its place is kept. The "Tags (n)" fold and its chip
+  rows are gone.

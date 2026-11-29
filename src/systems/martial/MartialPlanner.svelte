@@ -1,6 +1,7 @@
 <script lang="ts">
   import { send, viewOf } from '../../ui/game.svelte';
   import combat, { moveActive } from '../combat';
+  import EntryConfig from '../combat/EntryConfig.svelte';
   import { slotTarget, tuned } from '../combat/rotationText';
   import { describeCondition } from '../../ui/triggerPicker';
   import items, { condsText, itemDefOf } from '../items';
@@ -31,9 +32,9 @@
    * row; the order is the rotation's, moved as the Active Skills list moves
    * it (`combat/move-active`).
    *
-   * Not here: the ⚙ that opened a move's window and the double click that
-   * did (the entry config window, U7); the grip that picks a row up for a
-   * finger, and its arrows (the phone, U10).
+   * A plan row's ⚙, or a double click on it, opens the move's window
+   * (`EntryConfig.svelte`, UI port U7). Not here: the grip that picks a row
+   * up for a finger, and its arrows (the phone, U10).
    */
   const mart = $derived(viewOf(martial));
   const fight = $derived(viewOf(combat));
@@ -279,6 +280,12 @@
     return [...(trigger.event ? [trigger.event] : []), ...(trigger.conditions ?? []).map((c) => describeCondition(c))].join(' · ');
   }
 
+  // ---- configuring one move ----
+  // The graph is where the detail lives: a double click on a plan row (or its ⚙)
+  // opens the move's window: reflex, positions, mastery, and the conditions
+  // that narrow when it fires (`EntryConfig.svelte`, UI port U7).
+  let configId = $state<string | null>(null);
+
   /** The caption's one line: the held move or position, or how to hold one. */
   const caption = $derived.by(() => {
     if (hotDef) {
@@ -516,7 +523,7 @@
         <h4>
           In the plan
           <span class="small" class:full={slotsFull}>{planned.length}/{slotCap} slots</span>
-          <span class="dim small">— priority: top first</span>
+          <span class="dim small">— priority: top first · ⚙ configures</span>
         </h4>
         {#if planned.length === 0}
           <p class="dim small">Nothing in the rotation. Open a weapon group above (▾ beside its name) and add what you know.</p>
@@ -552,7 +559,7 @@
                 }}
               >
                 <!-- A click on the move holds it on the graph. -->
-                <button type="button" class="plan-main" aria-pressed={pinned === t.id} onclick={() => pin(t.id)}>
+                <button type="button" class="plan-main" aria-pressed={pinned === t.id} onclick={() => pin(t.id)} ondblclick={() => (configId = id)}>
                   <span class="plan-name">
                     {t.icon}
                     {nameOf(t)}
@@ -568,6 +575,7 @@
                     <span class="pos-pill" style:--pc={colorOf(exit)}>{posOf(exit)?.icon ?? exit}</span>
                   </span>
                 </button>
+                <button type="button" class="tiny cog" aria-label="Configure {t.name}" title="When should this fire?" onclick={() => (configId = id)}>⚙</button>
                 <button
                   type="button"
                   class="tiny x"
@@ -583,6 +591,8 @@
     </div>
   {/if}
 </section>
+
+{#if configId}<EntryConfig id={configId} onclose={() => (configId = null)} />{/if}
 
 <style>
   .planner {
@@ -977,7 +987,8 @@
     background: color-mix(in srgb, var(--pc) 18%, transparent);
   }
 
-  .x {
+  .x,
+  .cog {
     flex: none;
   }
 
