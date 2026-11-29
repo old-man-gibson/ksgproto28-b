@@ -68,6 +68,7 @@ import {
   RUNE_ADORNMENTS,
   RUNE_PATTERNS,
   RUNECARVING,
+  RUNECARVING_UNLOCK,
   runeSellPrice,
   sellRune,
   sellRunesBatch,
@@ -77,6 +78,7 @@ import {
   type RunecarvingState,
   type RunecarvingView,
 } from '../src/systems/runecarving';
+import runesPanel from '../src/systems/runecarving/panel';
 import { statOf, type StatsView } from '../src/systems/stats';
 import { statTipLines } from '../src/ui/statTips';
 import { feedOf, hardenFoes, learn, stage } from './combatHelpers';
@@ -1129,5 +1131,16 @@ describe('the shutter and the view', () => {
     expect(v.unlocked).toBe(false);
     expect(v.tables).toContain('The Long Bench');
     expect(ITEMS.iron_sword.slot).toBe('weapon');
+  });
+
+  it('the navigation lists the Runes panel only while the shutter is open', () => {
+    // Old `visibleBenches`: the room left the Rune Table out while runecarving
+    // was shut. Step 3 listed the panel and printed the flag's id in it (UI port U7b).
+    const g = fresh(1);
+    expect(runesPanel.shown!(g.view().systems)).toBe(false);
+    patch(g, (s) => {
+      s.counters.counts[RUNECARVING_UNLOCK] = 1;
+    });
+    expect(runesPanel.shown!(g.view().systems)).toBe(true);
   });
 });
