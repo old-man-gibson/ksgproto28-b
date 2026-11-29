@@ -866,3 +866,7 @@ as the old code has them.
   ("player.hpPct >= 50") and an enum value without its glyph.
   `rotationText.ts` keeps `EVENT_NAMES` (exported for the picker) and drops
   `SUBJECT_NAMES`, `conditionWords` and `triggerWords`.
+- The card of the body's tool prints the old card lines (`geneAbilityLines` of
+  `src/ui/geneLines.ts`) and costs the card at `geneAbilityLanded`: nothing for
+  an ability that prices no blow. U4 and U5 printed every ability as a priced
+  blow ("0 bludgeoning damage now" on a volley).

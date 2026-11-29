@@ -5,7 +5,9 @@
   import { fmt, pct } from '../items/format';
   import martial, { BASE_TECHNIQUE_SLOTS, MAX_DRILLED, toggleDrill, type TechniqueRow } from '../martial';
   import LoadoutsRow from '../martial/LoadoutsRow.svelte';
-  import mutagens, { expressedGene, geneAbility, priceGeneAbility, type Chromosome } from '../mutagens';
+  import mutagens, { expressedGene, geneAbility, type Chromosome } from '../mutagens';
+  import { geneAbilityLanded, geneAbilityLines, type GeneReads } from '../../ui/geneLines';
+  import type { AttributeId } from '../stats';
   import spellcraft, { castUtility, isUtilityWorking, resolveSpell, type BookEntryView, type SpellSpec } from '../spellcraft';
   import { spellCardLines, targetLabel } from '../../ui/spellLines';
   import combat, { moveActive } from './index';
@@ -92,20 +94,23 @@
     }
     if (id === 'gene') {
       if (!ability) return null;
-      // What it lands for before crits, size and the rest: the figure the rotation is ordered around.
-      const priced = priceGeneAbility(ability.spec, genes.stats as never, ability.name, { attr: (a) => genes.attrs[a] ?? 0 });
-      const lines = [
-        `${Math.round(priced.damage)} ${ability.spec.damageType ?? 'bludgeoning'} damage now`,
-        priced.steps.map((s) => (s.mult !== undefined ? `× ${s.mult.toFixed(2)} ${s.label}` : `${s.label} ${s.value?.toFixed(1)}`)).join(', '),
-      ].filter((l) => l);
+      // The old card's words (`geneAbilityLines`) and its cost: what it lands for now, the figure the
+      // rotation is ordered around, or nothing for an ability that prices no blow (old `geneAbilityLanded`).
+      const chromo = genes.state.chromosome as Chromosome;
+      const reads: GeneReads = {
+        stats: genes.stats,
+        formulaAttr: (a: AttributeId) => genes.attrs[a] ?? 0,
+        attrValue: (a: AttributeId) => genes.attrValues[a] ?? 0,
+      };
+      const landed = geneAbilityLanded(chromo, reads);
       return {
         id,
         icon: ability.icon,
         name: ability.name,
         mark: '🧬',
-        cost: priced.damage > 0 ? `🗡️ ${fmt(priced.damage)}` : '',
+        cost: landed === null ? '' : `🗡️ ${fmt(landed)}`,
         cooldown: ability.spec.cooldown,
-        gene: { lines, from: expressedGene(genes.state.chromosome as Chromosome).name },
+        gene: { lines: geneAbilityLines(chromo, reads), from: expressedGene(chromo).name },
       };
     }
     return null;
