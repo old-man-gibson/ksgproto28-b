@@ -31,7 +31,23 @@
     return j && j.discipline === ALCHEMY.id ? j : null;
   });
 
-  let bench = $state<Placement>(recallLayout(ALCHEMY.id)?.placement ?? {});
+  /**
+   * What the bench opens with: the run underway here, if there is one, else
+   * the layout last left here this session (old `startingLayout`). Only steps
+   * open now carry over. Read once, when the panel opens.
+   */
+  function startingLayout(): Placement {
+    const running = viewOf(benches).job;
+    const from = running && running.discipline === ALCHEMY.id ? running.placement : recallLayout(ALCHEMY.id)?.placement;
+    const openIds = new Set(viewOf(alchemy).steps.filter((s) => s.open).map((s) => s.id));
+    const placement: Placement = {};
+    for (const [slotId, stack] of Object.entries(from ?? {})) {
+      if (stack && openIds.has(slotId)) placement[slotId] = { id: stack.id, quality: stack.quality };
+    }
+    return placement;
+  }
+
+  let bench = $state<Placement>(startingLayout());
   /** Which step's picker is open, if any. */
   let picking = $state<string | null>(null);
 

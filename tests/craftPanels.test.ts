@@ -10,6 +10,9 @@ import type { Command, Kernel } from '../src/kernel';
 import AlchemyPanel from '../src/systems/alchemy/AlchemyPanel.svelte';
 import { composeBrew, effectLines, REAGENTS } from '../src/systems/alchemy';
 import { forgetLayouts, rememberLayout, startBench, type Placement } from '../src/systems/benches';
+import { bookFromView } from '../src/systems/cooking';
+import CookBook from '../src/systems/cooking/CookBook.svelte';
+import KitchenPanel from '../src/systems/cooking/KitchenPanel.svelte';
 import type { QualityTier } from '../src/systems/materials';
 import { makeGame, patch } from './helpers';
 
@@ -18,6 +21,7 @@ const page = vi.hoisted(() => ({ kernel: null as Kernel | null }));
 vi.mock('../src/ui/game.svelte', () => ({
   send: (command: Command) => page.kernel!.dispatch(command),
   viewOf: (system: { id: string }) => page.kernel!.view().systems[system.id],
+  onGameEvent: () => () => {},
   game: {
     get view() {
       return page.kernel!.view();
@@ -140,5 +144,96 @@ describe('the Satchel (old EquipmentPanel)', () => {
     const body = render(AlchemyPanel).body;
     expect(body).toContain(`${spec.icon} ${spec.name} ×2`);
     expect(body).not.toContain('No flasks.');
+  });
+});
+
+/** A game standing at the Granary Kitchens (the stove and the cutting board) with a pantry. */
+function atKitchen(level = 1): Kernel {
+  const g = makeGame({ seed: 5 });
+  patch(g, (slices) => {
+    slices.world.spot = 'granary_kitchens';
+    for (const id of ['raw_meat', 'wild_onion', 'common_herb', 'cave_mushroom', 'rock_salt', 'iron_pot']) slices.materials.stock[id] = { c: 4, b: 1 };
+    slices.skills.skills.cooking = { level, xp: 0 };
+  });
+  return g;
+}
+
+describe('the kitchen (old BenchPanel, cooking benches)', () => {
+  it('away from a kitchen bench it names the spots, and the Book is a bench window', () => {
+    page.kernel = makeGame({ seed: 5 });
+    const body = render(KitchenPanel).body;
+    expect(body).toContain('Cooking needs a kitchen bench:');
+    expect(body).toContain('Granary Kitchens');
+    expect(body).toContain("🔒 📒 Cook's Book at a cooking bench");
+  });
+
+  it('at the stove: the window title, the Book, the text, the cook length and the heat track', () => {
+    page.kernel = atKitchen(1);
+    const body = render(KitchenPanel).body;
+    expect(body).toContain('🍳 Cooking Stove');
+    expect(body).toContain("📒 Cook's Book");
+    expect(body).toContain('Cooking Stove. Simmers two to four raw ingredients');
+    expect(body).toContain('Cook for');
+    for (const name of ['Quick simmer', 'Steady stew', 'Long braise']) expect(body).toContain(name);
+    expect(body).toContain('Cook time, in units');
+    expect(body).toContain('First Into the Pot');
+    expect(body).toContain('enters at unit 0');
+    expect(body).toContain('enters at unit 4');
+    // A row the skill has not opened is drawn with its lock and its level.
+    expect(body).toContain('opens at Cooking 8');
+    expect(body).toContain('Outside time');
+    expect(body).toContain('not cooked enough');
+    expect(body).toContain('Click a row’s square to put an ingredient in it.');
+    // A dish bench cooks one at a time: no batch buttons.
+    expect(body).toContain('🍳 Cook');
+    expect(body).not.toContain('Keep going');
+  });
+
+  it('a laid-out pot: the parts on the track, the dish and its grade ledger', () => {
+    page.kernel = atKitchen(1);
+    rememberLayout('cooking', { main: { id: 'raw_meat', quality: 'c' }, second: { id: 'wild_onion', quality: 'c' } }, null);
+    patch(page.kernel!, (slices) => {
+      slices.counters.counts['recipe:seared_stew'] = 1;
+    });
+    const body = render(KitchenPanel).body;
+    expect(body).toMatch(/Fair Raw Meat|Fair [A-Z][a-z]+ Meat/);
+    expect(body).toMatch(/×\d\.\d\d (cooked right|not cooked enough|overcooked)/);
+    expect(body).toMatch(/units \(right: \d+(\.\d)?–\d+(\.\d)?\)/);
+    expect(body).toContain('Meat cook time');
+    // The ledger's closed line: the grade and the score.
+    expect(body).toMatch(/aria-expanded="false"[^>]*>.*▸/s);
+  });
+
+  it('the cutting board: its well, its batch buttons and its verb', () => {
+    const g = atKitchen(1);
+    page.kernel = g;
+    rememberLayout('preparing', {}, null);
+    // The second tab: render picks the first bench here, so stand where the board is alone.
+    patch(g, (slices) => {
+      slices.world.spot = 'the_alembics';
+    });
+    const body = render(KitchenPanel).body;
+    expect(body).toContain('🔪 Cutting Board');
+    expect(body).toContain('Select a slot to fill it.');
+    expect(body).toContain('🔪 Prepare');
+    expect(body).toContain('Keep going');
+    // The old window showed the Book at every bench of the cooking skill, the board included.
+    expect(body).toContain("📒 Cook's Book</button>");
+  });
+});
+
+describe("the Cook's Book (old lib/CookBook.svelte)", () => {
+  it('a window with the summary, the legend, the grade letters and a section per bench', () => {
+    const g = makeGame({ seed: 5 });
+    page.kernel = g;
+    const view = g.view().systems.cooking as { book: Parameters<typeof bookFromView>[0]; known: string[] };
+    const body = render(CookBook, { props: { book: bookFromView(view.book), known: view.known, onclose: () => {} } }).body;
+    expect(body).toContain("📒 Cook's Book");
+    expect(body).toMatch(/\d+ of \d+ dishes made/);
+    expect(body).toContain('Filled square: made at that grade.');
+    for (const letter of ['F', 'E', 'D', 'C', 'B', 'A', 'S']) expect(body).toContain(`>${letter}</span>`);
+    for (const bench of ['Cooking Stove', 'Open Grill', 'Clay Oven', 'Cold Counter']) expect(body).toContain(bench);
+    // A dish whose card is unread and that was never made is a blank row.
+    expect(body).toContain('aria-label="Not yet made"');
   });
 });

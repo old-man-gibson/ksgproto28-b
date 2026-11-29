@@ -162,3 +162,9 @@ remaining, batch. The alchemy view repeats it for its panel.
 - "Send a clone" under a bench panel's run buttons is
   `facet/CloneBenchButton.svelte`, mounted by the Alembic, Kitchen, Culture
   Bench and Anvil panels.
+
+## UI port U7
+
+- The view's job carries the run's `placement` and `duration`: a bench panel
+  opens with the run underway there (old `startingLayout` of
+  `ui/panels/BenchPanel.svelte`), and the heat track reads the cook length.

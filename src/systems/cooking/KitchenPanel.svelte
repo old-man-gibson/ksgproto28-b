@@ -1,51 +1,97 @@
 <script lang="ts">
   import Button from '../../ui/components/Button.svelte';
-  import { send, viewOf } from '../../ui/game.svelte';
-  import {
+  import FoldedDesc from '../../ui/components/FoldedDesc.svelte';
+  import GradeBadge from '../../ui/components/GradeBadge.svelte';
+  import Tip from '../../ui/components/Tip.svelte';
+  import { foodLines } from '../../ui/foodLines';
+  import { onGameEvent, send, viewOf } from '../../ui/game.svelte';
+  import benches, {
     DISCIPLINES,
     recallLayout,
     rememberLayout,
     slotAccepts,
+    slotConsumes,
     slotPicks,
     startBench,
     stopBench,
+    type DisciplineDef,
     type GradedStack,
     type Placement,
+    type SlotDef,
   } from '../benches';
-  import { MATERIALS, QUALITY_TIERS, type MaterialsState, type QualityTier } from '../materials';
   import CloneBenchButton from '../facet/CloneBenchButton.svelte';
-  import { STATUSES } from '../statuses';
-  import cooking, {
-    cookbook,
-    cookLedger,
-    exposureInfo,
-    cookTimeRows,
-    gapSentence,
-    heatHint,
-    ledgerSummary,
-    trackRows,
-    PREP_LIST,
-    previewCook,
-    type BookReads,
-  } from './index';
+  import { MATERIALS, QUALITY_TIERS, type MaterialsState, type QualityTier } from '../materials';
+  import stats from '../stats';
+  import CookBook from './CookBook.svelte';
+  import GradeLedger from './GradeLedger.svelte';
+  import HeatTrack from './HeatTrack.svelte';
+  import PlateCard from './PlateCard.svelte';
+  import cooking, { bookFromView, cookLedger, exposureInfo, plateOf, PREP_LIST, PREPS, previewCook, UNIFORMITY } from './index';
 
-  // The kitchen: a tab per bench at this spot, the slots (a slot opens its
-  // picker on click), the stove's cook length, the preview and the grade
-  // ledger, the run controls, the last dish, and the Cook's Book. Every box
-  // has a fixed height; nothing opens on hover; no size follows the tick.
+  /**
+   * The cooking benches: the dish benches (the stove, the grill, the oven, the
+   * cold counter) and the cutting board. Port of the cooking half of the old
+   * `panels/BenchPanel.svelte` and its window title (UI port U7): the bench's
+   * name, the Cook's Book button and the bench's text; the recipes read; the
+   * stove's cook length and its heat track (`HeatTrack.svelte`); the other
+   * benches' slots around the slab; the picker well; the dish and its grade
+   * ledger; the run; the plate card of the last cook here. A tab per bench at
+   * the spot (the old Location panel listed each bench as its own window).
+   *
+   * A slot's click opens its picker; its card opens from the mark beside it
+   * (the old opened it on hover). Nothing moves with the tick: the heat
+   * track's playhead and the run's bar are the only moving parts.
+   */
   const view = $derived(viewOf(cooking));
+  const goldGain = $derived(viewOf(stats).stats.goldGain);
   const here = $derived(view.benches.filter((b) => b.here));
   let chosen = $state<string | null>(null);
   const benchId = $derived(here.find((b) => b.id === chosen)?.id ?? here[0]?.id ?? null);
-  const disc = $derived(benchId ? DISCIPLINES[benchId] : null);
+  const disc = $derived<DisciplineDef | null>(benchId ? DISCIPLINES[benchId] : null);
   const benchView = $derived(view.benches.find((b) => b.id === benchId) ?? null);
 
-  let layouts = $state<Record<string, { placement: Placement; units: number | null }>>({});
-  let picking = $state<string | null>(null);
+  /** The run of the benches system at this bench, if any. */
+  const job = $derived.by(() => {
+    const j = viewOf(benches).job;
+    return j && j.discipline === benchId ? j : null;
+  });
 
-  const layout = $derived(
-    benchId ? (layouts[benchId] ?? recallLayout(benchId) ?? { placement: {}, units: null }) : { placement: {}, units: null },
-  );
+  /** Per bench, the layout laid out and the cook length chosen (null: the bench's default). */
+  let layouts = $state<Record<string, { placement: Placement; units: number | null }>>({});
+  /** Which slot's picker is open, if any. */
+  let picking = $state<string | null>(null);
+  let bookOpen = $state(false);
+  let ledgerOpen = $state(false);
+
+  /**
+   * What a bench opens with: the run underway there, if there is one, else the
+   * layout last left at it this session (old `startingLayout`). Only slots
+   * open now carry over, and a cook length only if the bench still offers it.
+   */
+  function startingLayout(d: DisciplineDef, openIds: readonly string[]): { placement: Placement; units: number | null } {
+    const running = viewOf(benches).job;
+    const from = running && running.discipline === d.id ? { placement: running.placement, units: running.duration } : recallLayout(d.id);
+    const placement: Placement = {};
+    if (!from) return { placement, units: null };
+    for (const [slotId, stack] of Object.entries(from.placement)) {
+      if (stack && openIds.includes(slotId)) placement[slotId] = { id: stack.id, quality: stack.quality };
+    }
+    const offered = from.units !== null && !!d.timeline?.options.some((o) => o.units === from.units);
+    return { placement, units: offered ? from.units : null };
+  }
+
+  /** Read once per bench while the panel lives, as the old window read it once when it opened. */
+  const starts = new Map<string, { placement: Placement; units: number | null }>();
+  function startOf(d: DisciplineDef, openIds: readonly string[]): { placement: Placement; units: number | null } {
+    let start = starts.get(d.id);
+    if (!start) {
+      start = startingLayout(d, openIds);
+      starts.set(d.id, start);
+    }
+    return start;
+  }
+
+  const layout = $derived(benchId && disc && benchView ? (layouts[benchId] ?? startOf(disc, benchView.openSlots)) : { placement: {}, units: null });
   const bench = $derived(layout.placement);
   const units = $derived(disc?.timeline ? (layout.units ?? disc.timeline.default) : undefined);
 
@@ -55,33 +101,79 @@
     rememberLayout(benchId, placement, u);
   }
 
+  /** Held stock by material and grade, as the view lists it. */
+  const stock = $derived.by(() => {
+    const out: MaterialsState['stock'] = {};
+    for (const r of view.stock) out[r.id] = Object.fromEntries(r.grades.map((g) => [g.quality, g.qty]));
+    return out;
+  });
+  const held = (id: string, q: QualityTier): number => stock[id]?.[q] ?? 0;
+  const known = $derived(new Set(view.known));
   /** The stock the view lists, in the shape the bench check reads. */
-  const reads = $derived.by(() => {
-    const stock: MaterialsState['stock'] = {};
-    for (const r of view.stock) stock[r.id] = Object.fromEntries(r.grades.map((g) => [g.quality, g.qty]));
-    const known = new Set(view.known);
-    return { level: view.level, materials: { counts: {}, stock } as MaterialsState, knowsRecipe: (id: string) => known.has(id) };
-  });
-  const book = $derived<BookReads>({ counters: { counts: view.book.counters }, carried: view.book.carried, rank: view.book.rank });
+  const reads = $derived({ level: view.level, materials: { counts: {}, stock } as MaterialsState, knowsRecipe: (id: string) => known.has(id) });
+  const book = $derived(bookFromView(view.book));
 
+  const open = $derived(disc && benchView ? disc.slots.filter((s) => benchView.openSlots.includes(s.id)) : []);
+  const coming = $derived(disc && benchView?.next ? { name: disc.slots.find((s) => s.id === benchView.next!.slot)?.name ?? benchView.next.slot, level: benchView.next.level } : null);
   const check = $derived(disc ? previewCook(reads, bench, disc, units) : null);
-  const ledger = $derived(disc && !disc.outcomes.some((o) => o.result.kind === 'prepped') ? cookLedger(reads, bench, disc, units) : null);
-  const hint = $derived.by(() => {
-    if (!disc?.timeline || units === undefined || !check) return null;
-    const rowsT = trackRows(reads, disc, bench, units);
-    return heatHint(reads, disc, bench, units, rowsT, cookTimeRows(reads, disc, bench, units), check);
-  });
-  const gap = $derived(ledger ? gapSentence(ledger, view.level, 'Cooking', !!disc?.timeline) : null);
-  const open = $derived(disc ? disc.slots.filter((s) => benchView?.openSlots.includes(s.id)) : []);
+  /** A bench that makes dishes has a plate card; the cutting board's cuts are not dishes. */
+  const dishBench = $derived(!!disc && disc.skill === 'cooking' && disc.outcomes.some((o) => o.result.kind === 'material'));
+  /** A timed dish bench with no picker open has nothing in the well: the heat track's hint says it. */
+  const bare = $derived(dishBench && !!disc?.timeline && !picking);
+  const ledger = $derived(disc && check?.ok && check.outcome?.result.kind === 'material' ? cookLedger(reads, bench, disc, units) : null);
+  /** Recipe cards read for this bench: the combination each names, said back. */
+  const recipesKnown = $derived(disc ? disc.outcomes.filter((o) => o.recipe && known.has(o.recipe)) : []);
+  /** A bench whose outcome is a cut runs in batches. */
+  const batches = $derived(!!disc && disc.outcomes.some((o) => o.result.kind === 'prepped' || o.result.kind === 'brewed'));
   const baseHeld = $derived.by(() => {
-    const base = disc?.slots.find((s) => s.role === 'base');
+    const base = open.find((s) => s.role === 'base');
     const put = base ? bench[base.id] : undefined;
-    if (!put) return 0;
-    return view.stock.find((r) => r.id === put.id)?.grades.find((g) => g.quality === put.quality)?.qty ?? 0;
+    return put ? held(put.id, put.quality) : 0;
   });
+
+  /** Units into the cook the run at this bench has reached: the heat track's playhead. */
+  const elapsed = $derived(job && disc?.timeline ? (1 - Math.max(0, job.ticksLeft) / job.ticksPer) * (job.duration ?? disc.timeline.default) : null);
+  const single = $derived(!!job && job.done === 0 && job.remaining === 1);
+  const runText = $derived(
+    job
+      ? `⏳ ${(Math.max(0, job.ticksLeft) / 10).toFixed(1)}s${
+          single ? '' : ` · ${job.done}${job.remaining !== null ? ` / ${job.done + job.remaining}` : ''} done`
+        }${job.batch > 1 ? ` · ×${job.batch} per pass` : ''}`
+      : '',
+  );
+
+  // ---- the plate card: the last dish cooked here with this layout ----
+  /** What is laid out, as one string: the card is about a cook of this layout, so a change clears it. */
+  const layoutKey = $derived(
+    JSON.stringify([
+      benchId,
+      Object.entries(bench)
+        .filter(([, s]) => s)
+        .map(([slot, s]) => [slot, s!.id, s!.quality])
+        .sort(),
+      units ?? null,
+    ]),
+  );
+  /** Cooks heard at this bench since the layout last changed. */
+  let cooks = $state(0);
+  $effect(() => {
+    void layoutKey;
+    cooks = 0;
+  });
+  $effect(() =>
+    onGameEvent((event) => {
+      if (event.type === 'cooking/cooked' && (event.payload as { discipline: string }).discipline === benchId) cooks += 1;
+    }),
+  );
+  const plate = $derived(dishBench && cooks > 0 && view.plate?.cooked.discipline === benchId ? plateOf(view.plate, book, cooks) : null);
 
   function put(slotId: string, stack: GradedStack | undefined): void {
     setLayout({ ...bench, [slotId]: stack }, layout.units);
+    picking = null;
+  }
+
+  function clear(): void {
+    setLayout({}, layout.units);
     picking = null;
   }
 
@@ -90,191 +182,354 @@
     send(startBench({ discipline: benchId, placement: bench, count, ...(units !== undefined ? { duration: units } : {}) }));
   }
 
-  const nameOf = (id: string) => view.stock.find((r) => r.id === id)?.name ?? PREP_LIST.find((p) => p.id === id)?.name ?? id;
-  const iconOf = (id: string) => view.stock.find((r) => r.id === id)?.icon ?? PREP_LIST.find((p) => p.id === id)?.icon ?? '?';
-  const grade = (q: QualityTier) => QUALITY_TIERS[q].name;
-  const sigNames = (dishId: string) => (MATERIALS[dishId]?.consumable?.signature ?? []).map((s) => STATUSES[s.id]?.name ?? s.id);
-  const fix2 = (x: number) => x.toFixed(2);
+  /** The base, and the other slots of the centre: one above it, two below. */
+  const baseSlot = $derived(open.find((s) => s.role === 'base'));
+  const cuts = $derived(open.filter((s) => s.station === 'centre' && s.role !== 'base'));
+  const slotAt = (station: string, index = 0): SlotDef | undefined => open.filter((s) => s.station === station && slotPicks(s) !== 'design')[index];
 
-  const rows = $derived(cookbook(book));
-  const plate = $derived(view.plate);
-  const benchName = (id: string) => view.benches.find((b) => b.id === id)?.benchName ?? id;
-  const kitchenSpots = $derived([...new Set(view.benches.flatMap((b) => b.spots))]);
+  /** A tray's caption: the slot's own name, the ordinal dropped, lower case (old `stationName`). */
+  const stationName = (slot: SlotDef): string => slot.name.replace(/^(First|Second|Third|Fourth)\s+/i, '').toLowerCase();
+
+  function iconOf(slot: SlotDef, stack: GradedStack): string {
+    if (slotPicks(slot) === 'design') return PREPS[stack.id]?.icon ?? '🔷';
+    return MATERIALS[stack.id]?.icon ?? '📦';
+  }
+
+  function tintOf(slot: SlotDef, stack: GradedStack | undefined): string {
+    if (!stack) return 'var(--color-border)';
+    if (slotPicks(slot) === 'design') return 'var(--color-accent)';
+    return QUALITY_TIERS[stack.quality].color;
+  }
+
+  /** How many of that grade are held, and whether that covers the layout (old `stockNote`). */
+  function stockNote(slot: SlotDef, stack: GradedStack | undefined): { held: number; short: boolean } | null {
+    if (!stack || slotPicks(slot) === 'design') return null;
+    const have = held(stack.id, stack.quality);
+    const need = open.filter((s) => slotConsumes(s) && bench[s.id]?.id === stack.id && bench[s.id]?.quality === stack.quality).length;
+    return { held: have, short: have < Math.max(1, need) };
+  }
+
+  /** A placed piece's card: what it is, and what it puts into the dish (old `describePiece`, cooking). */
+  function describePiece(d: DisciplineDef, slot: SlotDef, stack: GradedStack): { head: string; lines: string[] } {
+    if (slotPicks(slot) === 'design') {
+      const p = PREPS[stack.id];
+      const lines = [p?.desc ?? ''].filter(Boolean);
+      lines.push('Cut grade rolls from your skill, capped by the ingredient');
+      return { head: `${p?.icon ?? '🔪'} ${p?.name ?? stack.id}`, lines };
+    }
+    const mat = MATERIALS[stack.id];
+    const grade = QUALITY_TIERS[stack.quality];
+    const lines = [`${grade.name} · ×${grade.mult} strength`];
+    const tags = mat?.craftTags ?? [];
+    // On a timed bench, when this slot enters decides what the heat does.
+    const heat = exposureInfo(d, slot, stack.id, units);
+    if (heat) {
+      lines.push(
+        heat.verdict === 'in its element'
+          ? `${heat.exposure.toFixed(0)} units on the heat — in its element`
+          : `${heat.exposure.toFixed(1)} units on the heat — ${heat.verdict} (×${heat.fit.toFixed(2)})`,
+      );
+    }
+    if (slotPicks(slot) === 'tool') lines.push('Cookware counts in the dish’s grade like an ingredient, and is not used up');
+    if (tags.includes('prepped')) {
+      // For a cut, the grade is uniformity: how much of its worth arrives.
+      const [lo, hi] = UNIFORMITY[stack.quality];
+      lines.push(lo === hi ? 'Perfectly even — contributes its full worth' : `Cut evenness: contributes ${Math.round(lo * 100)}–${Math.round(hi * 100)}% of its worth`);
+    }
+    if (d.favoredPrep && tags.includes(d.favoredPrep)) lines.push(`The cut the ${d.benchName ?? d.name} favors: adds a cut bonus to the grade`);
+    lines.push(`Tags: ${tags.join(', ')}`);
+    if (mat?.consumable) lines.push('Already edible on its own');
+    return { head: `${mat?.icon ?? '📦'} ${mat?.name ?? stack.id}`, lines };
+  }
+
+  interface Option {
+    stack: GradedStack;
+    icon: string;
+    name: string;
+    /** Border colour: the grade, or the accent for a design. */
+    color: string;
+    qty: number;
+    note: string;
+  }
+
+  /** What a slot may take, whatever it draws from (old `optionsFor`). */
+  function optionsFor(slot: SlotDef): Option[] {
+    if (slotPicks(slot) === 'design') {
+      return PREP_LIST.filter((p) => (p.minLevel ?? 0) <= view.level).map((p) => ({
+        stack: { id: p.id, quality: 'c' as QualityTier },
+        icon: p.icon,
+        name: p.name,
+        color: 'var(--color-accent)',
+        qty: 0,
+        note: p.desc ?? '',
+      }));
+    }
+    return view.stock
+      .filter((r) => slotAccepts(slot, r.id))
+      .flatMap((r) =>
+        r.grades.map((g) => ({
+          stack: { id: r.id, quality: g.quality },
+          icon: r.icon,
+          name: r.name,
+          color: QUALITY_TIERS[g.quality].color,
+          qty: g.qty,
+          note: QUALITY_TIERS[g.quality].name,
+        })),
+      );
+  }
+
+  /** An option's third line: what the grade does in this slot. The old build read a seasoning as a rune adornment ("inert"). */
+  function optionLine(slot: SlotDef, opt: Option): string {
+    if (slotPicks(slot) === 'design') return 'Cut grade rolls from your skill, capped by the ingredient';
+    if (slot.role === 'adornment') return 'inert';
+    return `×${QUALITY_TIERS[opt.stack.quality].mult} strength`;
+  }
 </script>
 
+{#snippet cell(slot: SlotDef, big = false, track = false)}
+  {@const stack = bench[slot.id]}
+  {@const note = stockNote(slot, stack)}
+  <button
+    type="button"
+    class="cell"
+    class:big
+    class:track
+    class:filled={!!stack}
+    class:open={picking === slot.id}
+    style:--tint={tintOf(slot, stack)}
+    aria-label={slot.name}
+    aria-expanded={picking === slot.id}
+    onclick={() => (picking = picking === slot.id ? null : slot.id)}
+  >
+    {#if stack}{iconOf(slot, stack)}{:else}<span class="plus">+</span>{/if}
+    {#if stack && note}<GradeBadge tier={stack.quality} corner />{/if}
+    {#if note}<span class="qty" class:short={note.short}>{note.held}</span>{/if}
+  </button>
+{/snippet}
+
+{#snippet mark(slot: SlotDef)}
+  {@const stack = bench[slot.id]}
+  <span class="mark">
+    <Tip>
+      <span aria-label="About {slot.name}">ⓘ</span>
+      {#snippet tip()}
+        {#if stack && disc}
+          {@const info = describePiece(disc, slot, stack)}
+          <div class="tip-line base">{info.head}</div>
+          <div class="tip-line sub">{slot.name}</div>
+          {#each info.lines as line, i (i)}<div class="tip-line">{line}</div>{/each}
+        {:else}
+          <div class="tip-line base">{slot.name}</div>
+          <div class="tip-line sub">{slot.optional ? 'Optional' : 'Required'} · select to fill</div>
+          {#if disc?.timeline && slot.at != null && units}
+            <div class="tip-line">
+              Enters at unit {Math.round(slot.at * units * 10) / 10} · {Math.round((1 - slot.at) * units * 10) / 10} units on the heat
+            </div>
+          {/if}
+        {/if}
+      {/snippet}
+    </Tip>
+  </span>
+{/snippet}
+
+{#snippet trackCell(slot: SlotDef)}
+  {@render cell(slot, false, true)}
+{/snippet}
+
+{#snippet slotBox(slot: SlotDef | undefined, big = false)}
+  {#if slot}
+    <span class="slot-box">
+      {@render cell(slot, big)}
+      {@render mark(slot)}
+    </span>
+  {/if}
+{/snippet}
+
+{#snippet tray(station: string, count = 1)}
+  {@const slots = Array.from({ length: count }, (_, i) => slotAt(station, i)).filter((s): s is SlotDef => !!s)}
+  <div class="station st-{station}">
+    {#if slots.length}
+      <div class="cells">
+        {#each slots as slot (slot.id)}{@render slotBox(slot)}{/each}
+      </div>
+      <!-- The caption is the slot's own name: the bench never needs to know a discipline's vocabulary. -->
+      <span class="cap">{stationName(slots[0])}</span>
+    {/if}
+  </div>
+{/snippet}
+
 <section class="panel" aria-label="Kitchen">
-  <h2>Kitchen <span class="dim num">Cooking {view.level}</span></h2>
-
-  {#if disc && benchView}
-    <div class="tabs" role="tablist">
-      {#each here as b (b.id)}
-        <button type="button" role="tab" class="tab" aria-selected={b.id === benchId} onclick={() => ((chosen = b.id), (picking = null))}>
-          {b.icon} {b.benchName}
-        </button>
-      {/each}
-    </div>
-
-    {#if disc.timeline}
-      <div class="tabs" aria-label="Cook length">
-        {#each disc.timeline.options as opt (opt.units)}
-          <button type="button" class="tab" aria-pressed={units === opt.units} onclick={() => setLayout(bench, opt.units)}>
-            {opt.name} <span class="num">{opt.units}</span>
+  {#if disc && benchView && check}
+    {#if here.length > 1}
+      <div class="tabs" role="tablist">
+        {#each here as b (b.id)}
+          <button type="button" role="tab" class="tab" aria-selected={b.id === benchId} onclick={() => ((chosen = b.id), (picking = null))}>
+            {b.icon} {b.benchName}
           </button>
         {/each}
       </div>
     {/if}
 
-    <ul class="slots" aria-label="Slots">
-      {#each disc.slots as slot (slot.id)}
-        {@const isOpen = benchView.openSlots.includes(slot.id)}
-        {@const stack = bench[slot.id]}
-        {@const info = stack && units !== undefined ? exposureInfo(disc, slot, stack.id, units) : null}
-        <li class="slot" class:locked={!isOpen}>
-          {#if isOpen}
-            <button type="button" class="cell" class:picked={picking === slot.id} aria-expanded={picking === slot.id} onclick={() => (picking = picking === slot.id ? null : slot.id)}>
-              <span class="glyph">{stack ? iconOf(stack.id) : '+'}</span>
-              <span class="ident">
-                <span class="clip">{slot.name}{slot.optional ? '' : ' *'}</span>
-                <span class="dim clip">{stack ? `${nameOf(stack.id)}${slotPicks(slot) === 'design' ? '' : `, ${grade(stack.quality)}`}` : 'Empty'}</span>
-                <span class="dim clip num">{info ? `Heat: ${info.exposure.toFixed(1)} units, ${info.verdict}, ×${fix2(info.fit)}` : slot.at != null && units !== undefined ? `Enters at ${(units * slot.at).toFixed(1)} of ${units}` : ' '}</span>
-              </span>
-            </button>
-          {:else}
-            <span class="cell shut"><span class="glyph">🔒</span><span class="ident"><span class="clip">{slot.name}</span><span class="dim clip">Cooking {slot.unlockLevel}</span><span class="dim"> </span></span></span>
-          {/if}
-        </li>
-      {/each}
-    </ul>
-    <div class="dim line">{benchView.next ? `Next slot: ${disc.slots.find((s) => s.id === benchView.next?.slot)?.name} at Cooking ${benchView.next.level}.` : 'Every slot is open.'}</div>
+    <div class="win-head">
+      <h2>{disc.icon} {disc.benchName ?? disc.name} <span class="dim num">{disc.name} · Lv {view.level}</span></h2>
+      {#if disc.skill === 'cooking'}
+        <button type="button" class="small-btn" onclick={() => (bookOpen = true)}>📒 Cook's Book</button>
+      {/if}
+      {#if disc.desc}<FoldedDesc text={disc.desc} />{/if}
+    </div>
 
-    <div class="card well">
+    {#if recipesKnown.length}
+      <!-- A recipe card's whole point is the combination it names, so the bench says it back. -->
+      <div class="ctx-row known-recipes">
+        <span class="dim">Recipes known</span>
+        {#each recipesKnown as r (r.id)}
+          <span class="recipe-chip">{r.icon} {r.name}: {r.requires.map((q) => (q.count && q.count > 1 ? `${q.count}× ${q.tag}` : q.tag)).join(' + ')}</span>
+        {/each}
+      </div>
+    {/if}
+
+    {#if disc.timeline}
+      <!-- The stove's other dial: how long the whole cook runs. -->
+      <div class="ctx-row" aria-label="Cook length">
+        <span class="dim">Cook for</span>
+        {#each disc.timeline.options as opt (opt.units)}
+          <button type="button" class="dur-btn" class:selected={units === opt.units} aria-pressed={units === opt.units} onclick={() => setLayout(bench, opt.units)}>
+            {opt.name} <b>{opt.units}</b>
+          </button>
+        {/each}
+      </div>
+    {/if}
+
+    {#if disc.timeline && units !== undefined}
+      <!-- A timed bench is drawn on its time axis: one row per slot, in the order they enter the pot. -->
+      <HeatTrack {disc} {bench} {reads} duration={units} {check} {elapsed} cell={trackCell} {mark} />
+    {:else}
+      <div class="bench">
+        {@render tray('topLeft')}
+        <!-- The base, with the other centre slots around it: one above, two below. -->
+        <div class="slab">
+          <div class="slab-label">{baseSlot?.name ?? ''}</div>
+          {@render slotBox(cuts[0])}
+          {@render slotBox(baseSlot, true)}
+          <div class="lower-cuts">
+            {@render slotBox(cuts[1])}
+            {@render slotBox(cuts[2])}
+          </div>
+        </div>
+        {@render tray('topRight')}
+        {@render tray('bottomLeft', 2)}
+        {@render tray('bottomRight')}
+      </div>
+      <div class="locked dim">{coming ? `🔒 ${coming.name} at Cooking ${coming.level}` : ''}</div>
+    {/if}
+
+    <!--
+      The picker's well. A dish bench with no picker open is one line (the stove:
+      nothing, the heat track's hint says it), and a click on a slot opens it to its
+      full height; slots are aimed at with the well shut, which is the same every time.
+      The cutting board's well is always its full height.
+    -->
+    <div class="card well" class:idle={dishBench && !picking} class:bare>
       {#if picking}
         {@const slot = open.find((s) => s.id === picking)}
-        <div class="row">
-          <b>{slot?.name}</b>
-          <span class="row">
-            <Button onclick={() => put(picking!, undefined)}>Clear slot</Button>
-            <Button onclick={() => (picking = null)}>Close</Button>
-          </span>
-        </div>
-        {#if slot && slotPicks(slot) === 'design'}
-          <ul class="opts">
-            {#each PREP_LIST as p (p.id)}
-              <li>
-                <button type="button" class="opt" style="--tint: var(--color-accent)" onclick={() => put(picking!, { id: p.id, quality: 'c' })}>
-                  <span class="glyph">{p.icon}</span>
-                  <span class="ident"><span class="clip">{p.name}</span><span class="dim clip">{(p.minLevel ?? 0) > view.level ? `Cooking ${p.minLevel}` : 'Known'}</span></span>
-                </button>
-              </li>
-            {/each}
-          </ul>
-        {:else if slot}
-          {@const fits = view.stock.filter((r) => slotAccepts(slot, r.id))}
-          {#if fits.length}
+        {#if slot}
+          {@const options = optionsFor(slot)}
+          <div class="picker-head">
+            <b>{slot.name}</b>
+            <button type="button" class="tiny" onclick={() => put(slot.id, undefined)}>clear</button>
+            <button type="button" class="tiny" aria-label="Close" onclick={() => (picking = null)}>✕</button>
+          </div>
+          {#if options.length}
             <ul class="opts">
-              {#each fits as r (r.id)}
-                {#each r.grades as g (g.quality)}
-                  <li>
-                    <button type="button" class="opt" style="--tint: {QUALITY_TIERS[g.quality].color}" onclick={() => put(picking!, { id: r.id, quality: g.quality })}>
-                      <span class="glyph">{r.icon}</span>
-                      <span class="ident"><span class="clip">{r.name}</span><span class="dim clip">{grade(g.quality)}, {g.qty} held</span></span>
-                    </button>
-                  </li>
-                {/each}
+              {#each options as opt (opt.stack.id + opt.stack.quality)}
+                <li>
+                  <button type="button" class="opt" style:--tint={opt.color} aria-label="{opt.name}{slotPicks(slot) === 'design' ? '' : `, ${opt.note}`}" onclick={() => put(slot.id, opt.stack)}>
+                    <span class="glyph">{opt.icon}{#if slotPicks(slot) !== 'design'}<GradeBadge tier={opt.stack.quality} corner />{/if}</span>
+                    <span class="ident">
+                      <span class="clip">{opt.name}</span>
+                      <span class="dim clip">{opt.note}{opt.qty ? ` · ${opt.qty} held` : ''}</span>
+                      <span class="dim clip">{optionLine(slot, opt)}</span>
+                    </span>
+                  </button>
+                </li>
               {/each}
             </ul>
           {:else}
-            <div class="dim">Nothing held fits this slot. It takes: {slot.accepts.join(', ')}.</div>
+            <div class="dim">Nothing you own belongs here.</div>
           {/if}
         {/if}
-      {:else if ledger && ledger.rows.length}
-        <div class="num">{ledgerSummary(ledger)}</div>
-        <ul class="fx num">
-          {#each ledger.rows as r (r.slotId)}
-            <li>{nameOf(r.id)}, {grade(r.quality)}{r.tool ? ' (cookware)' : ''}: {fix2(r.lo)}{r.hi !== r.lo ? ` to ${fix2(r.hi)}` : ''}{r.fit !== 1 ? `, heat ×${fix2(r.fit)}` : ''}</li>
-          {/each}
-          <li>Mean: {fix2(ledger.mean[0])}{ledger.mean[1] !== ledger.mean[0] ? ` to ${fix2(ledger.mean[1])}` : ''}</li>
-          <li>Cook's judgement: +{fix2(ledger.judgement)}</li>
-          <li>Bench fit: +{fix2(ledger.benchFit)}</li>
-        </ul>
-        <div class="dim">{gap ?? 'Top grade.'}</div>
-      {:else}
-        <div class="dim">Select a slot to add an ingredient.{disc.timeline ? ' Each slot adds its ingredient at a set point in the cook.' : ''}</div>
+      {:else if !bare}
+        <div class="picker-idle dim">Select a slot to fill it.</div>
       {/if}
     </div>
 
-    <div class="card preview">
-      {#if check?.ok}
-        <b>{check.outcome?.icon} {check.label}</b>
-        {#each check.heatExposure ?? [] as h (h.tag)}
-          <div class="dim num">Heat: {h.tag} {h.mean.toFixed(1)} units</div>
-        {/each}
-        {#if hint}<div class="dim">{hint.text}</div>{/if}
-        {#if check.outcome?.desc}<div class="dim">{check.outcome.desc}</div>{/if}
+    <div class="result">
+      {#if check.ok && check.quality}
+        <!-- What comes out, and at what grade the basket earned. -->
+        <div class="preview" style:--tint={QUALITY_TIERS[check.quality].color}>
+          <span class="pv-name"><b>{check.outcome?.icon} {check.label}</b></span>
+        </div>
+        {#if ledger}
+          <GradeLedger bind:open={ledgerOpen} {disc} {ledger} dish={check} level={view.level} {goldGain} {foodLines} duration={units} />
+        {/if}
       {:else}
-        <div class="dim">{check?.reason ?? 'Lay something out to begin.'}</div>
+        <div class="dim">{check.reason ?? 'Lay something out to begin.'}</div>
       {/if}
     </div>
 
     <div class="actions">
-      {#if view.job}
-        <div class="runbar" aria-label="Cooking">
-          <div class="bar"><div class="fill" style="width: {(view.job.progress * 100).toFixed(1)}%"></div></div>
-          <span class="dim num">{benchName(view.job.discipline)}: {view.job.secondsLeft.toFixed(1)}s, {view.job.done}{view.job.remaining !== null ? ` / ${view.job.done + view.job.remaining}` : ''} done</span>
+      {#if job}
+        <!-- Work underway: the bar is the craft in progress, the caption the run. -->
+        <div class="run" aria-label="{benchView.benchName} at work">
+          <div class="bar"><div class="fill" style:width="{(job.progress * 100).toFixed(1)}%"></div></div>
+          <span class="dim num">{runText}</span>
         </div>
-        <Button onclick={() => send(stopBench(undefined))}>Stop</Button>
+        <Button onclick={() => send(stopBench(undefined))}>⏹ Stop</Button>
       {:else}
-        <Button variant="primary" disabled={!check?.ok} onclick={() => run(1)}>{benchView.icon} {benchView.verb}</Button>
-        <Button disabled={!check?.ok || baseHeld < 2} onclick={() => run(Math.min(5, baseHeld))}>×{Math.min(5, Math.max(2, baseHeld))}</Button>
-        <Button disabled={!check?.ok || baseHeld < 2} onclick={() => run(baseHeld)}>All {baseHeld > 1 ? baseHeld : ''}</Button>
-        <Button disabled={!check?.ok} onclick={() => run(null)}>Keep going</Button>
-        <Button onclick={() => (setLayout({}, layout.units), (picking = null))}>Clear</Button>
+        <Button variant="primary" disabled={!check.ok} onclick={() => run(1)}>{benchView.icon} {benchView.verb}</Button>
+        {#if batches}
+          <!-- Batch runs: the same cut, over and over, on the clock. -->
+          <Button disabled={!check.ok || baseHeld < 2} onclick={() => run(Math.min(5, baseHeld))}>×{Math.min(5, Math.max(2, baseHeld))}</Button>
+          <Button disabled={!check.ok || baseHeld < 2} onclick={() => run(baseHeld)}>All {baseHeld > 1 ? baseHeld : ''}</Button>
+          <Button disabled={!check.ok} onclick={() => run(null)}>Keep going</Button>
+        {/if}
+        <Button onclick={clear}>Clear</Button>
       {/if}
     </div>
     <!-- Shadow Clone: a clone keeps working this layout from your stock (step 4 port F). -->
-    {#if benchId}<CloneBenchButton discipline={benchId} placement={bench} ok={!!check?.ok} duration={units} />{/if}
-  {:else}
-    <p class="card dim note">Cooking needs a kitchen bench: {kitchenSpots.join(', ') || 'none in reach'}.</p>
-  {/if}
+    {#if benchId}<CloneBenchButton discipline={benchId} placement={bench} ok={check.ok} duration={units} />{/if}
 
-  <div class="card plate num" aria-label="Last dish">
-    {#if plate}
-      {@const after = rows.find((r) => r.dishId === plate.cooked.dish)}
-      <span>Last cooked: {grade(plate.cooked.quality)} {MATERIALS[plate.cooked.dish]?.name ?? plate.cooked.dish}{plate.cooked.low !== plate.cooked.high ? ` (range ${grade(plate.cooked.low)} to ${grade(plate.cooked.high)})` : ''}</span>
-      <span class="dim">Made: {after?.made ?? 0}. Best: {after?.best ? grade(after.best) : '—'}.{after?.signature ? ' Signature dish.' : ''}</span>
-    {:else}
-      <span class="dim">Last cooked: nothing yet this run.</span>
+    {#if dishBench}
+      <!-- Under the Cook button, not above it: nothing above Cook moves when a card appears, changes or clears. -->
+      <div class="plate-slot" aria-label="Last dish">
+        {#if plate}<PlateCard {plate} />{/if}
+      </div>
     {/if}
-  </div>
-
-  <h2>Cook's Book <span class="dim num">{new Set(rows.filter((r) => r.made > 0).map((r) => r.dishId)).size} dishes made</span></h2>
-  <div class="card bookbox">
-    <table class="book">
-      <thead><tr><th>Dish</th><th class="num">Made</th><th>Best</th><th>Cook time</th><th>Signature</th></tr></thead>
-      <tbody>
-        {#each rows as r (r.benchId + ':' + r.outcomeId)}
-          {@const outcome = DISCIPLINES[r.benchId]?.outcomes.find((o) => o.id === r.outcomeId)}
-          {@const blank = r.made === 0 && !!outcome?.recipe && !view.known.includes(outcome.recipe)}
-          <tr>
-            <td class="clip">{blank ? '—' : `${outcome?.icon ?? ''} ${outcome?.name ?? r.dishId}`} <span class="dim">{benchName(r.benchId)}</span></td>
-            <td class="num">{r.made}</td>
-            <td>{r.best ? grade(r.best) : '—'}</td>
-            <td class="dim">{r.heat?.length ? r.heat.map((w) => `${w.tag} ${w.from ?? 0}${w.to !== undefined ? ` to ${w.to}` : '+'}`).join(', ') : outcome?.heat?.length ? 'after 25 cooks' : '—'}</td>
-            <td class="dim">{sigNames(r.dishId).length ? (r.signature ? sigNames(r.dishId).join(' and ') : 'after 100 cooks') : '—'}</td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-  </div>
-  <p class="dim note">Dishes are eaten from Provisions, between fights. At most three are active at once.</p>
+  {:else}
+    <h2>Kitchen <span class="dim num">Cooking · Lv {view.level}</span></h2>
+    <p class="card dim note">
+      Cooking needs a kitchen bench: {[...new Set(view.benches.flatMap((b) => b.spots))].join(', ') || 'none in reach'}.
+    </p>
+    <!-- The old Book opened from a cooking bench's window only. -->
+    <button type="button" class="small-btn" disabled title="Opened at a cooking bench">🔒 📒 Cook's Book at a cooking bench</button>
+  {/if}
 </section>
+
+{#if bookOpen}<CookBook {book} known={view.known} onclose={() => (bookOpen = false)} />{/if}
 
 <style>
   .panel {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    max-width: 48rem;
+    max-width: 52rem;
+  }
+
+  .win-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
   }
 
   h2 {
@@ -294,18 +549,22 @@
     background: var(--color-surface);
   }
 
-  .note,
-  .line {
+  .note {
     margin: 0;
   }
 
-  .tabs {
+  .tabs,
+  .ctx-row {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-2);
   }
 
-  .tab {
+  .tab,
+  .dur-btn,
+  .small-btn,
+  .tiny {
     min-height: var(--tap);
     padding: 0 var(--space-3);
     border: var(--border);
@@ -317,54 +576,195 @@
   }
 
   .tab[aria-selected='true'],
-  .tab[aria-pressed='true'] {
+  .dur-btn.selected {
     border-color: var(--color-accent);
+    box-shadow: inset 0 0 0 1px var(--color-accent);
   }
 
-  .slots {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .cell {
-    box-sizing: border-box;
-    display: grid;
-    grid-template-columns: 2rem minmax(0, 1fr);
-    align-items: center;
-    gap: var(--space-2);
-    width: 100%;
-    height: 4.2rem;
-    padding: var(--space-1) var(--space-2);
-    border: var(--border);
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .cell.picked {
-    border-color: var(--color-accent);
-  }
-
-  .cell.shut {
+  .small-btn:disabled {
     cursor: default;
     opacity: 0.6;
   }
 
+  .dur-btn b {
+    margin-left: var(--space-1);
+    font-family: var(--font-mono);
+  }
+
+  .recipe-chip {
+    padding: 1px 6px;
+    border: var(--border);
+    border-radius: var(--radius);
+    font-size: var(--text-sm);
+  }
+
+  /* Two rows of stations with the slab spanning both, down the middle. Each
+     station has its own place, so a station that opens later moves nothing. */
+  .bench {
+    display: grid;
+    grid-template-areas: 'tl slab tr' 'bl slab br';
+    grid-template-columns: minmax(6rem, auto) auto minmax(6rem, auto);
+    gap: var(--space-2) var(--space-5);
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-4);
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+  }
+
+  .st-topLeft {
+    grid-area: tl;
+  }
+
+  .st-topRight {
+    grid-area: tr;
+  }
+
+  .st-bottomLeft {
+    grid-area: bl;
+  }
+
+  .st-bottomRight {
+    grid-area: br;
+  }
+
+  .slab {
+    grid-area: slab;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-5);
+    border: var(--border);
+    border-radius: 40% / 16%;
+    background: var(--color-surface);
+  }
+
+  .slab-label {
+    color: var(--color-text-dim);
+    font-size: var(--text-sm);
+  }
+
+  .lower-cuts,
+  .cells {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .station {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: calc(var(--tap) + 2em);
+  }
+
+  .cap {
+    color: var(--color-text-dim);
+    font-size: var(--text-sm);
+  }
+
+  .slot-box {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .cell {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--tap);
+    height: var(--tap);
+    border: 1px solid var(--tint, var(--color-border));
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-xl);
+    cursor: pointer;
+  }
+
+  .cell.big {
+    width: calc(var(--tap) + var(--space-4));
+    height: calc(var(--tap) + var(--space-4));
+  }
+
+  .cell.track {
+    width: 40px;
+    height: 40px;
+    font-size: var(--text-lg);
+  }
+
+  .cell.filled {
+    border-width: 2px;
+  }
+
+  .cell.open {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+
+  .plus {
+    color: var(--color-text-dim);
+    font-size: var(--text-lg);
+  }
+
+  .qty {
+    position: absolute;
+    right: 1px;
+    bottom: 0;
+    color: var(--color-text-dim);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    line-height: 1.1;
+  }
+
+  .qty.short {
+    color: var(--color-danger);
+    font-weight: 700;
+  }
+
+  .mark {
+    color: var(--color-text-dim);
+    font-size: var(--text-sm);
+  }
+
+  .locked {
+    height: 1.4em;
+    margin: 0;
+  }
+
   .well {
-    height: 15rem;
+    height: 14rem;
     overflow-y: auto;
+  }
+
+  .well.idle {
+    height: auto;
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .well.bare {
+    display: none;
+  }
+
+  .picker-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .picker-head b {
+    flex: 1;
   }
 
   .opts {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
     gap: var(--space-2);
     margin: var(--space-2) 0 0;
     padding: 0;
@@ -389,30 +789,40 @@
     cursor: pointer;
   }
 
-  .fx {
-    margin: var(--space-1) 0;
-    padding-left: 1.2em;
-    font-size: var(--text-sm);
+  .glyph {
+    position: relative;
+    font-size: var(--text-lg);
+    text-align: center;
+  }
+
+  .picker-idle {
+    text-align: center;
+  }
+
+  .result {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-height: 2.6rem;
   }
 
   .preview {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    height: 7rem;
-    overflow-y: auto;
+    padding: var(--space-1) var(--space-2);
+    border-left: 4px solid var(--tint);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
   }
 
   .actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
-    min-height: calc(2 * var(--tap) + var(--space-2));
     align-content: flex-start;
+    gap: var(--space-2);
+    min-height: var(--tap);
   }
 
-  .runbar {
+  .run {
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -432,44 +842,9 @@
     background: var(--color-accent);
   }
 
-  .plate {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    height: 4.5rem;
-    overflow: hidden;
-  }
-
-  .bookbox {
-    height: 18rem;
-    overflow: auto;
-  }
-
-  .book {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--text-sm);
-  }
-
-  .book th,
-  .book td {
-    padding: var(--space-1);
-    border-bottom: var(--border);
-    text-align: left;
-    white-space: nowrap;
-  }
-
-  .row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  .glyph {
-    font-size: var(--text-lg);
-    text-align: center;
+  /* The card's usual height, reserved from the start: one row. */
+  .plate-slot {
+    min-height: 42px;
   }
 
   .ident {
@@ -495,9 +870,16 @@
     font-size: var(--text-sm);
   }
 
-  @media (max-width: 640px) {
-    .slots {
-      grid-template-columns: minmax(0, 1fr);
-    }
+  .tip-line {
+    font-size: var(--text-sm);
+  }
+
+  .tip-line.base {
+    font-weight: 600;
+  }
+
+  .tip-line.sub {
+    margin-top: 2px;
+    color: var(--color-text-dim);
   }
 </style>

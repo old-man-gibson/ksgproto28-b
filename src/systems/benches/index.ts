@@ -181,6 +181,10 @@ export interface BenchJobView {
   done: number;
   remaining: number | null;
   batch: number;
+  /** The layout the run works: a bench panel opens with it (old `startingLayout`, UI port U7). */
+  placement: Placement;
+  /** A timed bench's cook length; null on the others. */
+  duration: number | null;
 }
 
 export interface BenchesView {
@@ -267,6 +271,8 @@ const benches = defineSystem<BenchesState, BenchesView>({
             done: job.done,
             remaining: job.remaining,
             batch: job.batch,
+            placement: JSON.parse(JSON.stringify(job.placement)) as Placement,
+            duration: job.duration ?? null,
           }
         : null,
     };

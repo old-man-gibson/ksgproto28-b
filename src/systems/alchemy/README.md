@@ -356,3 +356,5 @@ consumable cases, the study card, the salve, food), the bench case of
 - Not ported: the old strip of brewed flasks under the bench ("Brewed
   flasks. Use them from the Satchel on the Equipment tab."): the Satchel is
   in this panel.
+- The panel opens with the run underway at the Alembic, else the layout
+  last left there (old `startingLayout`); only open steps carry over.

@@ -264,3 +264,55 @@ cases of `conditionResist`, the food case of `consumables`.
   spend, roll and lines.
 - The Kitchen panel mounts `facet/CloneBenchButton.svelte` ("Send a clone"),
   shown only while the held ability has clones.
+
+## UI port U7
+
+- `KitchenPanel.svelte` is the cooking half of the old
+  `ui/panels/BenchPanel.svelte` and the bench window's title (old
+  `ui/panels/LocationPanel.svelte`): a tab per bench at the spot (the old
+  opened each bench as its own window), the bench's icon and name with the
+  skill level of the old bench button, "📒 Cook's Book" at every bench of
+  the cooking skill, the bench's text; "Recipes known" with each recipe
+  card's combination; the stove's "Cook for" lengths. The stove draws its
+  slots on the heat track (`HeatTrack.svelte`, old `ui/lib/HeatTrack.svelte`:
+  the axis, a row per timed slot with its entry, bar and tail, the locked
+  rows' "opens at Cooking n", a cook-time row per readable heat window with
+  the windows, the mark and the dish, the outside-time row with the legend,
+  the hint line). The other benches draw their stations around the slab,
+  each station in its own place of the grid, and the old "🔒 <slot> at
+  Cooking n" line. A slot's click opens its picker; its card (old
+  `describePiece`: the grade, the heat, cookware, the cut's evenness, the
+  favoured cut, the tags, "Already edible on its own"; an empty slot's
+  "Required · select to fill" and its entry on the stove) opens from the ⓘ
+  beside it.
+- The well: a dish bench's is one line with no picker open (the stove's:
+  none, the track's hint says it) and its full height with one, as the old;
+  the cutting board's is always its full height. The picker lists what the
+  slot accepts, best grade first, or the techniques open at the level, with
+  "Nothing you own belongs here.".
+- The dish (its grade's tint), `GradeLedger.svelte` (U0's port, mounted
+  here; `foodLines` is `src/ui/foodLines.ts`, the old `foodLines` and
+  `restoreText`; the sell price at the stats view's `goldGain`); the run
+  ("⏳ s", the count, "×n per pass", ⏹ Stop); Cook, and the batch buttons at
+  the cutting board only (the old showed them for a bench whose outcome is
+  a cut); the plate card (`PlateCard.svelte`, old `ui/lib/PlateCard.svelte`)
+  in a reserved slot under the buttons: the slice's last cook at this bench,
+  once a cook is heard (`cooking/cooked`, `onGameEvent`) since the layout
+  last changed, with the count of cooks of this layout; gone when the panel
+  closes, as the old card when the window closed.
+- `CookBook.svelte` (old `ui/lib/CookBook.svelte`): the Book as a window
+  opened from the bench's title, over `bookView.ts`. Away from a cooking
+  bench the button is off ("🔒 📒 Cook's Book at a cooking bench"): the old
+  opened the Book from a bench window only.
+- A bench opens with the run underway there, else the layout last left at
+  it (old `startingLayout`), read once while the panel lives; only open
+  slots carry over, and a cook length only if the bench offers it. The
+  benches view's job carries the run's `placement` and `duration` for it.
+- Removed with the old: the table of the Book under the bench, the "Last
+  cooked" line, the heat lines and the outcome's text in the preview, and
+  the closing line about Provisions; none was in the old bench.
+- Same as the old build, noted: the option line of a seasoning, a garnish,
+  a glaze and a sweetening (an adornment slot) reads "inert", as the old
+  picker read every adornment as a rune's.
+- `tierColour` names `--color-text-dim` (it named the old base theme's
+  `--text-dim`, which no stylesheet here defines; found in U0).
