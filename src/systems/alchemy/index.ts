@@ -346,7 +346,7 @@ export interface FlaskGroupView {
   desc: string;
   grade: string;
   color: string;
-  /** Effects as "Label: fact" lines. */
+  /** The card's effect lines, as the old Satchel's card wrote them ("💥 12 fire", "💚 restores 30 hp"). */
   lines: string[];
   /** Null when it may be used now, else the reason. */
   blocked: string | null;
@@ -369,14 +369,18 @@ export interface AlchemyView {
   job: { progress: number; secondsLeft: number; done: number; remaining: number | null } | null;
 }
 
-function effectLines(spec: BrewSpec): string[] {
+/**
+ * A flask's effects as the old Satchel's card wrote them (old
+ * `panels/EquipmentPanel.svelte`, UI port U7). The restore line names the pool
+ * by its id, as the old card did.
+ */
+export function effectLines(spec: BrewSpec): string[] {
   const lines: string[] = [];
-  for (const s of spec.strikes) lines.push(`Damage: ${Math.round(s.power)} ${s.type}`);
-  for (const r of spec.restore) lines.push(`Restores: ${Math.round(r.amount)} ${RESOURCES[r.resource]?.name ?? r.resource}`);
-  for (const g of spec.grants) lines.push(`Grants: ${STATUSES[g.id]?.name ?? g.id} for ${((g.duration as number) / 10).toFixed(0)}s`);
-  for (const i of spec.inflicts) lines.push(`Inflicts: ${STATUSES[i.id]?.name ?? i.id}`);
-  for (const c of spec.cures) lines.push(`Clears: ${c}`);
-  if (spec.blows !== undefined) lines.push(`Blows: ${spec.blows}`);
+  for (const s of spec.strikes) lines.push(`💥 ${Math.round(s.power)} ${s.type}`);
+  for (const r of spec.restore) lines.push(`💚 restores ${Math.round(r.amount)} ${r.resource}`);
+  for (const g of spec.grants) lines.push(`✨ ${STATUSES[g.id]?.name ?? g.id} for ${((g.duration as number) / 10).toFixed(0)}s`);
+  for (const i of spec.inflicts) lines.push(`☠️ inflicts ${STATUSES[i.id]?.name ?? i.id}`);
+  for (const c of spec.cures) lines.push(`🩹 clears ${c}`);
   return lines;
 }
 

@@ -323,3 +323,36 @@ consumable cases, the study card, the salve, food), the bench case of
   spend, roll and lines.
 - The Alchemy panel mounts `facet/CloneBenchButton.svelte` ("Send a clone"),
   shown only while the held ability has clones.
+
+## UI port U7
+
+- `AlchemyPanel.svelte` is the old Alembic window (the ordered bench of
+  `ui/panels/BenchPanel.svelte`) and the old Satchel
+  (`ui/panels/EquipmentPanel.svelte`). The head: the bench's icon and name,
+  the skill level of the old bench button ("Alchemy · Lv n") and the
+  bench's text. The strip draws six fixed steps, arrows between them; an
+  open step is a cell (the reagent, its grade badge, the held count, red
+  when the layout needs more than is held) with "#n" or its name under it
+  and the ◀ ▶ nudge; a step not open is a locked box, and the old line
+  "🔒 <step> at Alchemy <n>" names the next. A step's card (what the reagent
+  is and what it did at this step, or "Required · select to fill") opens
+  from the ⓘ under it: the step's own click opens the picker. The well
+  holds the picker (the step, clear, ✕; every held reagent, best grade
+  first, "<grade> · n held · ×m strength"; "Nothing you own belongs here.")
+  or the reading. The preview: the brew, its form and verb, "known
+  formula", Volatility and Potency, the old effect lines (💥 💚 ✨ ☠️ 🩹),
+  "No effect. See “Not used by” below.", "Worth about n gold", the
+  summary. The run: "⏳ s", the count unless it is a single brew, "×n per
+  pass" (the benches view's job), ⏹ Stop. The Satchel: the old intro with
+  "· ready in s", the oil line, one row per flask group with its use
+  button; the flask's card (steps, form, effect lines, "🔒 <reason>")
+  opens from its name.
+- The view's flask `lines` are the old Satchel card's (`effectLines`,
+  exported): "💥 12 fire", "💚 restores 30 hp" (the pool's id, as the old
+  card printed it), "✨ <status> for 30s", "☠️ inflicts <status>",
+  "🩹 clears <tag>".
+- Content: the Alembic's `desc` and the brew outcome's `desc` (old
+  `text/disciplines.text.ts`), which the port of step 3 left out.
+- Not ported: the old strip of brewed flasks under the bench ("Brewed
+  flasks. Use them from the Satchel on the Equipment tab."): the Satchel is
+  in this panel.

@@ -92,9 +92,11 @@
         ],
         "result": {
           "kind": "brewed"
-        }
+        },
+        "desc": "The brew the reagent sequence resolves to."
       }
-    ]
+    ],
+    "desc": "Alembic. Takes two to six reagents in order (steps three to six unlock at Alchemy 5, 12, 22 and 35). Start with a base (water, oil or spirit): it sets the form. The list under the strip says what each step did. Brew time is fixed regardless of skill."
   },
   {
     "id": "cooking",
