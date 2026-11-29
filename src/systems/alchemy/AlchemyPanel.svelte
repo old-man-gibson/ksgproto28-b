@@ -359,7 +359,8 @@
               {/snippet}
             </Tip>
           </span>
-          <Button disabled={f.blocked !== null} title={f.blocked ?? undefined} onclick={() => send(useFlask({ index: f.index }))}>{f.verb}</Button>
+          <!-- One width for every verb: a used flask moves the rows up, and no row's box may change with it. -->
+          <button type="button" class="use" disabled={f.blocked !== null} title={f.blocked ?? undefined} onclick={() => send(useFlask({ index: f.index }))}>{f.verb}</button>
         </li>
       {:else}
         <li class="dim">No flasks. Brew them at an Alembic.</li>
@@ -719,6 +720,25 @@
   .flask-name {
     flex: 1;
     min-width: 0;
+  }
+
+  .use {
+    flex: none;
+    box-sizing: border-box;
+    width: 7rem;
+    min-height: var(--tap);
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    font-family: var(--font-ui);
+    cursor: pointer;
+  }
+
+  .use:disabled {
+    cursor: default;
+    opacity: 0.5;
   }
 
   .ident {

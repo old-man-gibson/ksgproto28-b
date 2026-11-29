@@ -255,6 +255,8 @@
           </div>
           <div class="body">
             <div class="line1">
+              <!-- The name gives way first: the pills, the buttons and the ⚙ keep their room. -->
+              <span class="name-slot">
               <Tip>
                 <span class="name"><span class="nm">{card.icon} {card.name}</span>{#if tuned(trigger)}<span class="tuned" title="You have set conditions on this"> ⚡</span>{/if}</span>
                 {#snippet tip()}
@@ -293,6 +295,7 @@
                   {/if}
                 {/snippet}
               </Tip>
+              </span>
               {#if card.tech}
                 {@render pills(card.tech)}
                 {#if mart.unlocked}
@@ -317,14 +320,14 @@
                   onclick={() => send(castUtility({ uid: card.spell!.uid }))}>{card.spell.utilityWait > 0 ? '⏳' : '✨'}</button
                 >
               {/if}
-              <!-- When this card fires: its own control, since a click on the name opens its details. -->
-              <button type="button" class="tiny cog" aria-label="Configure {card.name}" title="When should this fire?" onclick={() => (configId = card.id)}>⚙</button>
             </div>
             <div class="line2 small">
               <span class="mark dim">{card.mark}{card.cost ? ` ${card.cost}` : ''}</span>
               <span class="when dim" class:primed={status?.kind === 'primed'}>
                 {card.blocked && !off ? card.blocked : whenText(status, cd, off, card.cooldown, undefined, posIcon)}
               </span>
+              <!-- When this card fires: its own control, since a click on the name opens its details. -->
+              <button type="button" class="cog" aria-label="Configure {card.name}" title="When should this fire?" onclick={() => (configId = card.id)}>⚙</button>
             </div>
           </div>
         </li>
@@ -460,9 +463,22 @@
     opacity: 0.4;
   }
 
-  /* The config control sits at the far end of the card's first line. */
-  .tiny.cog {
-    margin-left: auto;
+  /* The config control: a glyph at the end of the second line, one line high. */
+  .cog {
+    flex: none;
+    height: 1.3em;
+    padding: 0 2px;
+    border: none;
+    background: none;
+    color: var(--color-text-dim);
+    font: inherit;
+    line-height: 1.3em;
+    cursor: pointer;
+  }
+
+  .cog:hover,
+  .cog:focus-visible {
+    color: var(--color-accent);
   }
 
   .tiny.on {
@@ -482,6 +498,13 @@
     align-items: center;
     gap: var(--space-2);
     min-width: 0;
+  }
+
+  .name-slot {
+    display: flex;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
   }
 
   .name {
@@ -521,6 +544,7 @@
   }
 
   .when {
+    margin-left: auto;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
