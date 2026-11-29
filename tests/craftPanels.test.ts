@@ -13,8 +13,10 @@ import { forgetLayouts, rememberLayout, startBench, type Placement } from '../sr
 import { bookFromView } from '../src/systems/cooking';
 import CookBook from '../src/systems/cooking/CookBook.svelte';
 import KitchenPanel from '../src/systems/cooking/KitchenPanel.svelte';
+import ChromosomePanel from '../src/systems/mutagens/ChromosomePanel.svelte';
+import { placeMutagen } from '../src/systems/mutagens';
 import type { QualityTier } from '../src/systems/materials';
-import { makeGame, patch } from './helpers';
+import { makeGame, patch, slice } from './helpers';
 
 const page = vi.hoisted(() => ({ kernel: null as Kernel | null }));
 
@@ -235,5 +237,66 @@ describe("the Cook's Book (old lib/CookBook.svelte)", () => {
     for (const bench of ['Cooking Stove', 'Open Grill', 'Clay Oven', 'Cold Counter']) expect(body).toContain(bench);
     // A dish whose card is unread and that was never made is a blank row.
     expect(body).toContain('aria-label="Not yet made"');
+  });
+});
+
+describe('the Chromosome board (old ChromosomePanel) and the culture bench', () => {
+  it('a bare body: the head, the capacity, the legend, the four arms in the old order, the bench away', () => {
+    page.kernel = makeGame({ seed: 7 });
+    const body = render(ChromosomePanel).body;
+    expect(body).toContain('No main gene is slotted. Mutagens still route into this body.');
+    expect(body).toMatch(/\d+\.\d \/ \d+\.\d capacity · gene \d+\.\d · mutagens \d+\.\d · cuts \d+\.\d/);
+    expect(body).toContain('Select a socket to fill it, the centromere for a gene, a connection to establish · cut · restore.');
+    const arms = ['✨ Special', '⚡ Active', '⚔️ Attacks', '🛡️ Defenses'].map((a) => body.indexOf(`>${a}</b>`));
+    expect(arms.every((i) => i > 0)).toBe(true);
+    expect([...arms].sort((x, y) => x - y)).toEqual(arms);
+    expect(body).toContain('Nothing reaches this arm — no filled socket has a live path to its door.');
+    expect(body).toContain('🧫 Culture Bench');
+    expect(body).toContain('Stands at');
+  });
+
+  it("Vashkāra: the body's own capabilities as chips, and the volley's card lines", () => {
+    const g = makeGame({ seed: 7 });
+    patch(g, (s) => {
+      s.mutagens.chromosome.main = { id: 'asurendra_vashkara', quality: 'c' };
+    });
+    page.kernel = g;
+    const body = render(ChromosomePanel).body;
+    expect(body).toContain('🤚 4 extra arms');
+    expect(body).toContain('🌀 6 weapon slots attack by telekinesis instead of a hand');
+    expect(body).not.toContain('· nothing reads this yet</span>');
+    expect(body).toContain('⟳ every');
+    expect(body).toContain('Your telekinetic weapons make');
+    expect(body).toContain('No damage of its own: each strike is a normal hit from that weapon');
+    expect(body).toContain('Fires from your combat rotation like any other active');
+  });
+
+  it('a routed mutagen: the route, its weight and what the arm delivers', () => {
+    const g = makeGame({ seed: 7 });
+    patch(g, (s) => {
+      s.materials.stock.chill = { c: 2 };
+    });
+    // A new game opens the system with its starting kit (d and g to the centromere).
+    expect(slice<{ unlocked: boolean }>(g, 'mutagens').unlocked).toBe(true);
+    expect(g.dispatch(placeMutagen({ socket: 'd', id: 'chill', quality: 'c' })).ok).toBe(true);
+    page.kernel = g;
+    const body = render(ChromosomePanel).body;
+    expect(body).toContain('Delivers');
+    expect(body).toMatch(/1 route · ×\d\.\d\d/);
+    expect(body).toContain('aria-label="socket d, Chill Mutation"');
+    expect(body).toMatch(/Cold Res(istance|\.)?/);
+  });
+
+  it('at the Vivarium: the bench, its slot, the hint and the verb', () => {
+    const g = makeGame({ seed: 7 });
+    patch(g, (s) => {
+      s.world.spot = 'the_vivarium';
+    });
+    page.kernel = g;
+    const body = render(ChromosomePanel).body;
+    expect(body).toContain('Culture Bench. Takes two copies of one gene or mutagen');
+    expect(body).toContain('Put a gene or a mutagen on the bench.');
+    expect(body).toContain('🧫 Refine');
+    expect(body).not.toContain('Refine all');
   });
 });

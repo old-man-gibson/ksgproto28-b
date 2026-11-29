@@ -83,6 +83,7 @@ import {
   placeMutagen,
   powerRank,
   priceGeneAbility,
+  pricesABlow,
   QUALITY_APPROACH,
   reaching,
   refineCost,
@@ -114,6 +115,8 @@ import { applyStatus } from '../src/systems/statuses';
 import { combatOf, feedOf, hardenFoes, huntingGame, patchFight, SITES, spawn, stage } from './combatHelpers';
 import { ask, equip, giveItem, makeGame, patch, reads, run, setMods, slice } from './helpers';
 import oldGenerated from './mutagensGenerated.json';
+import { fmt } from '../src/systems/items';
+import { describeGrant, geneAbilityLanded, geneAbilityLines, geneArmNotes, mutagenLines, type GeneReads } from '../src/ui/geneLines';
 
 const fresh = (seed = 1) => makeGame({ seed });
 const mut = (g: Kernel) => slice<MutagensState>(g, 'mutagens');
@@ -1592,7 +1595,91 @@ describe('Nirākṣa who Swallowed His Eyes', () => {
 });
 
 describe('what a gene ability says about itself', () => {
-  it.todo('the ability card lines of old ui/lib/format (geneAbilityLines, geneAbilityLanded): the card text is panel code here');
+  // The card lines of old `ui/lib/format.ts`, ported to `src/ui/geneLines.ts` (UI port U7).
+  function wearing(id: string, quality: QualityTier = 's'): { chromo: Chromosome; r: GeneReads; g: Kernel } {
+    const g = fresh();
+    patch(g, (s) => {
+      s.mutagens.chromosome.main = { id, quality };
+    });
+    const view = g.view().systems.mutagens as { stats: Record<string, number>; attrs: Record<string, number>; attrValues: Record<string, number> };
+    const r: GeneReads = { stats: view.stats, formulaAttr: (a) => view.attrs[a] ?? 0, attrValue: (a) => view.attrValues[a] ?? 0 };
+    return { chromo: chromosomeOf(g) as Chromosome, r, g };
+  }
+  const lines = (w: { chromo: Chromosome; r: GeneReads }) => geneAbilityLines(w.chromo, w.r).join('\n');
+
+  it('never prices a blow an ability does not have', () => {
+    const w = wearing('asurendra_vashkara');
+    // "0 bludgeoning damage": a zero from a price with no terms, a type from a fallback.
+    expect(geneAbilityLanded(w.chromo, w.r)).toBeNull();
+    expect(lines(w)).not.toMatch(/\d\S* \w+ damage/);
+    expect(lines(w)).not.toMatch(/bludgeoning/);
+  });
+
+  it('says what the volley does instead', () => {
+    const said = lines(wearing('asurendra_vashkara'));
+    expect(said).toMatch(/telekinetic weapons/i);
+    expect(said).toMatch(/\d+ strikes/);
+    expect(said).toMatch(/No damage of its own/i);
+  });
+
+  it('quotes the wind-up at what actually arrives', () => {
+    const w = wearing('asurendra_niraksha');
+    const spec = MAIN_GENES.asurendra_niraksha.ability!.spec;
+    const bare = priceGeneAbility(spec, w.r.stats as never, 'x', { attr: w.r.formulaAttr }).damage;
+    // A wind-up lands certain: the figure is the bare one times crit damage.
+    expect(geneAbilityLanded(w.chromo, w.r)).toBeCloseTo(bare * Math.max(1, w.r.stats.critDamage));
+  });
+  // The old case also read "when it lands" and "Wind-up: the hit lands": the wind-up is left behind
+  // (the Nirākṣa todo above), so the card says it waits.
+  it('says the wind-up waits while its rule is not ported', () => {
+    expect(lines(wearing('asurendra_niraksha'))).toBe('This gene ability (a wind-up) waits for a later port.');
+  });
+
+  it('names the ward a zero-damage blow is actually for', () => {
+    expect(lines(wearing('asurendra_kritavya'))).toMatch(/Puts Refutation on you for/);
+  });
+
+  it('a priced blow reads its working in the order it is worked out', () => {
+    const w = wearing('troll');
+    const spec = MAIN_GENES.troll.ability!.spec;
+    const said = geneAbilityLines(w.chromo, w.r);
+    if (!pricesABlow(spec)) return;
+    const landed = geneAbilityLanded(w.chromo, w.r)!;
+    expect(said[0]).toMatch(new RegExp(`^${fmt(landed).replace('.', '\\.')} \\w+ damage`));
+  });
+
+  it('a capability in words, and whether anything reads it where it landed', () => {
+    expect(describeGrant('arms:+4')).toEqual({ text: '🤚 4 extra arms', live: true });
+    expect(describeGrant('arms:+1').text).toBe('🤚 1 extra arm');
+    expect(describeGrant('telekinetic:6').text).toMatch(/^🌀 6 weapon slots attack by telekinesis instead of a hand/);
+    expect(describeGrant('onehand:*').text).toBe('🤏 any two-hander in one hand');
+    expect(describeGrant('ignores_dodge', 'attacks')).toEqual({
+      text: '✦ the hit cannot be dodged (Active arm: the ability; Attacks arm: your attacks)',
+      live: true,
+    });
+    expect(describeGrant('ignores_dodge', 'defenses').live).toBe(false);
+    expect(describeGrant('unknown_thing').text).toBe('✦ unknown thing');
+  });
+
+  it("Vashkāra's own grants are chips with the old words", () => {
+    const w = wearing('asurendra_vashkara');
+    const texts = [...bearerGrants(w.chromo)].map((g) => describeGrant(g).text);
+    expect(texts).toContain('🤚 4 extra arms');
+    expect(texts.some((t) => t.startsWith('🌀 6 weapon slots attack by telekinesis'))).toBe(true);
+  });
+
+  it("a gene's description splits back into its arms", () => {
+    const notes = geneArmNotes('A body. Special: one. Active: two  words. Attacks: three.');
+    expect(notes).toEqual({ rest: 'A body.', arms: { special: 'one.', active: 'two words.', attacks: 'three.' } });
+  });
+
+  it("a mutagen's lines come off its effect and its transform", () => {
+    for (const def of Object.values(MUTATIONS)) {
+      const said = mutagenLines(def);
+      expect(said.length, def.id).toBeGreaterThan(0);
+      if (def.transform?.mult !== undefined) expect(said.join('\n')).toContain(`×${def.transform.mult.toFixed(2)} magnitude`);
+    }
+  });
 
   it('keeps a deliberate zero in the working rather than dropping it', () => {
     const spec = MAIN_GENES.asurendra_kritavya.ability!.spec;

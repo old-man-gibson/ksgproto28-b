@@ -276,3 +276,49 @@ pairing, skip settling; `setSkipSettling` remains for tests).
   conferred conditions, the fast, tongues, refuting, the ability card text
   (U7).
 
+
+## UI port U7: the Chromosome board
+
+- `ChromosomePanel.svelte` is the old `ui/panels/ChromosomePanel.svelte` and
+  the refining bench of the old `ui/panels/BenchPanel.svelte`. The head: the
+  body's icon (dim when bare), name and grade, the coefficient and ceiling
+  line or "No main gene is slotted…"; the gene's unlabelled prose (each arm's
+  sentence is on that arm's card); "🧬 A nuclease rewrote you: …"; the size
+  chip (its card: "Size decides what counts as smaller than you.") and the
+  capability chips of `bearerGrants`, each in the old words of
+  `describeGrant` ("🤚 4 extra arms", "🌀 6 weapon slots attack by
+  telekinesis…") with " · nothing reads this yet" when `liveGrants` does not
+  hold it; the ability block ("⟳ every", the old card lines, the rotation
+  line, "🧬 Your graph rewrote it: …", the "Priced off" or "Amplified by"
+  sentence); the capacity bar and its line, the over-budget line.
+- The diagram: each connection is the cycle control of the old (establish,
+  cut, restore), its width by its length; the four doors' glyphs on their
+  discs; a socket's mutagen icon and its letter on a badge; the centromere
+  with the body's icon; the legend; "🧵 n histones ·" with a button per
+  unpaid connection and its cost.
+- The side column: the picker (the centromere's or a socket's; "↩ Own
+  sequence" or "✕ Empty it", Close; the settling or biomatter line; one row
+  per kind held with its grade chips, each chip's title its grade, count and
+  biomatter; the row's card, from its ⓘ, says what the thing does); one card
+  per arm in the old order (Special, Active, Attacks, Defenses): the route
+  count and weight (its card), the gene's sentence for the arm, "The body
+  itself" and "Delivers" with "→ <what it comes to now>" for a `fromStat`
+  modifier, the live grants and types, "also arriving: … — carried
+  faithfully, read by nothing …", the routes (path, amp, half, capped,
+  weight, what each delivers; a click lights the path on the diagram and
+  opens the route's card, its light follows the card), "Nothing reaches
+  this arm…"; the stranded line.
+- The culture bench under the board: the bench's name and text, the subject
+  slot on its slab (a click opens the picker in a well of one height), the
+  ladder preview (grade to grade, 🧬 held/2 and 🩸 cost, red when short; its
+  card the old lines), "Nothing refines past Divine.", "Put a gene or a
+  mutagen on the bench.", the run line, 🧫 Refine, Clear, Send a clone. Away
+  from it: the spots that have one. "Refine all" is gone (the old bench had
+  no batch buttons: its outcomes are not cuts).
+- `src/ui/geneLines.ts`: the old `describeGrant`, `mutagenLines`,
+  `geneArmNotes`, `modEffective`, `geneAbilityLanded` and
+  `geneAbilityLines`. A wind-up and a buff gene ability say they wait for a
+  later port (their combat rules are not ported; no content reaches them).
+- The view publishes `attrValues` (`attrValue` of each attribute): the old
+  card line printed an attribute-priced ability's attribute at that value.
+- `Tip.svelte` takes `ontoggle`: the route's light follows its card.

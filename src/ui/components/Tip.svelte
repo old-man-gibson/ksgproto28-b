@@ -40,9 +40,11 @@
      * ported (docs/UI.md D3).
      */
     touchOnly?: boolean;
+    /** Told when the card opens or closes (the Chromosome panel lights a route while its card is open). */
+    ontoggle?: (open: boolean) => void;
   }
 
-  let { children, tip, block = false, touchOnly = false }: Props = $props();
+  let { children, tip, block = false, touchOnly = false, ontoggle }: Props = $props();
 
   const uid = $props.id();
   const cardId = `${uid}-tip`;
@@ -63,9 +65,11 @@
     current.close = hide;
     placed = false;
     open = true;
+    ontoggle?.(true);
   }
 
   function hide(): void {
+    if (open) ontoggle?.(false);
     open = false;
     if (current.close === hide) current.close = null;
   }
