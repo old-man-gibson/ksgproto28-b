@@ -31,7 +31,7 @@ import { rollMercyChance } from '../mercy';
 import { monsterTagSet } from '../monsters';
 import { grantDiscoveryXp, grantSkillXp, skillLevel } from '../skills';
 import skills from '../skills';
-import { attrValue, contentMod, formulaAttr, statBlockOf, type StatMod } from '../stats';
+import { contentMod, formulaAttr, statBlockOf, type StatMod } from '../stats';
 import statuses, { heldOf } from '../statuses';
 import world, { SPOTS } from '../world';
 import {
@@ -531,8 +531,6 @@ export interface MutagensView {
   stats: Readonly<Record<string, number>>;
   /** Attributes as the formulas read them, for an attribute-priced ability. */
   attrs: Record<string, number>;
-  /** Attributes at their real value (`attrValue`), as the old ability card printed them (UI port U7). */
-  attrValues: Record<string, number>;
 }
 
 const system: SystemDef<MutagensState, MutagensView> = defineSystem<MutagensState, MutagensView>({
@@ -701,7 +699,6 @@ const system: SystemDef<MutagensState, MutagensView> = defineSystem<MutagensStat
       craftSpeed: stats.craftSpeed,
       stats: { ...stats },
       attrs: Object.fromEntries((['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map((a) => [a, formulaAttr(ctx, a)])),
-      attrValues: Object.fromEntries((['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map((a) => [a, attrValue(ctx, a)])),
     };
   },
 });

@@ -86,7 +86,6 @@
   const geneReads = $derived<GeneReads>({
     stats: view.stats,
     formulaAttr: (a: AttributeId) => view.attrs[a] ?? 0,
-    attrValue: (a: AttributeId) => view.attrValues[a] ?? 0,
   });
 
   /** What is open for picking: a socket, the centromere, or nothing. */

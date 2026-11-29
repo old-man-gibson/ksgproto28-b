@@ -143,10 +143,12 @@ export function modEffective(stats: Readonly<Record<string, number>>, mod: Conte
 /** What the gene card reads besides the chromosome: the stat block and the attributes. */
 export interface GeneReads {
   stats: Readonly<Record<string, number>>;
-  /** An attribute as the formulas read it, for the price (`formulaAttr`). */
+  /**
+   * An attribute as the formulas read it (`formulaAttr`): the price reads it, and the line prints it.
+   * The old line printed the real value (`attrValue`); the two differ only while an attribute
+   * ceiling holds the attribute, and the one gene priced off an attribute (Tarunavak) is left behind.
+   */
   formulaAttr: (attr: AttributeId) => number;
-  /** An attribute at its real value, as the old line printed it (`attrValue`). */
-  attrValue: (attr: AttributeId) => number;
 }
 
 /**
@@ -189,7 +191,7 @@ export function geneAbilityLines(chromo: Chromosome, r: GeneReads): string[] {
   if (spec.power !== undefined) {
     const rate = spec.power === 1 ? '' : `${pct(spec.power)} of `;
     if (spec.fromStat !== undefined) base.push(`${rate}your ${STAT_NAMES[spec.fromStat as StatKey]} (${fmt(stats[spec.fromStat as StatKey])})`);
-    else if (spec.fromAttr !== undefined) base.push(`${rate}your ${attrName(spec.fromAttr)} (${fmt(r.attrValue(spec.fromAttr))})`);
+    else if (spec.fromAttr !== undefined) base.push(`${rate}your ${attrName(spec.fromAttr)} (${fmt(r.formulaAttr(spec.fromAttr))})`);
   }
   const mults: string[] = [];
   if (spec.scalesWithSpeed) mults.push(`×${(stats.speed / BASE_SPEED).toFixed(2)} for Speed (${fmt(stats.speed)})`);

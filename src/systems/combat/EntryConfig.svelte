@@ -66,7 +66,6 @@
   const geneReads = $derived<GeneReads>({
     stats: genes.stats,
     formulaAttr: (a: AttributeId) => genes.attrs[a] ?? 0,
-    attrValue: (a: AttributeId) => genes.attrValues[a] ?? 0,
   });
 
   const trigger = $derived(fight.triggers[id]);

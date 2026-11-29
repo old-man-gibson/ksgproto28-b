@@ -319,6 +319,10 @@ pairing, skip settling; `setSkipSettling` remains for tests).
   `geneArmNotes`, `modEffective`, `geneAbilityLanded` and
   `geneAbilityLines`. A wind-up and a buff gene ability say they wait for a
   later port (their combat rules are not ported; no content reaches them).
-- The view publishes `attrValues` (`attrValue` of each attribute): the old
-  card line printed an attribute-priced ability's attribute at that value.
+- The card line prints an attribute-priced ability's attribute at the value
+  the price reads (`formulaAttr`, the view's `attrs`); the old line printed
+  its real value (`attrValue`). They differ only while an attribute ceiling
+  holds the attribute, and the one gene priced off an attribute (Tarunavak)
+  is left behind. A view field for the real value cost every view about
+  5 microseconds.
 - `Tip.svelte` takes `ontoggle`: the route's light follows its card.

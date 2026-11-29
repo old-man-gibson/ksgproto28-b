@@ -1601,8 +1601,8 @@ describe('what a gene ability says about itself', () => {
     patch(g, (s) => {
       s.mutagens.chromosome.main = { id, quality };
     });
-    const view = g.view().systems.mutagens as { stats: Record<string, number>; attrs: Record<string, number>; attrValues: Record<string, number> };
-    const r: GeneReads = { stats: view.stats, formulaAttr: (a) => view.attrs[a] ?? 0, attrValue: (a) => view.attrValues[a] ?? 0 };
+    const view = g.view().systems.mutagens as { stats: Record<string, number>; attrs: Record<string, number>; };
+    const r: GeneReads = { stats: view.stats, formulaAttr: (a) => view.attrs[a] ?? 0 };
     return { chromo: chromosomeOf(g) as Chromosome, r, g };
   }
   const lines = (w: { chromo: Chromosome; r: GeneReads }) => geneAbilityLines(w.chromo, w.r).join('\n');

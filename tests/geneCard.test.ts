@@ -56,8 +56,8 @@ describe("the body's tool on its Active Skills card", () => {
   it('a priced blow reads its working and costs what it lands for', () => {
     const g = wearing('troll');
     page.kernel = g;
-    const view = g.view().systems.mutagens as { stats: Record<string, number>; attrs: Record<string, number>; attrValues: Record<string, number>; state: { chromosome: Chromosome } };
-    const r: GeneReads = { stats: view.stats, formulaAttr: (a) => view.attrs[a] ?? 0, attrValue: (a) => view.attrValues[a] ?? 0 };
+    const view = g.view().systems.mutagens as { stats: Record<string, number>; attrs: Record<string, number>; state: { chromosome: Chromosome } };
+    const r: GeneReads = { stats: view.stats, formulaAttr: (a) => view.attrs[a] ?? 0 };
     const landed = geneAbilityLanded(view.state.chromosome, r);
     const body = render(ActiveSkills).body;
     expect(landed).not.toBeNull();
