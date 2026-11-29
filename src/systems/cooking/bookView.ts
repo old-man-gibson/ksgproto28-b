@@ -28,9 +28,13 @@ export function bookFromView(book: {
   return { counters: { counts: { ...book.counters } }, carried: book.carried, rank: book.rank };
 }
 
-/** A grade as a CSS colour. Refuse's own colour is near-black and vanishes on the well. */
+/**
+ * A grade as a CSS colour. Refuse's own colour is near-black and vanishes on
+ * the well. The old build's `--text-dim` is `--color-text-dim` here (UI port
+ * U7; U0 found the old name, which no stylesheet defines).
+ */
 export function tierColour(tier: QualityTier): string {
-  return tier === 'f' ? 'var(--text-dim)' : QUALITY_TIERS[tier].color;
+  return tier === 'f' ? 'var(--color-text-dim)' : QUALITY_TIERS[tier].color;
 }
 
 // ---------- The Book ----------

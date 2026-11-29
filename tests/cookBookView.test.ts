@@ -51,7 +51,7 @@ import { QUALITY_ORDER, type MaterialsState, type QualityTier } from '../src/sys
 import { statBlockOf, type StatsView } from '../src/systems/stats';
 import { statTipLines } from '../src/ui/statTips';
 import { logOf } from './combatHelpers';
-import { ask, makeGame, patch, reads, slice } from './helpers';
+import { ask, makeGame, patch, readText, reads, slice } from './helpers';
 import { setCounters } from './worldHelpers';
 
 const STOVE = DISCIPLINES.cooking;
@@ -243,8 +243,16 @@ describe('the grade squares', () => {
   });
 
   it('draws Refuse in a legible colour', () => {
-    expect(tierColour('f')).toBe('var(--text-dim)');
-    expect(tierColour('s')).not.toBe('var(--text-dim)');
+    expect(tierColour('f')).toBe('var(--color-text-dim)');
+    expect(tierColour('s')).not.toBe('var(--color-text-dim)');
+  });
+
+  it('names only tokens the stylesheet defines (UI port U7: U0 found `--text-dim`, the old base name)', () => {
+    const css = readText('src/ui/tokens.css');
+    for (const tier of QUALITY_ORDER) {
+      const token = /^var\((--[a-z0-9-]+)\)$/.exec(tierColour(tier))?.[1];
+      if (token) expect(css, `${tier}: ${token}`).toContain(`${token}:`);
+    }
   });
 });
 
