@@ -16,8 +16,12 @@ import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Command, Kernel } from '../src/kernel';
+import MapCard from '../src/systems/atlas/MapCard.svelte';
+import { DEFAULT_W } from '../src/systems/atlas/geom';
+import type { CombatView } from '../src/systems/combat';
 import CombatPanel from '../src/systems/combat/CombatPanel.svelte';
 import { describeMod, ITEMS } from '../src/systems/items';
+import { panels } from '../src/systems/panels';
 import QuestsPanel from '../src/systems/quests/QuestsPanel.svelte';
 import StationsRow from '../src/systems/stations/StationsRow.svelte';
 import { STYLES } from '../src/systems/styles';
@@ -29,6 +33,7 @@ import {
   skipTutorial,
   TUTORIAL_EXIT,
   TUTORIAL_STEP_LIST,
+  tutorialScreen,
   type TutorialView,
 } from '../src/systems/tutorial';
 import LocationPanel from '../src/systems/world/LocationPanel.svelte';
@@ -40,7 +45,7 @@ import { scrollTarget } from '../src/ui/reveal';
 import { UNREAD_TIME, type SkyReading } from '../src/ui/sky';
 import Ticker from '../src/ui/Ticker.svelte';
 import { makeGame } from './helpers';
-import { counterOf, hop } from './worldHelpers';
+import { counterOf, hop, patchWorld } from './worldHelpers';
 
 const page = vi.hoisted(() => ({ kernel: null as Kernel | null }));
 
@@ -348,6 +353,85 @@ describe('the Quests panel’s Guide', () => {
     expect(text(part(html, 'quests-guide', 'button'))).toBe('▸ 📘 Guide — the floor 0 tutorial, step by step');
     expect(html).not.toContain('aria-label="Guide"');
     expect(readFileSync('src/systems/tutorial/content/tutorial_text.json', 'utf8')).toContain('on the Quests tab under Guide');
+  });
+});
+
+describe('the old screen cases (old nav.test.ts, old mapcard.test.ts)', () => {
+  it('lists exactly the step’s panels at every step, and the list never draws before the rail', () => {
+    // The old case read `visibleNav` against `tutorialScreen(s).tabs`; here the shell's list from the real panels.
+    const k = atStep('arm', 21);
+    let checked = 0;
+    const check = () => {
+      const step = tutorialView(k).step;
+      if (!step) return;
+      const here = k.view().systems.world as WorldView;
+      const screen = tutorialScreen(step.id, { spot: here.spot.id, activity: here.activity?.id ?? null, inFight: (k.view().systems.combat as CombatView).inFight })!;
+      const listed = onlyPanels(navSections(panels, k.view().systems), screen.panels);
+      checked++;
+      expect(new Set(listed.flatMap((s) => s.panels.map((p) => p.systemId))), step.id).toEqual(new Set(screen.panels));
+      // The navigation draws with the second panel, and that panel arrives with the left rail.
+      if (navListShown(listed)) expect(screen.rail, step.id).toBe(true);
+    };
+    check();
+    k.dispatch(chooseWeapon({ weapon: 'sword', shield: true }));
+    k.dispatch(chooseStance({ style: 'neutral' }));
+    check();
+    hop(k, 'f0_cellblock');
+    walk(k);
+    check();
+    k.dispatch(selectActivity({ activity: 'hunt' }));
+    check();
+    winOneFight(k, 'f0_cellblock');
+    check();
+    hop(k, 'f0_field');
+    walk(k);
+    check();
+    k.dispatch(chooseSpell({ word: 'fire' }));
+    check();
+    winOneFight(k, 'f0_field');
+    check();
+    hop(k, 'f0_gate');
+    walk(k);
+    check();
+    expect(checked).toBe(9);
+  });
+
+  it('the exit at the gate stands in the frame, takes a press, and wears the beacon on the last step', () => {
+    atStep('leave');
+    const body = render(MapCard).body;
+    const exit = /<text\b[^>]*aria-label="Travel toward Threshold"[^>]*>/.exec(body)?.[0] ?? '';
+    expect(exit, 'the → Threshold label').not.toBe('');
+    const cls = (/class="([^"]*)"/.exec(exit)?.[1] ?? '').split(/\s+/);
+    for (const c of ['exit', 'tutorial-target', 'beacon-text']) expect(cls, c).toContain(c);
+    expect(exit).toContain('role="button"');
+    expect(exit).toContain('tabindex="0"');
+    // Inside the plan's frame, whichever side of its pin it took.
+    const x = Number(/\sx="([^"]*)"/.exec(exit)?.[1]);
+    expect(x).toBeGreaterThan(0);
+    expect(x).toBeLessThan(DEFAULT_W);
+    expect(body).toMatch(/→ Threshold\s*<\/text>/);
+    // The ▼ above it, and no other element for the scroll to land on.
+    expect(body).toMatch(/<text\b[^>]*class="beacon-arrow/);
+    expect(body.match(/tutorial-target/g)).toHaveLength(1);
+    // The one way to leave is a label, not a pin.
+    expect(body).not.toContain('aria-label="Unexplored place"');
+  });
+
+  it('keeps the exit after the tutorial, without its beacon', () => {
+    const k = atStep('leave');
+    hop(k, TUTORIAL_EXIT);
+    walk(k);
+    expect(tutorialView(k).step).toBeNull();
+    // The road back is one-way: put the player at the gate to look at the floor again.
+    patchWorld(k, (w) => {
+      w.spot = 'f0_gate';
+    });
+    const body = render(MapCard).body;
+    expect(body).not.toContain('tutorial-target');
+    expect(body).not.toContain('beacon-text');
+    const exit = /<text\b[^>]*aria-label="Travel toward Threshold"[^>]*>/.exec(body)?.[0] ?? '';
+    expect(exit).not.toBe('');
+    expect(exit).toMatch(/class="[^"]*\bexit\b/);
   });
 });
 
