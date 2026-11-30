@@ -1,0 +1,253 @@
+/**
+ * Floor 0's screen in the shell and the panels (UI port U8): the old
+ * `ui/lib/tutorialFocus.ts` as `systems/tutorial/focus.ts` (its own cases are
+ * in `tests/tutorial.test.ts`), the old `TutorialCard.svelte`, the map's
+ * beacon, the activity button's glow, the stage as the fight steps' pointer,
+ * and what the screen waits to draw until a step names it (the old
+ * `{#if !screen}` gates of `App.svelte`, `StationsRow.svelte`,
+ * `MapCard.svelte` and `JobStrip showRate`).
+ *
+ * The panels are rendered on the server over a kernel the test builds, as
+ * `tests/desertPanels.test.ts` renders the Location panel: `viewOf` reads its
+ * view and `send` dispatches to it. A new game plays the tutorial through its
+ * commands to the step a case needs.
+ */
+import { render } from 'svelte/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Command, Kernel } from '../src/kernel';
+import CombatPanel from '../src/systems/combat/CombatPanel.svelte';
+import StationsRow from '../src/systems/stations/StationsRow.svelte';
+import {
+  chooseSpell,
+  chooseStance,
+  chooseWeapon,
+  skipTutorial,
+  type TutorialView,
+} from '../src/systems/tutorial';
+import LocationPanel from '../src/systems/world/LocationPanel.svelte';
+import { selectActivity, type WorldView } from '../src/systems/world';
+import Header from '../src/ui/Header.svelte';
+import type { PanelDef } from '../src/ui/panel';
+import { navListShown, navSections, onlyPanels } from '../src/ui/nav';
+import { scrollTarget } from '../src/ui/reveal';
+import { UNREAD_TIME, type SkyReading } from '../src/ui/sky';
+import Ticker from '../src/ui/Ticker.svelte';
+import { makeGame } from './helpers';
+import { counterOf, hop } from './worldHelpers';
+
+const page = vi.hoisted(() => ({ kernel: null as Kernel | null }));
+
+vi.mock('../src/ui/game.svelte', () => ({
+  send: (command: Command) => page.kernel!.dispatch(command),
+  viewOf: (system: { id: string }) => page.kernel!.view().systems[system.id],
+  onGameEvent: () => () => {},
+  stepTicks: () => ({ ok: true, ticks: 0 }),
+  stepToLine: () => ({ ok: true, ticks: 0 }),
+  togglePause: () => {},
+  game: {
+    paused: false,
+    get view() {
+      return page.kernel!.view();
+    },
+  },
+}));
+
+afterEach(() => {
+  page.kernel = null;
+});
+
+const tutorialView = (k: Kernel) => k.view().systems.tutorial as TutorialView;
+
+/** Run the walk under way to its end. */
+function walk(k: Kernel): void {
+  for (let i = 0; i < 10_000 && (k.view().systems.world as WorldView).travel; i++) k.tick();
+}
+
+/** Hunt here until one fight is won. */
+function winOneFight(k: Kernel, spot: string): void {
+  const before = counterOf(k, `fights:${spot}`);
+  k.dispatch(selectActivity({ activity: 'hunt' }));
+  for (let i = 0; i < 20_000 && counterOf(k, `fights:${spot}`) === before; i++) k.tick();
+  k.dispatch(selectActivity({ activity: null }));
+}
+
+/** A new game played through the tutorial's commands until the step shown is `id`. */
+function atStep(id: string, seed = 21): Kernel {
+  const k = makeGame({ seed });
+  page.kernel = k;
+  const plays: Record<string, () => void> = {
+    arm: () => k.dispatch(chooseWeapon({ weapon: 'sword' })),
+    stance: () => k.dispatch(chooseStance({ style: 'balanced' })),
+    cellblock: () => {
+      hop(k, 'f0_cellblock');
+      walk(k);
+    },
+    fight: () => winOneFight(k, 'f0_cellblock'),
+    field: () => {
+      hop(k, 'f0_field');
+      walk(k);
+    },
+    spell: () => k.dispatch(chooseSpell({ word: 'fire' })),
+    cast: () => winOneFight(k, 'f0_field'),
+    gate: () => {
+      hop(k, 'f0_gate');
+      walk(k);
+    },
+  };
+  for (let i = 0; i < 20 && tutorialView(k).step?.id !== id; i++) plays[tutorialView(k).step!.id]();
+  expect(tutorialView(k).step?.id).toBe(id);
+  return k;
+}
+
+/** The opening tag of the element carrying `data-testid="<id>"`. */
+const tagOf = (html: string, id: string): string => new RegExp(`<[^>]*data-testid="${id}"[^>]*>`).exec(html)?.[0] ?? '';
+
+/** The element with `data-testid="<id>"`, through its own closing tag (nested tags of its kind counted). */
+function part(html: string, id: string, tag = 'div'): string {
+  const at = html.indexOf(`data-testid="${id}"`);
+  if (at < 0) return '';
+  const start = html.lastIndexOf('<', at);
+  const re = new RegExp(`<${tag}[\\s>]|</${tag}>`, 'g');
+  re.lastIndex = start;
+  let depth = 0;
+  for (let m = re.exec(html); m; m = re.exec(html)) {
+    depth += m[0].startsWith('</') ? -1 : 1;
+    if (depth === 0) return html.slice(start, m.index + m[0].length);
+  }
+  return html.slice(start);
+}
+
+const text = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+describe('the pointer in the panels', () => {
+  it('a step that walks: the beacon on the pin it names, the map open with no fold, no region tabs and no tower section', () => {
+    atStep('cellblock');
+    const html = render(LocationPanel).body;
+    expect(tagOf(html, 'spot-f0_cellblock')).toMatch(/class="[^"]*pointed[^"]*tutorial-target/);
+    expect(html).toMatch(/data-testid="spot-f0_cellblock"[\s\S]*?class="beacon/);
+    expect(html).toContain('data-testid="map-title"');
+    expect(html).not.toContain('aria-expanded="true" class="toggle"');
+    expect(html).not.toContain('data-testid="map-region-');
+    expect(html).not.toContain('data-testid="stop-');
+    // Only the pin the step names wears the beacon.
+    expect(html.match(/tutorial-target/g)).toHaveLength(1);
+  });
+
+  it('a fight step: the activity button glows until the hunt is chosen, then the stage is the pointer', () => {
+    const k = atStep('fight');
+    let html = render(LocationPanel).body;
+    expect(tagOf(html, 'activity-hunt')).toMatch(/class="[^"]*tutorial-target[^"]*glow/);
+    expect(render(CombatPanel).body).not.toMatch(/class="[^"]*tutorial-target[^"]*"[^>]*data-testid="stage-box"/);
+    expect(k.dispatch(selectActivity({ activity: 'hunt' })).ok).toBe(true);
+    html = render(LocationPanel).body;
+    expect(tagOf(html, 'activity-hunt')).not.toContain('glow');
+    // No glow over a running fight: the stage is only brought into view.
+    expect(tagOf(render(CombatPanel).body, 'stage-box')).toMatch(/class="[^"]*tutorial-target/);
+    expect(tagOf(render(CombatPanel).body, 'stage-box')).not.toContain('glow');
+  });
+
+  it('after the tutorial nothing is pointed at, and the map has its fold and region tabs again', () => {
+    const k = atStep('arm');
+    expect(k.dispatch(skipTutorial()).ok).toBe(true);
+    const html = render(LocationPanel).body;
+    expect(html).not.toContain('tutorial-target');
+    expect(html).not.toContain('data-testid="map-title"');
+    expect(html).toContain('data-testid="map-region-');
+  });
+});
+
+describe('what floor 0 waits to draw', () => {
+  const sky: SkyReading = {
+    level: 0,
+    time: UNREAD_TIME,
+    when: null,
+    season: null,
+    moons: [],
+    exact: false,
+    moonlightAbove: null,
+    moonlightGround: null,
+    weather: 'No open sky',
+  };
+  const header = () => render(Header, { props: { sky, open: false, onclock: () => {} } }).body;
+
+  it('the header: the double speed control and pause until the end; the clock and the gold keep their places', () => {
+    const k = atStep('arm');
+    let html = header();
+    expect(part(html, 'header-time')).not.toContain('<button');
+    expect(tagOf(html, 'header-clock')).toMatch(/class="[^"]*waits/);
+    expect(tagOf(html, 'header-gold')).toMatch(/class="[^"]*waits/);
+    expect(part(html, 'header-weather')).not.toContain('wx-chip');
+
+    // The gold arrives with the step after the first kill.
+    atStep('field');
+    html = header();
+    expect(tagOf(html, 'header-gold')).not.toContain('waits');
+    expect(part(html, 'header-time')).not.toContain('<button');
+
+    page.kernel = k;
+    expect(k.dispatch(skipTutorial()).ok).toBe(true);
+    html = header();
+    expect(part(html, 'header-time')).toContain('<button');
+    expect(tagOf(html, 'header-clock')).not.toContain('waits');
+    expect(tagOf(html, 'header-gold')).not.toContain('waits');
+  });
+
+  it('the status row: the pools arrive with the left rail; the rate chip samples all along and is drawn at the end', () => {
+    const k = atStep('arm');
+    let html = render(Ticker).body;
+    expect(text(part(html, 'ticker-status', 'span'))).toBe('');
+    expect(html).toContain('data-testid="rate-chip"');
+    expect(html).toMatch(/class="[^"]*\bcell rate\b[^"]*\bwaits\b/);
+    atStep('fight');
+    html = render(Ticker).body;
+    expect(text(part(html, 'ticker-status', 'span'))).toMatch(/^HP /);
+    page.kernel = k;
+    expect(k.dispatch(skipTutorial()).ok).toBe(true);
+    html = render(Ticker).body;
+    expect(html).not.toMatch(/class="[^"]*\bcell rate\b[^"]*\bwaits\b/);
+  });
+
+  it('the Stations row keeps its place and draws nothing; at the end it draws again', () => {
+    const k = atStep('fight');
+    expect(text(render(StationsRow).body)).toBe('');
+    expect(render(StationsRow).body).toContain('data-testid="stations-row"');
+    expect(k.dispatch(skipTutorial()).ok).toBe(true);
+    expect(text(render(StationsRow).body)).toContain('No stations.');
+  });
+});
+
+describe('the navigation on floor 0', () => {
+  const stub = (systemId: string, group: PanelDef['group']): PanelDef => ({ systemId, title: systemId, group, component: (() => null) as never });
+  const list = [stub('world', 'world'), stub('shops', 'world'), stub('combat', 'combat'), stub('martial', 'combat'), stub('items', 'gear'), stub('materials', 'gear'), stub('skills', 'character')];
+
+  it('lists only the panels the steps have named, in their order, and leaves out a section left empty', () => {
+    const all = navSections(list, {});
+    const now = onlyPanels(all, new Set(['world', 'combat', 'items', 'materials']));
+    expect(now.map((s) => [s.group.id, s.panels.map((p) => p.systemId)])).toEqual([
+      ['world', ['world']],
+      ['combat', ['combat']],
+      ['gear', ['items', 'materials']],
+    ]);
+  });
+
+  it('draws the list with the second panel (the old navListShown)', () => {
+    const all = navSections(list, {});
+    expect(navListShown(onlyPanels(all, new Set(['world'])))).toBe(false);
+    expect(navListShown(onlyPanels(all, new Set(['world', 'combat'])))).toBe(true);
+    expect(navListShown(all)).toBe(true);
+  });
+});
+
+describe('bringing the pointer into view', () => {
+  it('scrolls a box so the target’s middle is at the box’s middle, held to what the box can scroll', () => {
+    const box = { top: 100, height: 400, scrollTop: 0, room: 1000 };
+    // A target 500 px down the box's top: its middle 520, the box's 300.
+    expect(scrollTarget(box, 600, 40)).toBe(320);
+    // Already in the middle: nothing.
+    expect(scrollTarget(box, 280, 40)).toBe(0);
+    // Above the top with the box at its start: it cannot scroll up.
+    expect(scrollTarget(box, 50, 40)).toBe(0);
+    // Far down: no further than the room.
+    expect(scrollTarget({ ...box, scrollTop: 900 }, 2000, 40)).toBe(100);
+  });
+});

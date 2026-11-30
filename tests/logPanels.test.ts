@@ -128,7 +128,8 @@ describe('the shell log parts', () => {
     const devBlock = app.slice(app.lastIndexOf('{#if DEV}'));
     expect(devBlock).toContain('<DevLog />');
     const outside = app.slice(0, app.lastIndexOf('{#if DEV}'));
-    expect(outside).toContain('<LogRail />');
+    // The rail takes `fold` (floor 0 keeps the column and no Fold, UI port U8).
+    expect(outside).toMatch(/<LogRail( fold=\{[^}]*\})? \/>/);
     expect(outside).toContain('<LogTicker />');
     expect(outside).toContain('<LogDrawer />');
   });

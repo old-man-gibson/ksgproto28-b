@@ -22,10 +22,14 @@
  * (the arcane port). `state.grimoire` is the `spellcraft` slice,
  * `getDerivedStats(s).maxMana` the stat `maxMana`.
  *
- * `it.todo`:
- * - the two save migrations: there is no importer of the old save.
- * - every case of the old `tutorialfocus.test.ts`: it tests the UI helper
- *   `tutorialFocus` ("UI step"), but for its stance case, ported here.
+ * The old `tutorialfocus.test.ts` (UI port U8): `tutorialScreen(state)` is
+ * `tutorialScreen(stepId, facts)` of `systems/tutorial/focus.ts`, fed from the
+ * tutorial, world and combat views as the page feeds it. The old screen ids
+ * are panel ids: `location` is `world`, `combat` is `combat`, `equipment` is
+ * the Gear section's `items`, `materials` and `consumables`; `sidebar` is
+ * `rail`; `targetTab` is `targetPanel`.
+ *
+ * `it.todo`: the two save migrations. There is no importer of the old save.
  */
 import { describe, expect, it } from 'vitest';
 import type { Kernel } from '../src/kernel';
@@ -56,7 +60,15 @@ import {
   tutorialActive,
   tutorialStep,
   type TutorialView,
+  COMBAT_PANEL,
+  EQUIPMENT_PANELS,
+  LOCATION_PANEL,
+  SCREEN_STEP_IDS,
+  targetPanel,
+  tutorialScreen,
 } from '../src/systems/tutorial';
+import type { CombatView } from '../src/systems/combat';
+import type { WorldView } from '../src/systems/world';
 import {
   climb,
   retreatSpot,
@@ -75,6 +87,18 @@ const itemsOf = (g: Kernel): ItemsState => slice<ItemsState>(g, 'items');
 const facts = (g: Kernel) => ({ counts: counts(g), world: worldOf(g) });
 const stepId = (g: Kernel): string | undefined => tutorialStep(facts(g))?.id;
 const active = (g: Kernel): boolean => tutorialActive(counts(g));
+
+/** The floor 0 screen as the page reads it: the tutorial, world and combat views (`src/ui/tutorialScreen.ts`). */
+function screenOf(g: Kernel) {
+  const views = g.view().systems;
+  const here = views.world as WorldView;
+  const step = (views.tutorial as TutorialView).step;
+  return tutorialScreen(step?.id ?? null, {
+    spot: here.spot.id,
+    activity: here.activity?.id ?? null,
+    inFight: (views.combat as CombatView).inFight,
+  });
+}
 
 /** Run the current travel to arrival. */
 function walk(g: Kernel): void {
@@ -297,9 +321,77 @@ describe('the tutorial and older saves', () => {
 });
 
 describe('the floor 0 screen — what each step shows and points at', () => {
-  it.todo('has a screen for every step and none for a step that does not exist (UI step)');
-  it.todo('points at each step’s control and adds tabs as the steps name them (UI step)');
-  it.todo('points back at the place when the player walked past a fight step (UI step)');
+  it('has a screen for every step and none for a step that does not exist', () => {
+    expect([...SCREEN_STEP_IDS].sort()).toEqual(TUTORIAL_STEP_LIST.map((s) => s.id).sort());
+    expect(tutorialScreen('no_such_step', { spot: 'f0_cell', activity: null, inFight: false })).toBeNull();
+    expect(tutorialScreen(null, { spot: 'f0_cell', activity: null, inFight: false })).toBeNull();
+  });
+
+  it('points at each step’s control and adds tabs as the steps name them', () => {
+    const g = makeGame({ seed: 11 });
+    const screen = () => screenOf(g)!;
+
+    expect(screen().target).toBe('choice');
+    expect([...screen().panels]).toEqual([LOCATION_PANEL]);
+    expect(screen().rail).toBe(false);
+    expect(screen().gold).toBe(false);
+
+    expect(g.dispatch(chooseWeapon({ weapon: 'sword', shield: true })).ok).toBe(true);
+    // The old case picked `neutral`, which is no stance id: the set is refused, the step is stamped.
+    expect(g.dispatch(chooseStance({ style: 'neutral' })).ok).toBe(true);
+    expect(screen().target).toBe('spot:f0_cellblock');
+
+    expect(hop(g, 'f0_cellblock')).toBe(true);
+    walk(g);
+    expect(screen().target).toBe('activity:hunt');
+    expect(screen().panels.has(COMBAT_PANEL)).toBe(true);
+    expect(screen().rail).toBe(true);
+
+    // Once the hunt is chosen the step is about the fight, on the Combat panel.
+    expect(g.dispatch(selectActivity({ activity: 'hunt' })).ok).toBe(true);
+    expect(screen().target).toBe('stage');
+    winOneFight(g, 'f0_cellblock');
+    expect(screen().stepId).toBe('field');
+    expect(screen().target).toBe('spot:f0_field');
+    for (const panel of EQUIPMENT_PANELS) expect(screen().panels.has(panel), panel).toBe(true);
+    expect(screen().gold).toBe(true);
+
+    g.dispatch(selectActivity({ activity: null }));
+    expect(hop(g, 'f0_field')).toBe(true);
+    walk(g);
+    expect(screen().target).toBe('choice');
+
+    expect(g.dispatch(chooseSpell({ word: 'fire' })).ok).toBe(true);
+    expect(screen().target).toBe('activity:hunt');
+    winOneFight(g, 'f0_field');
+    expect(screen().target).toBe('spot:f0_gate');
+
+    g.dispatch(selectActivity({ activity: null }));
+    expect(hop(g, 'f0_gate')).toBe(true);
+    walk(g);
+    expect(screen().target).toBe(`exit:${TUTORIAL_EXIT}`);
+    // Skills and the rest wait for the end of the tutorial.
+    expect(screen().panels.has('skills')).toBe(false);
+    expect([...screen().panels].sort()).toEqual([LOCATION_PANEL, COMBAT_PANEL, ...EQUIPMENT_PANELS].sort());
+
+    expect(hop(g, TUTORIAL_EXIT)).toBe(true);
+    walk(g);
+    expect(screenOf(g)).toBeNull();
+  });
+
+  it('points back at the place when the player walked past a fight step', () => {
+    const g = makeGame({ seed: 12 });
+    g.dispatch(chooseWeapon({ weapon: 'dagger' }));
+    g.dispatch(chooseStance({ style: 'neutral' }));
+    expect(hop(g, 'f0_cellblock')).toBe(true);
+    walk(g);
+    // Nothing gates on the slime: the yard door is open.
+    expect(hop(g, 'f0_field')).toBe(true);
+    walk(g);
+    expect(screenOf(g)!.stepId).toBe('fight');
+    expect(screenOf(g)!.target).toBe('spot:f0_cellblock');
+  });
+
   it('offers step 2’s three stances, every one open on a new save', () => {
     const g = makeGame({ seed: 13 });
     expect([...TUTORIAL_STANCES]).toEqual(['balanced', 'aggressive', 'defensive']);
@@ -310,5 +402,16 @@ describe('the floor 0 screen — what each step shows and points at', () => {
     g.dispatch(chooseWeapon({ weapon: 'sword' }));
     expect((g.view().systems.tutorial as TutorialView).stances.map((st) => st.id)).toEqual([...TUTORIAL_STANCES]);
   });
-  it.todo('opens the tab a target is drawn on (UI step)');
+
+  it('opens the tab a target is drawn on', () => {
+    expect(targetPanel('stage')).toBe(COMBAT_PANEL);
+    expect(targetPanel('choice')).toBeNull();
+    expect(targetPanel('spot:f0_gate')).toBe(LOCATION_PANEL);
+    expect(targetPanel('activity:hunt')).toBe(LOCATION_PANEL);
+    expect(targetPanel(`exit:${TUTORIAL_EXIT}`)).toBe(LOCATION_PANEL);
+    // The panels named are the rebuild's: the Location, Combat and Gear panels.
+    expect(LOCATION_PANEL).toBe('world');
+    expect(COMBAT_PANEL).toBe('combat');
+    expect([...EQUIPMENT_PANELS]).toEqual(['items', 'materials', 'consumables']);
+  });
 });

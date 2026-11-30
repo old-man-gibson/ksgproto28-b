@@ -21,6 +21,8 @@
   import { DEFAULT_W, PLAN_HEIGHT } from './geom';
   import atlas, { BENCH_PANELS, condsText, nightAt } from './index';
   import { clearPanelRequest, openPanelNow, openPanelOnArrival, queuedOnArrival } from '../../ui/panelRequest.svelte';
+  import { targetNow } from '../../ui/tutorialScreen';
+  import tutorial from '../tutorial';
   import MapPlan from './MapPlan.svelte';
   import OfficeDirectory from './OfficeDirectory.svelte';
   import { buildPlan, buildRouteDraw, planThreats, shownFeatures, stableThreats, type RouteLeg } from './plan';
@@ -74,13 +76,23 @@
   const forced = $derived(viewOf(combat).forced);
   const rungs = $derived(viewOf(ladder).towers.flatMap((t) => t.rungs));
 
+  /**
+   * Floor 0 (`systems/tutorial/focus.ts`, the old MapCard): the map stays
+   * open, shows only the region underfoot with no tabs and no tower section,
+   * and wears a beacon on the pin or exit the step names.
+   */
+  const during = $derived(viewOf(tutorial).step !== null);
+  const target = $derived(targetNow());
+
   /** Where the journey under way ends, or null standing. */
   const endId = $derived(chart.journey ? (chart.journey.plan.at(-1) ?? chart.journey.to) : null);
   /** What the map is about: the end of the journey while walking (once known), else the spot underfoot. */
   const focusId = $derived(endId && chart.spots[endId]?.known ? endId : view.spot.id);
   const regionOfSpot = (id: string): string => AREAS[SPOTS[id].areaId].regionId;
 
-  let mapOpen = $state(true);
+  let foldedOpen = $state(true);
+  /** The player's fold; floor 0 keeps the map open (its title is not a button there). */
+  const mapOpen = $derived(foldedOpen || during);
   let regionOverride = $state<string | null>(null);
   const currentRegion = $derived(regionOfSpot(focusId));
   const shownRegion = $derived(regionOverride ?? currentRegion);
@@ -98,7 +110,7 @@
   // A tower's region is a stack: its floors are drawn one at a time.
   let areaOverride = $state<string | null>(null);
   let picked = $state<string | null>(null);
-  const stackTower = $derived(towerOfRegion(shownRegion));
+  const stackTower = $derived(during ? null : towerOfRegion(shownRegion));
   const stack = $derived(stackAreas(shownRegion));
   const shownArea = $derived.by((): string | null => {
     if (!stack.length) return null;
@@ -142,7 +154,7 @@
     if (!region) return;
     mapRequest.region = null;
     untrack(() => {
-      mapOpen = true;
+      foldedOpen = true;
       picked = null;
       areaOverride = null;
       regionOverride = region === currentRegion ? null : region;
@@ -230,7 +242,7 @@
     buildPlan(
       { chart, features: atlasView.features, threats, here: view.spot.id },
       // A tower floor beside its section is under 560 px: every pin is named (tests/map.test.ts holds it to no overlap).
-      { region: shownRegion, area: shownArea, width, height: planHeight, tiled, focus: focusId, target: null, everyName: !!stackTower },
+      { region: shownRegion, area: shownArea, width, height: planHeight, tiled, focus: focusId, target, everyName: !!stackTower },
     ),
   );
 
@@ -474,10 +486,15 @@
 
 <div class="mapcard" data-testid="map">
   <div class="topline">
-    <button type="button" class="toggle" aria-expanded={mapOpen} onclick={() => (mapOpen = !mapOpen)}>
-      {mapOpen ? '▾' : '▸'} Map: {REGIONS[shownRegion].name}{areaTitle && areaTitle !== REGIONS[shownRegion].name ? `: ${areaTitle}` : ''}
-    </button>
-    {#if mapOpen}
+    {#if during}
+      <!-- Floor 0: the map stays open and shows the region underfoot only (the old title, not a button). -->
+      <span class="toggle title" data-testid="map-title">🗺️ Map: {REGIONS[shownRegion].name}</span>
+    {:else}
+      <button type="button" class="toggle" aria-expanded={mapOpen} onclick={() => (foldedOpen = !foldedOpen)}>
+        {mapOpen ? '▾' : '▸'} Map: {REGIONS[shownRegion].name}{areaTitle && areaTitle !== REGIONS[shownRegion].name ? `: ${areaTitle}` : ''}
+      </button>
+    {/if}
+    {#if mapOpen && !during}
       <div class="regions" role="group" aria-label="Regions">
         {#each regionList as region (region.id)}
           <button
@@ -692,6 +709,10 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     cursor: pointer;
+  }
+
+  .toggle.title {
+    cursor: default;
   }
 
   .regions {

@@ -54,6 +54,23 @@ export function navSections(panels: readonly PanelDef[], view: Readonly<Record<s
   return order.flatMap((id) => sections.get(id) ?? []);
 }
 
+/**
+ * The sections with only the panels `ids` names (system ids), in the same
+ * order; a section left empty is left out. Floor 0's tutorial lists the
+ * panels its steps have named so far (`systems/tutorial/focus.ts`).
+ */
+export function onlyPanels(sections: readonly NavSection[], ids: ReadonlySet<string>): NavSection[] {
+  return sections.flatMap((section) => {
+    const panels = section.panels.filter((panel) => ids.has(panel.systemId));
+    return panels.length ? [{ group: section.group, panels }] : [];
+  });
+}
+
+/** One panel is no choice: the navigation is drawn with the second (the old `navListShown`). */
+export function navListShown(sections: readonly NavSection[]): boolean {
+  return sections.reduce((n, section) => n + section.panels.length, 0) > 1;
+}
+
 /** The panel to show: the chosen one if it is listed, else the first panel of the first section. */
 export function pickPanel(sections: readonly NavSection[], chosen: string): PanelDef | undefined {
   const all = sections.flatMap((section) => section.panels);

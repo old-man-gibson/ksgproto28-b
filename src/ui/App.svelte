@@ -21,14 +21,17 @@
   import { logPlace } from './logPlace.svelte';
   import LogRail from './LogRail.svelte';
   import LogTicker from './LogTicker.svelte';
-  import { navSections, pickPanel, sectionOf } from './nav';
+  import { navListShown, navSections, onlyPanels, pickPanel, sectionOf } from './nav';
   import NavBar from './NavBar.svelte';
   import OfflineSummary from './OfflineSummary.svelte';
   import { clearPanelRequest, fulfilPanelRequest, panelRequest } from './panelRequest.svelte';
   import Orrery from './Orrery.svelte';
+  import { reveal } from './reveal';
   import { readSky } from './sky';
   import { setTheme, theme, THEMES, themeLabel, type ThemeName } from './theme.svelte';
   import Ticker from './Ticker.svelte';
+  import { screenNow } from './tutorialScreen';
+  import { targetPanel } from '../systems/tutorial';
   import Vitals from './Vitals.svelte';
   import Worn from './Worn.svelte';
 
@@ -41,12 +44,34 @@
     return `${Math.floor(seconds / 3600)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
   }
 
+  /**
+   * Floor 0 trims the screen to what the current step uses
+   * (`systems/tutorial/focus.ts`, the old `tutorialScreen`): panels arrive as
+   * the steps name them, the left rail with the first fight, the Combat
+   * Stats box, the log's Fold and the theme after the tutorial. Null outside
+   * it. Each part reads a primitive derived from it, so a fight on floor 0
+   * redraws nothing here unless the screen changed.
+   */
+  const screen = $derived(screenNow());
+  const during = $derived(screen !== null);
+  const target = $derived(screen?.target ?? null);
+  const rail = $derived(!screen || screen.rail);
+  /** The panels floor 0 lists, as one key, so the navigation is worked out again only when the list changes. */
+  const listedKey = $derived(screen ? [...screen.panels].join(' ') : null);
+  /** The log keeps its column on floor 0 (the old tutorial showed the log column and no Fold). */
+  const folded = $derived(logPlace.folded && !during);
+
   // The navigation has two levels: a tab per section, and inside the open
   // section a tab per panel (nav.ts). `activeId` is the open panel; a section
   // remembers the last panel opened in it.
   let activeId = $state('');
   let lastIn = $state<Record<string, string>>({});
-  const sections = $derived(navSections(panels, game.view.systems));
+  const allSections = $derived(navSections(panels, game.view.systems));
+  const sections = $derived(listedKey === null ? allSections : onlyPanels(allSections, new Set(listedKey.split(' '))));
+  /** One panel is no choice: the section tabs and the panel chips are drawn with the second. */
+  const listShown = $derived(navListShown(sections));
+  /** Floor 0: the section tabs drawn; the rest keep their places. Null draws every tab. */
+  const listedGroups = $derived(listedKey === null ? null : new Set(listShown ? sections.map((s) => s.group.id) : []));
   const active = $derived(pickPanel(sections, activeId));
   const section = $derived(sectionOf(sections, active));
   let backupNote = $state<string | null>(null);
@@ -96,6 +121,33 @@
     });
   });
 
+  /**
+   * When the step points somewhere new, open the panel it is drawn on and
+   * bring the pointer (`.tutorial-target`) to the middle of the boxes that
+   * scroll around it. On a change of target only, so a player who opens
+   * another panel is not taken back until the next step (old App.svelte).
+   * It opens a panel and scrolls; it never sends a command.
+   */
+  let pointed: string | null = null;
+  $effect(() => {
+    const now = target;
+    if (now === pointed) return;
+    pointed = now;
+    if (!now) return;
+    const want = targetPanel(now);
+    untrack(() => {
+      const home = want ? sections.find((s) => s.panels.some((p) => p.systemId === want)) : undefined;
+      if (home && want) openPanel(home.group.id, want);
+    });
+    // After the panel is drawn and laid out (the map measures its width first).
+    void tick().then(() =>
+      requestAnimationFrame(() => {
+        const el = document.querySelector('.tutorial-target');
+        if (el) reveal(el);
+      }),
+    );
+  });
+
   async function closeOrrery() {
     orreryOpen = false;
     await tick();
@@ -123,32 +175,46 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="stage" class:folded={logPlace.folded}>
+<div class="stage" class:folded>
   <div class="area header">
     <Header {sky} open={orreryOpen} onclock={() => (orreryOpen = !orreryOpen)} bind:button={clockButton} />
   </div>
 
-  <div class="area nav">
-    <NavBar {sections} active={section?.group.id} onpick={openSection} />
+  <!-- Floor 0 with one panel: the navigation is laid out and not drawn (the old list waited for the second screen). -->
+  <div class="area nav" class:waits={listedGroups !== null && listedGroups.size === 0} aria-hidden={listedGroups !== null && listedGroups.size === 0 ? 'true' : undefined}>
+    <NavBar sections={allSections} listed={listedGroups} active={section?.group.id} onpick={openSection} />
   </div>
 
   <div class="area ticker">
     <Ticker />
   </div>
 
+  <!-- Floor 0: the column is laid out from the start and its boxes arrive in
+       place, Vitals and Worn with the first fight, Combat Stats at the end. -->
   <div class="area vitals">
-    <div class="stack"><Vitals /></div>
-    <div class="stack"><Worn /></div>
-    <!-- Last: an open group that gains a row grows the column at its foot. -->
-    <div class="stack"><CombatStats /></div>
+    {#if rail}
+      <div class="stack"><Vitals /></div>
+      <div class="stack"><Worn /></div>
+    {/if}
+    {#if !during}
+      <!-- Last: an open group that gains a row grows the column at its foot. -->
+      <div class="stack"><CombatStats /></div>
+    {/if}
   </div>
 
   <main class="area main">
-    <!-- The panel, and the log drawer over its right side. The folded log row stays outside, uncovered. -->
+    <!-- The banners over the panel, the panel, and the log drawer over its right side. The folded log row stays outside, uncovered. -->
     <div class="panelwrap">
+      <!-- Above the panel's box, so they stay in view while only the panel scrolls (the old card stood above the tab body). -->
+      <div class="banners">
+        {#each overlays.filter((o) => o.place === 'banner') as overlay (overlay.systemId)}
+          {@const Banner = overlay.component}
+          <Banner />
+        {/each}
+      </div>
       <Box title={section?.group.label ?? ''} scroll data-testid="main">
         {#snippet bar()}
-          {#if section}
+          {#if section && listShown}
             <div class="chips" role="group" aria-label="Panels of {section.group.label}">
               {#each section.panels as panel (panel.systemId)}
                 <button
@@ -182,11 +248,6 @@
             <div class="notice" role="status">{backupNote}</div>
           {/if}
 
-          {#each overlays.filter((o) => o.place === 'banner') as overlay (overlay.systemId)}
-            {@const Banner = overlay.component}
-            <Banner />
-          {/each}
-
           {#if active}
             {@const Panel = active.component}
             <Panel />
@@ -205,9 +266,9 @@
     </div>
   </main>
 
-  {#if !logPlace.folded}
+  {#if !folded}
     <div class="area log">
-      <LogRail />
+      <LogRail fold={!during} />
     </div>
   {/if}
 
@@ -221,7 +282,8 @@
     {#if DEV}
       <a class="link" href="/forge/">Forge</a>
     {/if}
-    <label class="theme">
+    <!-- The old Menu held the theme and waited for the end of floor 0; the select keeps its place. -->
+    <label class="theme" class:waits={during} aria-hidden={during ? 'true' : undefined}>
       <span>Theme</span>
       <select value={theme.current} onchange={(event) => setTheme(event.currentTarget.value as ThemeName)}>
         {#each THEMES as name (name)}
@@ -303,6 +365,10 @@
     grid-area: nav;
   }
 
+  .nav.waits {
+    visibility: hidden;
+  }
+
   .ticker {
     grid-area: ticker;
   }
@@ -329,8 +395,15 @@
   .panelwrap {
     position: relative;
     display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
     min-width: 0;
     min-height: 0;
+  }
+
+  /* Empty while no banner shows: no height, no gap. */
+  .banners {
+    display: grid;
+    min-width: 0;
   }
 
   .log {
@@ -458,6 +531,11 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
+  }
+
+  /* Laid out, not drawn, not in the tab order. */
+  .theme.waits {
+    visibility: hidden;
   }
 
   select {

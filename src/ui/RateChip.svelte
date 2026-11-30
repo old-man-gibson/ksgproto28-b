@@ -12,8 +12,9 @@
    * The rate chip: gold earned and kills per minute over the last 600 game
    * ticks (`rates.svelte.ts`). Port of the rate half of the old
    * `ui/JobStrip.svelte`. The figures are the run's counters (`gold:earned`,
-   * `kills`), so spending does not lower them. Floor 0 hid the old chip with
-   * the rest of the header (the tutorial's screen, UI port U8).
+   * `kills`), so spending does not lower them. Floor 0 hides the chip
+   * (Ticker.svelte, UI port U8) and it samples all the same, as the old
+   * strip's meter did under `showRate={false}`.
    *
    * The chip is drawn before the first full window too ("–"), so it never
    * appears or vanishes. The figures have fixed slots: fmt() writes at most 5

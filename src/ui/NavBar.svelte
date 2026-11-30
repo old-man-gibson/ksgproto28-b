@@ -8,21 +8,29 @@
     /** The id of the open section. */
     active: string | undefined;
     onpick: (groupId: string) => void;
+    /**
+     * The sections drawn, by group id; null draws every one. A section left
+     * out keeps its place, laid out and not drawn, so a section that arrives
+     * moves no other tab (floor 0's tutorial, `systems/tutorial/focus.ts`).
+     */
+    listed?: ReadonlySet<string> | null;
   }
 
-  let { sections, active, onpick }: Props = $props();
+  let { sections, active, onpick, listed = null }: Props = $props();
 </script>
 
 <Frame tag="nav" fill="chrome" aria-label="Sections">
   <ul class="tabs">
     {#each sections as section (section.group.id)}
       {@const here = section.group.id === active}
-      <li>
+      {@const waits = !!listed && !listed.has(section.group.id)}
+      <li class:waits aria-hidden={waits ? 'true' : undefined}>
         <button
           type="button"
           class="tab"
           class:here
           aria-current={here ? 'page' : undefined}
+          disabled={waits}
           data-testid="nav-{section.group.id}"
           onclick={() => onpick(section.group.id)}
         >
@@ -48,6 +56,11 @@
   li {
     flex: 1 1 0;
     min-width: 0;
+  }
+
+  /* Laid out, not drawn, not in the tab order: floor 0 lists it later. */
+  li.waits {
+    visibility: hidden;
   }
 
   .tab {

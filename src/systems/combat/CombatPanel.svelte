@@ -1,6 +1,7 @@
 <script lang="ts">
   import Button from '../../ui/components/Button.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
+  import { targetNow } from '../../ui/tutorialScreen';
   import martial from '../martial';
   import MartialPlanner from '../martial/MartialPlanner.svelte';
   import { MONSTER_LIST } from '../monsters';
@@ -20,6 +21,8 @@
   const place = $derived(viewOf(world));
   /** The position planner shows once the martial shutter is open, as the old. */
   const martialOpen = $derived(viewOf(martial).unlocked);
+  /** Floor 0's fight steps bring the stage into view (`systems/tutorial/focus.ts`); no glow over a running fight. */
+  const stageTarget = $derived(targetNow() === 'stage');
 
   /**
    * The spot's one hunt (the old `soleCombatActivity`): the Location panel's
@@ -75,7 +78,9 @@
 
 <section class="panel" aria-label="Combat">
   <!-- The fight, drawn. Between fights it stays up, showing the place and what it waits on. -->
-  <BattleStage startBelow={soleHunt} />
+  <div class="stage-box" class:tutorial-target={stageTarget} data-testid="stage-box">
+    <BattleStage startBelow={soleHunt} />
+  </div>
 
   <!-- The player's own rule between fights. It applies to hunts only: forced fights start regardless. -->
   <div class="hunt-row" data-testid="hunt-row">

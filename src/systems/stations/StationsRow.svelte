@@ -1,5 +1,6 @@
 <script lang="ts">
   import { send, viewOf } from '../../ui/game.svelte';
+  import tutorial from '../tutorial';
   import GoButton from '../atlas/GoButton.svelte';
   import { legTime } from '../atlas/route';
   import clock from '../clock';
@@ -21,7 +22,14 @@
    * when a station appears, a return starts or a walk begins. A row too long
    * for the panel scrolls sideways inside itself; the scrollbar's room is
    * reserved under the buttons.
+   *
+   * Floor 0's tutorial hides what the row holds, as it hides the map's region
+   * tabs and fold (old `StationsRow.svelte`, `tutorialScreen`): the screen
+   * shows only what the step points at. The row keeps its place, so the map
+   * under it does not move at the end of the tutorial (the old row was not
+   * drawn and the map moved down at the Foot).
    */
+  const during = $derived(viewOf(tutorial).step !== null);
   const view = $derived(viewOf(stations));
   const chart = $derived(viewOf(world).chart);
   // The reader's half of the rule (stationRow): the chart's routes, the
@@ -48,8 +56,9 @@
   });
 </script>
 
-<div class="row" role="group" aria-label="Stations" data-testid="stations-row">
+<div class="row" role="group" aria-label="Stations" aria-hidden={during ? 'true' : undefined} data-testid="stations-row">
   <div class="scroll" bind:this={scroller}>
+    {#if !during}
     {#if returnLine}
       <div class="return">
         <span class="cap">Return</span>
@@ -79,6 +88,7 @@
       <span class="note">No stations. A place where you start work is listed here once you leave it.</span>
     {/if}
     {#if refused}<span class="note">Not done: {refused}.</span>{/if}
+    {/if}
   </div>
 </div>
 

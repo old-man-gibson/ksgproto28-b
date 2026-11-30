@@ -7,6 +7,7 @@
   import { viewOf } from './game.svelte';
   import JobStrip from './JobStrip.svelte';
   import RateChip from './RateChip.svelte';
+  import { screenNow } from './tutorialScreen';
 
   // One line of four fixed cells: the job strip (what the character is
   // doing, its bar and the time left), the state of the fight or of the
@@ -15,6 +16,14 @@
   const c = $derived(viewOf(combat));
   const pools = $derived(viewOf(resources).pools);
   const book = $derived(viewOf(quests));
+
+  // Floor 0 (`systems/tutorial/focus.ts`): the pools arrive with the left
+  // rail at the first fight (the old sidebar's bars), the rate chip at the
+  // end of the tutorial (the old `JobStrip showRate={!screen}`). The cells
+  // keep their places while they wait.
+  const screen = $derived(screenNow());
+  const poolsShown = $derived(!screen || screen.rail);
+  const rateShown = $derived(screen === null);
 
   /** A monster's HP: whole, rounded up, as the Combat panel shows it. */
   const whole = (value: number) => Math.max(0, Math.ceil(value)).toLocaleString('en-US');
@@ -45,8 +54,9 @@
 <Frame tag="div" fill="chrome" role="group" aria-label="Now" data-testid="ticker">
   <div class="inner">
     <span class="cell job"><JobStrip /></span>
-    <span class="cell num" data-testid="ticker-status">{status}</span>
-    <span class="cell rate"><RateChip /></span>
+    <span class="cell num" data-testid="ticker-status">{poolsShown ? status : ''}</span>
+    <!-- Mounted and sampling while it waits, as the old strip's meter was: the rate reads floor 0 at the Foot. -->
+    <span class="cell rate" class:waits={!rateShown} aria-hidden={rateShown ? undefined : 'true'}><RateChip /></span>
     <span class="cell next">{next}</span>
   </div>
 </Frame>
@@ -61,7 +71,10 @@
     padding: 0 var(--space-1);
   }
 
+  /* One height whether a cell has text or not: an empty cell (the pools on floor 0, no open objective) does not
+     collapse and grow when its text arrives. */
   .cell {
+    height: 1.25rem;
     overflow: hidden;
     font-size: var(--text-sm);
     line-height: 1.25rem;
@@ -73,6 +86,11 @@
   .rate {
     display: block;
     min-width: 0;
+  }
+
+  /* Floor 0: laid out, not drawn, its card closed to a press. */
+  .rate.waits {
+    visibility: hidden;
   }
 
   .num {

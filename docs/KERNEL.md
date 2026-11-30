@@ -569,8 +569,9 @@ An answer returns copies, never a reference into its slice.
 - An overlay is `src/systems/<name>/overlay.ts` default-exporting
   `{ systemId, place, component }` (decision 31). `src/systems/overlays.ts`
   builds the list. The shell mounts every overlay on every view: a `banner`
-  above the panel, a `modal` over the page. The component reads the view and
-  decides when it shows.
+  above the panel's box, outside the part that scrolls (UI port U8), a
+  `modal` over the page. The component reads the view and decides when it
+  shows.
 
 ## 12. Forge
 

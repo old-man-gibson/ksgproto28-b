@@ -34,6 +34,17 @@ import stepsData from './content/tutorial_steps.json';
 import tutorialTextData from './content/tutorial_text.json';
 import { migrations } from './migrations';
 
+export {
+  COMBAT_PANEL,
+  EQUIPMENT_PANELS,
+  LOCATION_PANEL,
+  SCREEN_STEP_IDS,
+  targetPanel,
+  tutorialScreen,
+  type FocusFacts,
+  type TutorialScreen,
+} from './focus';
+
 // ---- content ----
 
 const steps = registry(

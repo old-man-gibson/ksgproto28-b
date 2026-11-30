@@ -57,7 +57,10 @@ const floorsUpTo = (n: number): string[] => Array.from({ length: n }, (_, i) => 
 function at(spot: string, cleared = 19): Kernel {
   const k = gameAt(3, spot);
   clearFloors(k, floorsUpTo(cleared));
-  setCounters(k, { 'kills:tag:desert': 150 });
+  // A player on the desert floors has left floor 0: the tutorial is stamped
+  // done, so the map draws the whole screen (floor 0 hides the tower
+  // section, UI port U8).
+  setCounters(k, { 'kills:tag:desert': 150, 'flag:tutorial_done': 1 });
   page.kernel = k;
   return k;
 }

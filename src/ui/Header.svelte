@@ -13,6 +13,7 @@
   import { darkLabel, darkLines, type SkyReading } from './sky';
   import { theme, themeLabel } from './theme.svelte';
   import Transport, { rules as pauseRules } from './Transport.svelte';
+  import { screenNow } from './tutorialScreen';
 
   interface Props {
     sky: SkyReading;
@@ -39,10 +40,14 @@
   const chip = $derived(wx.chip);
   const forecast = $derived(wx.forecast);
   const dark = $derived(darkLabel(wx.dark.factor));
-  // The old header showed the pause and step buttons once the tutorial was
-  // over (`{#if !screen}`, `tutorialScreen` null with no step). The keys
-  // work on floor 0 too.
+  // Floor 0 (`systems/tutorial/focus.ts`, the old `tutorialScreen`): the old
+  // header showed its time group (the double speed control, pause and step),
+  // the moons and the weather once the tutorial was over (`{#if !screen}`,
+  // `tutorialScreen` null with no step), and the gold from the step after the
+  // first kill. The keys work on floor 0 too. Each box keeps its place while
+  // it waits, so nothing moves when it arrives.
   const stepping = $derived(viewOf(tutorial).step === null);
+  const goldShown = $derived(screenNow()?.gold ?? true);
 
   const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 </script>
@@ -63,17 +68,20 @@
     <!-- The time controls, the old header's group, in one block as wide as the double speed control:
          that control on the first row, pause and step on the second. The mark's card holds both rules. -->
     <div class="controls" data-testid="header-time">
-      <BonusControl more={pauseRules} />
       {#if stepping}
+        <BonusControl more={pauseRules} />
         <Transport />
       {/if}
     </div>
 
+    <!-- The clock (the old time sense and moons) waits for the end of floor 0 in its place. -->
     <button
       bind:this={button}
       type="button"
       class="clock"
       class:open
+      class:waits={!stepping}
+      aria-hidden={stepping ? undefined : 'true'}
       aria-haspopup="dialog"
       aria-expanded={open}
       data-testid="header-clock"
@@ -91,7 +99,7 @@
     <!-- The weather chip: the sky over the spot, `still` under a roof (the weather view's `chip`).
          The slot is laid out with or without a sky, so a region with no pin moves nothing. -->
     <div class="wx" data-testid="header-weather">
-      {#if chip}
+      {#if chip && stepping}
         <Tip block>
           <span class="wx-chip">
             <span class="wx-temp"><GlyphText text={chip.icon} /> {chip.temp}°</span>
@@ -128,7 +136,7 @@
       {/if}
     </div>
 
-    <div class="purse" data-testid="header-gold">
+    <div class="purse" class:waits={!goldShown} aria-hidden={goldShown ? undefined : 'true'} data-testid="header-gold">
       <Icon name="coin" size={24} />
       <span class="amount">{purse.toLocaleString('en-US')}</span>
       <span class="unit">Gold</span>
@@ -241,6 +249,12 @@
   .clock:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
+  }
+
+  /* Floor 0: laid out, not drawn, not in the tab order. */
+  .clock.waits,
+  .purse.waits {
+    visibility: hidden;
   }
 
   .time {

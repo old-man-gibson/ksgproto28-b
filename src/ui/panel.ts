@@ -24,7 +24,8 @@ export interface PanelDef {
 
 /**
  * What a system's overlay.ts default-exports: a component the shell mounts on
- * every view. `banner` sits above the panel and takes space while it shows;
+ * every view. `banner` sits above the panel's box, outside the part that
+ * scrolls, and takes space while it shows;
  * `modal` covers the page. The component reads the view and decides when it
  * shows.
  */

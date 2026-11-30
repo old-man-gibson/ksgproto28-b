@@ -3,6 +3,7 @@
   import Button from '../../ui/components/Button.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
   import { openPanelNow } from '../../ui/panelRequest.svelte';
+  import { targetNow } from '../../ui/tutorialScreen';
   import atlas, { BENCH_PANELS } from '../atlas';
   import { DISCIPLINES } from '../benches';
   import combat from '../combat';
@@ -26,6 +27,9 @@
   const forcedFight = $derived(viewOf(combat).forced);
 
   let lastReason = $state<string | null>(null);
+
+  /** Floor 0's pointer (`systems/tutorial/focus.ts`): `activity:<id>` lights that button. */
+  const tutorialTarget = $derived(targetNow());
 
   /** Where the journey under way ends, and what can be set to start there on arrival (old destination preview). */
   const end = $derived(view.chart.journey ? (view.chart.journey.plan.at(-1) ?? view.chart.journey.to) : null);
@@ -124,15 +128,19 @@
     <p class="desc">{view.spot.desc}</p>
     <div class="acts" data-testid="location-activities">
       {#each view.activities as a (a.id)}
-        <Button
-          variant={view.activity?.id === a.id ? 'primary' : 'plain'}
-          pressed={view.activity?.id === a.id}
-          disabled={a.blocked !== null || view.recovering}
-          title={a.blocked ?? a.kind}
-          onclick={() => run(send(selectActivity({ activity: view.activity?.id === a.id ? null : a.id })))}
-        >
-          {a.icon} {a.name}{#if a.detail}<span class="detail">{a.detail}</span>{/if}
-        </Button>
+        {@const pointed = tutorialTarget === `activity:${a.id}`}
+        <!-- The wrapper is the button's size: the tutorial's outline and ring are drawn around it, never inside the row. -->
+        <span class="act" class:tutorial-target={pointed} class:glow={pointed} data-testid="activity-{a.id}">
+          <Button
+            variant={view.activity?.id === a.id ? 'primary' : 'plain'}
+            pressed={view.activity?.id === a.id}
+            disabled={a.blocked !== null || view.recovering}
+            title={a.blocked ?? a.kind}
+            onclick={() => run(send(selectActivity({ activity: view.activity?.id === a.id ? null : a.id })))}
+          >
+            {a.icon} {a.name}{#if a.detail}<span class="detail">{a.detail}</span>{/if}
+          </Button>
+        </span>
       {/each}
       {#if view.travel}
         {#if endKnown && end}
@@ -278,6 +286,29 @@
   /* A row of buttons keeps the height of a button with none in it: on the road, or at a spot with no activity. */
   .acts {
     min-height: var(--tap);
+  }
+
+  .act {
+    display: inline-flex;
+    border-radius: var(--radius);
+  }
+
+  /* Floor 0's pointer (old `.tutorial-glow`): a steady accent outline and a
+     ring that widens off it, visible in every frame. Outline and shadow take
+     no room, so the row does not move. */
+  .glow {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    animation: glow 1.4s ease-out infinite;
+  }
+
+  @keyframes glow {
+    0% {
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 70%, transparent);
+    }
+    100% {
+      box-shadow: 0 0 0 12px transparent;
+    }
   }
 
   /* Four lines, whatever the text: a longer description scrolls inside. */
