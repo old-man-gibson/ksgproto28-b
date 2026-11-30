@@ -159,7 +159,8 @@ describe('the floor 0 card', () => {
     // The suffix is laid out for every pick and drawn for a two-handed one.
     expect(choice).toMatch(/class="[^"]*\bneed\b[^"]*\boff\b[^"]*"[^>]*>— needs a free hand/);
     expect(buttons(choice).at(-1)).toBe('Take 🗡️ Rusty Sword');
-    expect(text(part(html, 'tutorial-offer'))).toBe('Played before? Skip floor 0');
+    // The old offer whole: Import a save since UI port U8b (the Menu's Import, tests/systemMenu.test.ts).
+    expect(text(part(html, 'tutorial-offer'))).toBe('Played before? Skip floor 0 Import a save');
     // The step points at the card's own control: the outline and the ring.
     expect(tagOf(html, 'tutorial-choice')).toMatch(/class="[^"]*tutorial-target[^"]*glow/);
   });

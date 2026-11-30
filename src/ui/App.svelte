@@ -30,6 +30,7 @@
   import { readSky } from './sky';
   import { setTheme, theme, THEMES, themeLabel, type ThemeName } from './theme.svelte';
   import Ticker from './Ticker.svelte';
+  import SystemMenu from './SystemMenu.svelte';
   import { screenNow } from './tutorialScreen';
   import { targetPanel } from '../systems/tutorial';
   import Vitals from './Vitals.svelte';
@@ -74,7 +75,6 @@
   const listedGroups = $derived(listedKey === null ? null : new Set(listShown ? sections.map((s) => s.group.id) : []));
   const active = $derived(pickPanel(sections, activeId));
   const section = $derived(sectionOf(sections, active));
-  let backupNote = $state<string | null>(null);
 
   const sky = $derived.by(() => {
     const ticks = viewOf(clockSystem).totalTicks;
@@ -154,10 +154,6 @@
     clockButton?.focus();
   }
 
-  function setAside() {
-    const key = setAsideBrokenSave();
-    backupNote = key ? `The old save text is kept in browser storage under "${key}".` : null;
-  }
 
   const percent = $derived(game.catchUp ? Math.floor((game.catchUp.done / game.catchUp.total) * 100) : 0);
 
@@ -239,13 +235,14 @@
                 A new game is running. It is not being saved, so the stored save is unchanged. Storage key:
                 <code>{game.storageKey}</code>.
               </p>
-              <Button onclick={setAside}>Keep a backup of the stored save and save the new game</Button>
+              <Button onclick={setAsideBrokenSave}>Keep a backup of the stored save and save the new game</Button>
             </div>
           {:else if game.problem}
             <div class="notice warn" role="status">{game.problem}</div>
           {/if}
-          {#if backupNote}
-            <div class="notice" role="status">{backupNote}</div>
+          <!-- Set aside by this button, or by an import or a reset over a save that would not load. -->
+          {#if game.backupKey}
+            <div class="notice" role="status">The old save text is kept in browser storage under "{game.backupKey}".</div>
           {/if}
 
           {#if active}
@@ -291,6 +288,8 @@
         {/each}
       </select>
     </label>
+    <!-- The old Menu (Save, Export, Import, Reset), at the footer's right end; it waits for the end of floor 0 too. -->
+    <SystemMenu waits={during} />
   </footer>
 
   {#if game.catchUp}

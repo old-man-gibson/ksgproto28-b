@@ -7,6 +7,7 @@
 import {
   createKernel,
   MAX_TICKS_PER_FRAME,
+  MemoryStorage,
   offlineTicks,
   SaveStore,
   type Command,
@@ -17,13 +18,16 @@ import {
   type SystemDef,
 } from '../kernel';
 import { systems } from '../systems';
+import { forgetLayouts } from '../systems/benches';
 import { runCatchUp } from './catchup';
 import { browserStorage, MODE } from './env';
 import { offlineSummary, OFFLINE_MIN_MS, type OfflineSummary } from './offline';
 import { Pace } from './pace';
+import { exportFileName, importSaveText, resetSave, saveFileText, type ImportOutcome, type SaveDesk, type Stored } from './saveFile';
 import { stepTicks as stepKernel, stepToLine as stepKernelToLine, type StepResult } from './step';
 
-const AUTOSAVE_MS = 10_000;
+/** How often the game saves on its own. The Menu's Save row says it. */
+export const AUTOSAVE_MS = 10_000;
 const EVENT_LOG_SIZE = 30;
 
 function newSeed(): number {
@@ -31,7 +35,20 @@ function newSeed(): number {
 }
 
 const kernel = createKernel({ systems, seed: newSeed(), freezeViews: import.meta.env.DEV });
-const store = new SaveStore(browserStorage(), MODE);
+const storage = browserStorage();
+/**
+ * False where the browser refuses site data (`env.ts` falls back to memory):
+ * a save lasts until the page closes. The old `storagePersists`; the Menu's
+ * Save row says which.
+ */
+export const persists = !(storage instanceof MemoryStorage);
+const store = new SaveStore(storage, MODE);
+/** The Menu's file actions (`saveFile.ts`): the page's kernel and store, and a kernel of its own for each file's trial. */
+const desk: SaveDesk = {
+  kernel,
+  store,
+  trial: () => createKernel({ systems, validateContent: false }),
+};
 /** Frame time, the pause and the save stamp (docs/KERNEL.md decision 40). */
 const pace = new Pace(performance.now(), Date.now());
 const eventLog: GameEvent[] = [];
@@ -51,6 +68,8 @@ class Game {
   offline = $state.raw<OfflineSummary | null>(null);
   /** The last problem with saving or catch-up, or null. */
   problem = $state<string | null>(null);
+  /** The key the text of a stored save that would not load was kept under, once it was set aside. */
+  backupKey = $state<string | null>(null);
   savedAt = $state<number | null>(null);
   /**
    * The world is paused: the frame loop runs no tick and the time is dropped
@@ -134,18 +153,106 @@ export function viewOf<V>(system: SystemDef<any, V>): DeepReadonly<V> {
   return game.view.systems[system.id] as DeepReadonly<V>;
 }
 
-export function save(): void {
+/** A save, an export or a reset done, or the reason it was not. */
+export type Done<T = object> = ({ ok: true } & T) | { ok: false; reason: string };
+
+/** Refused while the kernel does not hold the game the page shows. */
+function notNow(): { ok: false; reason: string } | null {
   // During catch-up the kernel still holds the state from before the gap.
-  if (busy || !started) return;
+  if (busy) return { ok: false, reason: 'catch-up is running' };
+  if (!started) return { ok: false, reason: 'the game has not started' };
+  return null;
+}
+
+/** Write the game to the store. Answers the time it is stamped with, or why nothing was written. */
+export function save(): Done<{ at: number }> {
+  const refused = notNow();
+  if (refused) return refused;
   // While paused the stamp is now: paused time is not owed at the next boot.
   const at = pace.stamp(Date.now());
   const result = store.write(kernel.save(at));
   if (result.ok) {
     game.savedAt = at;
     if (game.loadError === null) game.problem = null;
-  } else {
-    game.problem = result.reason;
+    return { ok: true, at };
   }
+  game.problem = result.reason;
+  return result;
+}
+
+/**
+ * The old Export: the game as a JSON file, downloaded under a dated name
+ * (`saveFile.ts`). The file is the text the store writes.
+ */
+export function exportSave(): Done {
+  const refused = notNow();
+  if (refused) return refused;
+  const blob = new Blob([saveFileText(kernel.save(pace.stamp(Date.now())))], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = exportFileName(new Date());
+  link.click();
+  URL.revokeObjectURL(url);
+  return { ok: true };
+}
+
+/**
+ * After an import or a reset: the old `Object.assign(gs, ...)` brought a
+ * state whose pause was off, and the benches forgot their layouts and the
+ * offline summary of the game that is gone closed (old `hardReset`). The
+ * frame clock counts from now. A stored save that would not load was kept
+ * under a backup key and the store takes writes again.
+ */
+function afterNewState(now: number, stored: Stored): void {
+  forgetLayouts();
+  game.offline = null;
+  setPaused(false);
+  pace.restart(performance.now(), now);
+  if (store.locked === null) game.loadError = null;
+  if (stored.backupKey !== null) game.backupKey = stored.backupKey;
+  if (stored.write.ok) {
+    game.savedAt = now;
+    if (game.loadError === null) game.problem = null;
+  } else {
+    game.problem = stored.write.reason;
+  }
+  publish();
+}
+
+/**
+ * The old Import: replace the running game with a save file's text
+ * (`saveFile.ts`). Refused, nothing changes: not the game, not the stored
+ * save.
+ */
+export function importSave(text: string): ImportOutcome {
+  const refused = notNow();
+  if (refused) return refused;
+  const now = Date.now();
+  const outcome = importSaveText(desk, text, now);
+  if (outcome.ok) afterNewState(now, outcome);
+  return outcome;
+}
+
+/** Read a picked file and import it: the Menu's Import and the floor 0 card's Import a save. */
+export async function importSaveFile(file: File): Promise<ImportOutcome> {
+  let text: string;
+  try {
+    text = await file.text();
+  } catch (err) {
+    return { ok: false, reason: `the file could not be read: ${(err as Error).message}` };
+  }
+  return importSave(text);
+}
+
+/** The old Reset, after its question: a new game, written over the stored save. */
+export function resetGame(): Done<Stored> {
+  const refused = notNow();
+  if (refused) return refused;
+  const now = Date.now();
+  const stored = resetSave(desk, newSeed(), now);
+  afterNewState(now, stored);
+  return { ok: true, ...stored };
 }
 
 async function catchUpFor(elapsedMs: number): Promise<void> {
@@ -236,6 +343,7 @@ export function setAsideBrokenSave(): string | null {
   const backupKey = store.setAsideBroken(Date.now());
   game.loadError = null;
   game.problem = null;
+  game.backupKey = backupKey;
   save();
   return backupKey;
 }

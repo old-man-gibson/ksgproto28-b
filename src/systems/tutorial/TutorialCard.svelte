@@ -1,8 +1,9 @@
 <script lang="ts">
   import Button from '../../ui/components/Button.svelte';
   import Tip from '../../ui/components/Tip.svelte';
-  import { send, viewOf } from '../../ui/game.svelte';
+  import { importSaveFile, send, viewOf } from '../../ui/game.svelte';
   import { ticksToTime } from '../../ui/job';
+  import { importLine } from '../../ui/saveFile';
   import ArtIcon from '../../ui/icons/ArtIcon.svelte';
   import { targetNow } from '../../ui/tutorialScreen';
   import { exertionLines } from '../combat/styleText';
@@ -71,13 +72,26 @@
   /**
    * The offer to a returning player, on the first step only, so it is seen
    * once, on a new save, and gone with the first pick from the rack. Two
-   * presses: the second names what the player gets.
+   * presses: the second names what the player gets. Import a save is the
+   * Menu's Import (`importSaveFile`, UI port U8b), here because the Menu
+   * waits for the end of floor 0; its outcome is the line under the offer.
    */
   let confirmingSkip = $state(false);
   let refused = $state<string | null>(null);
+  let fileInput: HTMLInputElement | undefined = $state();
+  let fileLine = $state<string | null>(null);
 
   function act(result: { ok: boolean; reason?: string }): void {
     refused = result.ok ? null : (result.reason ?? 'refused');
+  }
+
+  async function onFile(event: Event & { currentTarget: HTMLInputElement }): Promise<void> {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = '';
+    // No file: the picker was closed without one, and nothing was asked.
+    if (!file) return;
+    fileLine = importLine(await importSaveFile(file));
   }
 </script>
 
@@ -174,7 +188,12 @@
         {:else}
           <span class="dim">Played before?</span>
           <button type="button" class="tiny" onclick={() => (confirmingSkip = true)}>Skip floor 0</button>
+          <button type="button" class="tiny" data-testid="tutorial-import" onclick={() => fileInput?.click()}>Import a save</button>
         {/if}
+        <!-- Outside the skip toggle: one input, there when the picker reports the file. -->
+        <input type="file" accept="application/json" hidden bind:this={fileInput} onchange={onFile} data-testid="tutorial-file" />
+        <!-- The import's outcome, with the offer: a save that lands past the first step takes both away. -->
+        {#if fileLine}<p class="file-line dim" role="status" data-testid="tutorial-file-line">{fileLine}</p>{/if}
       </div>
     {/if}
     {#if refused}<p class="small dim">Not done: {refused}.</p>{/if}
@@ -300,6 +319,12 @@
     gap: var(--space-2);
     padding-top: var(--space-2);
     border-top: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
+  }
+
+  .file-line {
+    flex-basis: 100%;
+    margin: 0;
+    overflow-wrap: anywhere;
   }
 
   .tiny {
