@@ -142,6 +142,10 @@ export interface ShopLineView {
   name: string;
   icon: string;
   price: number;
+  /** The grade a graded material is sold at; null for an item or a plain material. */
+  quality: QualityTier | null;
+  /** Whether an item's requirements hold now (the ware window's ✔ or 🔒); null when it has none. */
+  met: boolean | null;
 }
 
 export interface CounterView {
@@ -212,6 +216,12 @@ const system = defineSystem<ShopsState, ShopsView>({
     const counts = ctx.read(counters);
     const goldGain = statOf(ctx, 'goldGain');
     const here = ctx.read(world).spot;
+    // Asked only for an item with requirements: a shelf without one reads nothing more.
+    let reader: ReturnType<typeof conditionReader> | undefined;
+    const met = (line: ShopLine): boolean | null => {
+      const reqs = line.kind === 'item' ? ITEMS[line.id]?.requirements : undefined;
+      return reqs?.length ? conditionsMet((reader ??= conditionReader(ctx)), reqs) : null;
+    };
     return {
       gold: ctx.read(gold).gold,
       counters: Object.values(NPCS)
@@ -229,6 +239,8 @@ const system = defineSystem<ShopsState, ShopsView>({
             name: lineName(line),
             icon: lineIcon(line),
             price: buyPrice(counts, n.id, line, goldGain),
+            quality: line.kind === 'material' && isGraded(line.id) ? lineQuality(line) : null,
+            met: met(line),
           })),
         })),
     };

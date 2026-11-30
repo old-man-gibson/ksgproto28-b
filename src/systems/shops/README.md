@@ -6,9 +6,37 @@ the other half of the counter and lives with the goods: `items/sell`,
 `docs/SPINE.md` section 8.
 
 Imports: `counters`, `gold`, `items`, `log`, `materials`, `npcs`, `skills`,
-`stats`, `world`. Panel "Shop": every counter at the spot, its shelf, the
-price per unit, Buy 1 and Buy 5. Sell buttons are in the pack and the
-material list of the Inventory panel.
+`stats`, `world`. Panel "Shop": every counter at the spot. Sell buttons are
+in the pack and the material list of the Inventory panel.
+
+## Panel (UI port U7c)
+
+The counter of the old `panels/LocationPanel.svelte` (lines 496 to 679):
+
+- The head: the shop's name, the person, "known customer" or "stranger
+  prices — say hello", the gold on you; 🤝 Say hello while not greeted
+  (`npcs/talk`).
+- A card per ware (`ShopPanel.svelte`): the icon, the name, "have n" (the
+  line keeps its height at 0), the facts (`wares.ts` `wareFacts`: an
+  item's slot, "—" for quality and, while runecarving is open, its rune slot
+  range; a graded material's grade), the price, Buy and ×5. Buy and ×5 are
+  off while the purse holds less than one unit, the reason as their title.
+  The card dims then.
+- The ware window (`WareWindow.svelte`), from a click on the card's upper
+  part: an item's text, slot, wield, quality, "rune slots n–m (rolled on
+  purchase)", stats ("No modifiers."), on-hit damage, hands, requirements
+  (✔ or 🔒), tags; a material's text, "(sold at this grade only)", "On use"
+  (restores, grants, cures, cooldown), tags; the price line with the gold on
+  you and the count held, Buy and ×5. It reads the live shelf.
+- The count held (`wareHeld`, the old `heldOf`) is read from the items view
+  (the pack) and the materials view; the runecarving shutter from the
+  counters view.
+- View: each line carries `quality` (the grade a graded material is sold
+  at, else null) and `met` (whether an item's requirements hold, null when
+  it has none; the condition reader is made only for such a line).
+- The old ×5 stood only on a material that teaches no recipe; an item and a
+  recipe card had Buy alone. Here ×5 stands on every line (step 2's Buy 5),
+  for the user to confirm (`docs/UI.md`, U7c).
 
 ## Slice
 
