@@ -14,6 +14,7 @@
   import { theme, themeLabel } from './theme.svelte';
   import Transport, { rules as pauseRules } from './Transport.svelte';
   import { screenNow } from './tutorialScreen';
+  import WeatherCard from './WeatherCard.svelte';
 
   interface Props {
     sky: SkyReading;
@@ -106,16 +107,7 @@
             <span class="wx-kind">{capital(chip.kind)}</span>
           </span>
           {#snippet tip()}
-            <div class="tip-head"><GlyphText text="{chip.icon} {chip.kind} · feels {chip.band}" /></div>
-            {#if forecast?.prognosis}
-              <div class="tip-sub"><GlyphText text="🌦 Prognosis: {forecast.region}" /></div>
-            {/if}
-            {#each forecast?.rows ?? [] as row (row.label)}
-              <div class="wx-row" class:rough={row.quality === 'rough'}>
-                <span class="wx-when">{row.label}</span>
-                <span><GlyphText text="{row.text}{row.quality === 'rough' ? ' (?)' : ''}" /></span>
-              </div>
-            {/each}
+            <WeatherCard {chip} {forecast} />
           {/snippet}
         </Tip>
       {/if}
@@ -346,26 +338,6 @@
 
   .tip-head {
     font-weight: 600;
-  }
-
-  .tip-sub {
-    margin-top: var(--space-1);
-    color: var(--color-text-dim);
-  }
-
-  .wx-row {
-    display: grid;
-    grid-template-columns: 6.5em minmax(0, 1fr);
-    gap: var(--space-2);
-  }
-
-  .wx-when {
-    color: var(--color-text-dim);
-    white-space: nowrap;
-  }
-
-  .wx-row.rough {
-    color: var(--color-text-dim);
   }
 
   .purse {

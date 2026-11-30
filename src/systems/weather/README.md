@@ -30,7 +30,9 @@ trainer of `systems/chronosense.ts` (its readers are in `clock`), and
     full day lived until it manifests.
 - Publishes the forecast Weathersense reads (`view.forecast`).
 
-No panel of its own. `SkyPanel.svelte` is mounted in the Location panel.
+No panel of its own. `SkyPanel.svelte` is mounted in the Location panel and
+drawn at phone width only: wider, the header weather chip's card holds the
+forecast, as the old desktop's did (UI port U8b).
 
 ## Files
 
@@ -40,7 +42,7 @@ No panel of its own. `SkyPanel.svelte` is mounted in the Location panel.
 | `sample.ts` | The noise field, the baseline, `classify`, fronts, calm, `weatherAt` |
 | `senses.ts` | Weathersense (severity, the trainer, the forecast rows) and the trainer of Chronosense |
 | `validation.ts` | `skyContentIssues`, the sky lint (old `skyValidation.ts`) |
-| `SkyReadout.svelte`, `SkyPanel.svelte` | The Sky readout of the Location panel |
+| `SkyReadout.svelte`, `SkyPanel.svelte` | The Sky readout of the Location panel (phone width) |
 | `defs.ts` | The registries, their lookups, the constants of the climate |
 | `content/terrains.json` | 8 terrain profiles |
 | `content/sky_tables.json` | 1 sky table, `malgeri` |

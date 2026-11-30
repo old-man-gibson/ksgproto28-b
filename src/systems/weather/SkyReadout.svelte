@@ -3,10 +3,16 @@
   import type { ForecastView } from './index';
 
   /**
-   * What Weathersense reads where the player stands (the old header weather
-   * chip's tooltip): the sky now, from level 5 the prognosis heading, and one
-   * row per forecast row the level opens. Nothing below level 1. Props only,
-   * so a test renders it with a view; `SkyPanel.svelte` passes the game's.
+   * What Weathersense reads where the player stands: the sky now, from level
+   * 5 the prognosis heading, and one row per forecast row the level opens.
+   * Nothing below level 1. Props only, so a test renders it with a view;
+   * `SkyPanel.svelte` passes the game's.
+   *
+   * Phone width only (640 px and narrower). The old desktop showed the
+   * forecast in the header weather chip's card alone (`ui/WeatherCard.svelte`
+   * here), and so does this one: wider than 640 px the readout is not drawn
+   * (UI port U8b). The phone header has no weather chip, so there the
+   * readout stays until U10 ports the old phone's sky line (`SkyStrip.svelte`).
    *
    * Layout rule: every line is one fixed-height line. The sky changing over
    * time changes text, never the height; rows are added only by a level.
@@ -43,6 +49,13 @@
     border: var(--border);
     border-radius: var(--radius);
     background: var(--color-surface);
+  }
+
+  /* Wider than the phone: the header's weather chip holds the forecast. */
+  @media (min-width: 641px) {
+    .card {
+      display: none;
+    }
   }
 
   h3 {
