@@ -12,16 +12,22 @@
  * view and `send` dispatches to it. A new game plays the tutorial through its
  * commands to the step a case needs.
  */
+import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Command, Kernel } from '../src/kernel';
 import CombatPanel from '../src/systems/combat/CombatPanel.svelte';
+import { describeMod, ITEMS } from '../src/systems/items';
+import QuestsPanel from '../src/systems/quests/QuestsPanel.svelte';
 import StationsRow from '../src/systems/stations/StationsRow.svelte';
+import { STYLES } from '../src/systems/styles';
+import TutorialCard from '../src/systems/tutorial/TutorialCard.svelte';
 import {
   chooseSpell,
   chooseStance,
   chooseWeapon,
   skipTutorial,
+  TUTORIAL_STEP_LIST,
   type TutorialView,
 } from '../src/systems/tutorial';
 import LocationPanel from '../src/systems/world/LocationPanel.svelte';
@@ -99,6 +105,12 @@ function atStep(id: string, seed = 21): Kernel {
   return k;
 }
 
+/** The labels of the buttons in an HTML part, whitespace folded. */
+const buttons = (html: string): string[] =>
+  [...html.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map((m) =>
+    m[1].replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+  );
+
 /** The opening tag of the element carrying `data-testid="<id>"`. */
 const tagOf = (html: string, id: string): string => new RegExp(`<[^>]*data-testid="${id}"[^>]*>`).exec(html)?.[0] ?? '';
 
@@ -118,6 +130,72 @@ function part(html: string, id: string, tag = 'div'): string {
 }
 
 const text = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+describe('the floor 0 card', () => {
+  it('the first step: its number, the rack in the old order with the sword picked, its facts, the shield, Take, the offer', () => {
+    atStep('arm');
+    const html = render(TutorialCard).body;
+    expect(html).toContain('aria-label="Floor 0, step 1 of 9"');
+    expect(text(html)).toContain('1/9 Take a weapon');
+    const choice = part(html, 'tutorial-choice');
+    expect(buttons(choice).slice(0, 5)).toEqual([
+      '🗡️ Rusty Sword',
+      `${ITEMS.old_spear.icon} Old Spear`,
+      `${ITEMS.iron_dagger.icon} Iron Dagger`,
+      `${ITEMS.old_hammer.icon} Old Hammer`,
+      '👊 Unarmed',
+    ]);
+    // The sword is picked, not taken: a press on Take takes it.
+    expect(/<button[^>]*aria-pressed="true"[^>]*>[\s\S]*?Rusty Sword/.test(choice)).toBe(true);
+    expect(text(part(html, 'tutorial-rack-facts'))).toBe(`🗡️ Rusty Sword: One-handed, ${ITEMS.rusty_sword.mods.map((m) => describeMod(m)).join(', ')}`);
+    const shield = ITEMS.wooden_shield;
+    expect(text(choice)).toContain(`Take the ${shield.icon} ${shield.name} too (${shield.mods.map((m) => describeMod(m)).join(', ')})`);
+    // The suffix is laid out for every pick and drawn for a two-handed one.
+    expect(choice).toMatch(/class="[^"]*\bneed\b[^"]*\boff\b[^"]*"[^>]*>— needs a free hand/);
+    expect(buttons(choice).at(-1)).toBe('Take 🗡️ Rusty Sword');
+    expect(text(part(html, 'tutorial-offer'))).toBe('Played before? Skip floor 0');
+    // The step points at the card's own control: the outline and the ring.
+    expect(tagOf(html, 'tutorial-choice')).toMatch(/class="[^"]*tutorial-target[^"]*glow/);
+  });
+
+  it('the stance step: three stances, each with its modifiers listed, the stance held pressed; no offer', () => {
+    atStep('stance');
+    const html = render(TutorialCard).body;
+    expect(html).toContain('aria-label="Floor 0, step 2 of 9"');
+    const choice = part(html, 'tutorial-choice');
+    // A stance's icon is its art when the licensed file is on disk, its emoji otherwise (ArtIcon): names only.
+    const named = (label: string) => label.replace(/^[^A-Za-z]+/, '');
+    expect(buttons(choice).map(named)).toEqual(['Neutral', 'Frenzy', 'Brace']);
+    const listed = (id: string) => (STYLES[id].mods.length ? STYLES[id].mods.map((m) => describeMod(m)).join(', ') : 'no modifiers');
+    expect(text(choice)).toContain(`Neutral: ${listed('balanced')}`);
+    expect(text(choice)).toContain(`Frenzy: ${listed('aggressive')}`);
+    expect(text(choice)).toContain(`Brace: ${listed('defensive')}`);
+    expect(choice).toMatch(/<(img|span) class="(art|glyph)/);
+    expect(/<button[^>]*aria-pressed="true"[^>]*>[\s\S]*?Neutral/.test(choice)).toBe(true);
+    expect(html).not.toContain('data-testid="tutorial-offer"');
+  });
+
+  it('the spell step: each word with its mana; the view carries the old card’s cost, cooldown, text and damage type', () => {
+    const k = atStep('spell');
+    const html = render(TutorialCard).body;
+    expect(buttons(part(html, 'tutorial-choice'))).toEqual(['🔥 Fire — 2 mana', '❄️ Ice — 2 mana', '⚡ Spark — 2 mana']);
+    const fire = tutorialView(k).spells.find((s) => s.word === 'fire')!;
+    expect(fire.mana).toBe(2);
+    expect(fire.cooldown).toBeGreaterThan(0);
+    expect(fire.element).toBe('heat');
+    expect(fire.desc.length).toBeGreaterThan(0);
+  });
+
+  it('a step that points at the map draws no ring on the card; the card is gone once the tutorial ends', () => {
+    const k = atStep('cellblock');
+    const html = render(TutorialCard).body;
+    expect(text(html)).toContain('3/9 Leave the cell');
+    expect(html).not.toContain('tutorial-target');
+    expect(k.dispatch(skipTutorial()).ok).toBe(true);
+    expect(render(TutorialCard).body).not.toContain('data-testid="tutorial-card"');
+  });
+
+});
 
 describe('the pointer in the panels', () => {
   it('a step that walks: the beacon on the pin it names, the map open with no fold, no region tabs and no tower section', () => {
@@ -249,5 +327,16 @@ describe('bringing the pointer into view', () => {
     expect(scrollTarget(box, 50, 40)).toBe(0);
     // Far down: no further than the room.
     expect(scrollTarget({ ...box, scrollTop: 900 }, 2000, 40)).toBe(100);
+  });
+});
+
+describe('the Quests panel’s Guide', () => {
+  it('offers the tutorial’s steps again, folded, as the last line of the tutorial says', () => {
+    atStep('arm');
+    expect(TUTORIAL_STEP_LIST.length).toBe(9);
+    const html = render(QuestsPanel).body;
+    expect(text(part(html, 'quests-guide', 'button'))).toBe('▸ 📘 Guide — the floor 0 tutorial, step by step');
+    expect(html).not.toContain('aria-label="Guide"');
+    expect(readFileSync('src/systems/tutorial/content/tutorial_text.json', 'utf8')).toContain('on the Quests tab under Guide');
   });
 });

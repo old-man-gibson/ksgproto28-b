@@ -20,14 +20,14 @@ import {
   type DeepReadonly,
   type RecordOf,
 } from '../../kernel';
-import { composeArcane } from '../arcane';
+import { ARCANE_WORDS, composeArcane } from '../arcane';
 import attributes, { attrXpNeeded, grantAttrXp } from '../attributes';
 import combat, { abandon } from '../combat';
 import counters, { bumpCounter, counterValue, type CountersState } from '../counters';
 import items, { equipNow, grantItem, ITEMS } from '../items';
 import { fillText, logLine, textSchema, type TextRecord } from '../log';
-import { addSpell, specLines } from '../spellcraft';
-import styles, { pickStyleNow, STYLES, type StyleDef } from '../styles';
+import { addSpell } from '../spellcraft';
+import styles, { pickStyleNow, styleUnlocked, STYLES } from '../styles';
 import world, { arrived, placeNow, SPOTS, type WorldState } from '../world';
 import rackData from './content/tutorial_rack.json';
 import stepsData from './content/tutorial_steps.json';
@@ -197,15 +197,6 @@ export const chooseStance = defineCommand<{ style: string }>('tutorial/choose-st
  */
 export const chooseSpell = defineCommand<{ word: string }>('tutorial/choose-spell');
 
-/** A stance's modifiers as "Label: fact" text for the card, one per line. */
-function modLines(def: StyleDef): string[] {
-  return def.mods.map((m) => {
-    const sign = m.value >= 0 ? '+' : '-';
-    const size = Math.abs(m.value) * 100;
-    return m.op === 'mult' ? `${m.stat}: ${sign}${+size.toFixed(1)}%` : `${m.stat}: ${sign}${+size.toFixed(1)} points`;
-  });
-}
-
 type C = Ctx<TutorialState>;
 
 function factsOf(ctx: { read: C['read'] }): Facts {
@@ -230,10 +221,14 @@ export interface TutorialView {
   rack: { id: string; name: string; icon: string; hands: 'one' | 'two' | 'none' }[];
   /** The skip is offered on the first step only, as in the old build. */
   canSkip: boolean;
-  /** The stance buttons, while the stance step is shown. */
-  stances: { id: string; name: string; icon: string; lines: string[]; current: boolean }[];
-  /** The spell buttons, while the spell step is shown. */
-  spells: { word: string; name: string; icon: string; lines: string[] }[];
+  /** The stance buttons, while the stance step is shown. The card words each stance from its content (STYLES). */
+  stances: { id: string; name: string; icon: string; current: boolean }[];
+  /**
+   * The spell buttons, while the spell step is shown: the word's icon and
+   * text, the one-word sentence's name, mana cost and cooldown (ticks), and
+   * the word's damage type (the old card's button and card).
+   */
+  spells: { word: string; name: string; icon: string; mana: number; cooldown: number; desc: string; element: string | null }[];
 }
 
 export interface TutorialState {}
@@ -350,19 +345,21 @@ const system = defineSystem<TutorialState, TutorialView>({
       rack: rackOpen
         ? Object.values(TUTORIAL_RACK).map((p) => ({
             id: p.id,
-            name: p.item ? (ITEMS[p.item]?.name ?? p.item) : 'Nothing',
+            // The old card's `rackLabel`: "👊 Unarmed" for the empty pick.
+            name: p.item ? (ITEMS[p.item]?.name ?? p.item) : 'Unarmed',
             icon: p.item ? (ITEMS[p.item]?.icon ?? '') : '👊',
             hands: p.hands,
           }))
         : [],
       canSkip: active && step !== null && step.id === shown[0].id,
+      // The stances open now, in the card's order (the old card's `styleUnlocked`
+      // filter; the three are open on a new save, tests/tutorial.test.ts).
       stances:
         step?.choice === 'stance'
-          ? TUTORIAL_STANCES.map((id) => ({
+          ? TUTORIAL_STANCES.filter((id) => styleUnlocked(ctx, STYLES[id])).map((id) => ({
               id,
               name: STYLES[id].name,
               icon: STYLES[id].icon,
-              lines: modLines(STYLES[id]),
               current: ctx.read(styles).style === id,
             }))
           : [],
@@ -370,7 +367,16 @@ const system = defineSystem<TutorialState, TutorialView>({
         step?.choice === 'spell'
           ? TUTORIAL_SPELLS.map((word) => {
               const spec = composeArcane([word]);
-              return { word, name: spec?.name ?? word, icon: spec?.icon ?? '', lines: spec ? specLines(spec) : [] };
+              const def = ARCANE_WORDS[word];
+              return {
+                word,
+                name: spec?.name ?? word,
+                icon: def?.icon ?? '',
+                mana: spec?.manaCost ?? 0,
+                cooldown: spec?.cooldown ?? 0,
+                desc: def?.desc ?? '',
+                element: def?.element ?? null,
+              };
             })
           : [],
     };

@@ -4,7 +4,8 @@
  * card. Port of `targetLabel`, `conditionEffects`, `conditionTotal`,
  * `grantLine`, `counterLines` and `specLines` of the old `ui/lib/format.ts`
  * (UI port U6). The short "Label: fact" form of `spellcraft/lines.ts` stays
- * for the tutorial's card.
+ * for the spellcraft view's `lines`; the tutorial's card shows the old
+ * card's cost, cooldown and damage type (UI port U8).
  *
  * Pure: it reads content only, never a view.
  */

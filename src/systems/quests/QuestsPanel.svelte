@@ -7,6 +7,7 @@
   import { inMappedRegion } from '../world';
   import PeopleList from '../npcs/PeopleList.svelte';
   import type { DeepReadonly } from '../../kernel';
+  import { TUTORIAL_STEP_LIST } from '../tutorial';
   import quests, { acceptQuest, turnInQuest, type QuestView } from './index';
 
   // The quests panel: the people here (greeting), the work they offer, the
@@ -16,6 +17,13 @@
   const book = $derived(viewOf(quests));
 
   let picked = $state<string | null>(null);
+
+  /**
+   * The tutorial's steps, readable again for good (the old Guide: a one-time
+   * tutorial does not count as an explanation). Folded by default; the
+   * tutorial's last line points here (UI port U8).
+   */
+  let guideOpen = $state(false);
 
   /** Go links: town places always (the city has no fog), everywhere else with the Wayfinding boon. */
   const wayfinding = $derived(viewOf(prestige).wayfinding);
@@ -85,6 +93,21 @@
       <li class="dim">None.</li>
     {/each}
   </ul>
+
+  <!-- Last in the panel: opening it grows the panel at its foot and moves nothing above. -->
+  <button type="button" class="guide-toggle" aria-expanded={guideOpen} onclick={() => (guideOpen = !guideOpen)} data-testid="quests-guide">
+    {guideOpen ? '▾' : '▸'} 📘 Guide — the floor 0 tutorial, step by step
+  </button>
+  {#if guideOpen}
+    <ol class="card guide" aria-label="Guide">
+      {#each TUTORIAL_STEP_LIST as step (step.id)}
+        <li>
+          <b>{step.title}</b>
+          <div class="dim">{step.desc}</div>
+        </li>
+      {/each}
+    </ol>
+  {/if}
 </section>
 
 <style>
@@ -160,5 +183,30 @@
   .desc {
     margin: 0;
     font-size: var(--text-sm);
+  }
+
+  .guide-toggle {
+    align-self: flex-start;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .guide-toggle:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .guide {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding-left: var(--space-6);
   }
 </style>
