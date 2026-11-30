@@ -2,7 +2,8 @@
  * The shop's ware cards and ware window (UI port U7c): the counter of the old
  * `panels/LocationPanel.svelte` (lines 496 to 679) on the Shop panel. The old
  * head ("known customer" or "stranger prices — say hello", the gold on you),
- * a card per ware (icon, name, "have n", the facts, the price, Buy and ×5),
+ * a card per ware (icon, name, "have n", the facts, the price, Buy, and ×5
+ * on a material that teaches no recipe),
  * and the window a card's click opens. Rendered on the server over a kernel
  * the test builds; the window is rendered with its props, since a server
  * render cannot click. The old `wareFacts` and `heldOf` are `shops/wares.ts`.
@@ -12,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Command, Kernel } from '../src/kernel';
 import type { AttributesState } from '../src/systems/attributes';
 import { condsText, describeMod, fmt, ITEMS, WIELD_NAMES, wieldOf } from '../src/systems/items';
+import { MATERIALS } from '../src/systems/materials';
 import { damageTypeName } from '../src/systems/mutagens';
 import type { ShopLineView, ShopsView } from '../src/systems/shops';
 import ShopPanel from '../src/systems/shops/ShopPanel.svelte';
@@ -167,9 +169,9 @@ describe('the Shop panel (the old counter)', () => {
 
   it('the Rack: an item card tells slot and quality, and its rune slots while runecarving is open', () => {
     at('wrights_gate', 500, BOSS);
-    expect(textOf(card('ward_outfitter', 'iron_breastplate'))).toMatch(/^🎽 Iron Breastplate slot Chest quality — \d+ Buy ×5$/);
+    expect(textOf(card('ward_outfitter', 'iron_breastplate'))).toMatch(/^🎽 Iron Breastplate slot Chest quality — \d+ Buy$/);
     at('wrights_gate', 500, { ...BOSS, 'flag:unlock_runecarving': 1 });
-    expect(textOf(card('ward_outfitter', 'iron_breastplate'))).toMatch(/^🎽 Iron Breastplate slot Chest quality — runes 0–4 \d+ Buy ×5$/);
+    expect(textOf(card('ward_outfitter', 'iron_breastplate'))).toMatch(/^🎽 Iron Breastplate slot Chest quality — runes 0–4 \d+ Buy$/);
   });
 
   it('a held item is counted in the pack', () => {
@@ -203,7 +205,7 @@ describe('the ware window (the old window)', () => {
     expect(text).toContain(`Stats ${def.mods.map((m) => describeMod(m)).join(' ')}`);
     expect(text).toContain(`Requires 🔒 ${condsText(def.requirements)}`);
     expect(text).toContain('Tags metal heavy');
-    expect(text).toContain(`${line.price} · 12 on you · have 1 Buy ×5`);
+    expect(text).toMatch(new RegExp(`${line.price} · 12 on you · have 1 Buy$`));
   });
 
   it('a weapon tells its wield; requirements met read ✔; rune slots stay out while runecarving is shut', () => {
@@ -247,5 +249,35 @@ describe('the ware window (the old window)', () => {
     expect(html.match(/disabled/g)).toHaveLength(2);
     const meat = lineOf(at('granary_kitchens', 50), 'head_chef', 'raw_meat');
     expect(textOf(render(WareWindow, { props: props(meat) }).body)).toMatch(/Tags( [a-z_]+)+/);
+  });
+});
+
+describe('×5 (old LocationPanel 540 and 672): only on a material that teaches no recipe', () => {
+  /** The ware window over `line`, as text: its price line ends it. */
+  const windowText = (line: ShopLineView) =>
+    textOf(
+      render(WareWindow, {
+        props: { counter: { name: 'A counter', npcName: 'A person' }, line, gold: 500, held: 0, runesOpen: false, onbuy: () => {}, onclose: () => {} },
+      }).body,
+    );
+
+  it('no ×5 on an item line or on a recipe card, on the card and in the window; ×5 on a plain material and on a consumable that teaches nothing', () => {
+    // Gear: Buy only.
+    const rack = at('wrights_gate', 500, BOSS);
+    expect(textOf(card('ward_outfitter', 'iron_sword'))).toMatch(/ Buy$/);
+    expect(windowText(lineOf(rack, 'ward_outfitter', 'iron_sword'))).toMatch(/ Buy$/);
+    // A recipe card, a consumable that teaches a dish: Buy only.
+    const larder = at('granary_kitchens', 500);
+    expect(MATERIALS.recipe_seared_stew.consumable?.teaches).toBeTruthy();
+    expect(textOf(card('head_chef', 'recipe_seared_stew'))).toMatch(/ Buy$/);
+    expect(windowText(lineOf(larder, 'head_chef', 'recipe_seared_stew'))).toMatch(/ Buy$/);
+    // A plain material: Buy and ×5.
+    expect(textOf(card('head_chef', 'raw_meat'))).toMatch(/ Buy ×5$/);
+    expect(windowText(lineOf(larder, 'head_chef', 'raw_meat'))).toMatch(/ Buy ×5$/);
+    // A consumable that teaches nothing, a salve: Buy and ×5.
+    const hatch = at('alembic_row_gate', 500);
+    expect(MATERIALS.healing_salve.consumable?.teaches).toBeUndefined();
+    expect(textOf(card('row_apothecary', 'healing_salve'))).toMatch(/ Buy ×5$/);
+    expect(windowText(lineOf(hatch, 'row_apothecary', 'healing_salve'))).toMatch(/ Buy ×5$/);
   });
 });

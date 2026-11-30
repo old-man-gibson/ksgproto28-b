@@ -9,7 +9,7 @@
   import { MATERIALS, QUALITY_TIERS } from '../materials';
   import { damageTypeName } from '../mutagens';
   import type { CounterView, ShopLineView } from './index';
-  import { runeRangeText } from './wares';
+  import { offersFive, runeRangeText } from './wares';
 
   /**
    * One ware, in full: the window a click on a ware card opens. Port of the
@@ -101,7 +101,9 @@
       </span>
       <span class="ware-btns">
         <button type="button" class="small" disabled={short} title={short ? shortText : undefined} onclick={() => onbuy(1)}>Buy</button>
-        <button type="button" class="small" disabled={short} title={short ? shortText : undefined} onclick={() => onbuy(5)}>×5</button>
+        {#if offersFive(line)}
+          <button type="button" class="small" disabled={short} title={short ? shortText : undefined} onclick={() => onbuy(5)}>×5</button>
+        {/if}
       </span>
     </div>
   </div>

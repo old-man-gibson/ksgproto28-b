@@ -19,24 +19,27 @@ The counter of the old `panels/LocationPanel.svelte` (lines 496 to 679):
 - A card per ware (`ShopPanel.svelte`): the icon, the name, "have n" (the
   line keeps its height at 0), the facts (`wares.ts` `wareFacts`: an
   item's slot, "—" for quality and, while runecarving is open, its rune slot
-  range; a graded material's grade), the price, Buy and ×5. Buy and ×5 are
-  off while the purse holds less than one unit, the reason as their title.
-  The card dims then.
+  range; a graded material's grade), the price, Buy, and ×5 on a material
+  that teaches no recipe (`offersFive`). Buy and ×5 are off while the purse
+  holds less than one unit, the reason as their title. The card dims then.
 - The ware window (`WareWindow.svelte`), from a click on the card's upper
   part: an item's text, slot, wield, quality, "rune slots n–m (rolled on
   purchase)", stats ("No modifiers."), on-hit damage, hands, requirements
   (✔ or 🔒), tags; a material's text, "(sold at this grade only)", "On use"
   (restores, grants, cures, cooldown), tags; the price line with the gold on
-  you and the count held, Buy and ×5. It reads the live shelf.
+  you and the count held, Buy, and ×5 as on the card. It reads the live
+  shelf.
 - The count held (`wareHeld`, the old `heldOf`) is read from the items view
   (the pack) and the materials view; the runecarving shutter from the
   counters view.
 - View: each line carries `quality` (the grade a graded material is sold
   at, else null) and `met` (whether an item's requirements hold, null when
   it has none; the condition reader is made only for such a line).
-- The old ×5 stood only on a material that teaches no recipe; an item and a
-  recipe card had Buy alone. Here ×5 stands on every line (step 2's Buy 5),
-  for the user to confirm (`docs/UI.md`, U7c).
+- ×5 stands only on a material that teaches no recipe, as on the old card
+  and in the old window (old `panels/LocationPanel.svelte` 540 and 672); an
+  item and a recipe card have Buy alone. The first U7c commits kept step 2's
+  Buy 5 on every line for the user to confirm; the user chose the old rule
+  (`docs/UI.md`, U7c). `shops/buy` still takes any quantity.
 
 ## Slice
 

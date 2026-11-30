@@ -1,8 +1,9 @@
 /**
- * A ware as the shop's card says it: the facts under the name and the count
- * held. Port of `wareFacts` and `heldOf` of the old
- * `panels/LocationPanel.svelte` (UI port U7c). Reads content only; what the
- * player holds comes from the items and materials views, passed in.
+ * A ware as the shop's card says it: the facts under the name, the count
+ * held and whether ×5 stands beside Buy. Port of `wareFacts`, `heldOf` and
+ * the ×5 condition of the old `panels/LocationPanel.svelte` (UI port U7c).
+ * Reads content only; what the player holds comes from the items and
+ * materials views, passed in.
  */
 import type { DeepReadonly } from '../../kernel';
 import { ITEMS, runeSlotRange, SLOT_NAMES } from '../items';
@@ -43,6 +44,16 @@ export function wareFacts(line: Line, runesOpen: boolean): WareFact[] {
   }
   if (!MATERIALS[line.id]?.graded || !line.quality) return [];
   return [{ label: 'quality', value: QUALITY_TIERS[line.quality].name }];
+}
+
+/**
+ * Whether a line offers ×5 beside Buy: a material that teaches no recipe.
+ * Gear and a recipe card have Buy alone. The old card and window (old
+ * `panels/LocationPanel.svelte` 540 and 672). The button only: `shops/buy`
+ * takes any quantity.
+ */
+export function offersFive(line: Pick<Line, 'kind' | 'id'>): boolean {
+  return line.kind === 'material' && !MATERIALS[line.id]?.consumable?.teaches;
 }
 
 /**

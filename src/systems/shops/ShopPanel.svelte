@@ -7,14 +7,15 @@
   import { talkTo } from '../npcs';
   import shops, { buy } from './index';
   import WareWindow from './WareWindow.svelte';
-  import { wareFacts, wareHeld } from './wares';
+  import { offersFive, wareFacts, wareHeld } from './wares';
 
   /**
    * The shop panel: every counter at the spot the player stands on. Port of
    * the old Location panel's counter (old `panels/LocationPanel.svelte`, UI
    * port U7c): the head ("known customer" or "stranger prices", the gold on
    * you), a card per ware (the icon, the name, the count held, the facts,
-   * the price, Buy and ×5) and the ware window a card's click opens
+   * the price, Buy, and ×5 on a material that teaches no recipe) and the
+   * ware window a card's click opens
    * (`WareWindow.svelte`). Selling is on the Inventory panel (the goods sell
    * anywhere, as in the old build).
    *
@@ -78,7 +79,9 @@
               <span class="ware-price num">{line.price} <GlyphText text="🪙" /></span>
               <span class="ware-btns">
                 <button type="button" class="small" disabled={short} title={short ? shortText : undefined} onclick={() => buyWare(c.npc, line.index, 1)}>Buy</button>
-                <button type="button" class="small" disabled={short} title={short ? shortText : undefined} onclick={() => buyWare(c.npc, line.index, 5)}>×5</button>
+                {#if offersFive(line)}
+                  <button type="button" class="small" disabled={short} title={short ? shortText : undefined} onclick={() => buyWare(c.npc, line.index, 5)}>×5</button>
+                {/if}
               </span>
             </div>
           </div>
