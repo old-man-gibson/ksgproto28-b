@@ -1,7 +1,13 @@
 <script lang="ts">
+  import type { DeepReadonly } from '../../kernel';
   import Button from '../../ui/components/Button.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
+  import { openPanelNow } from '../../ui/panelRequest.svelte';
+  import atlas, { BENCH_PANELS } from '../atlas';
+  import { DISCIPLINES } from '../benches';
   import combat from '../combat';
+  import psionic from '../psionic';
+  import skills, { type SkillNodeView } from '../skills';
   import RaidTrack from '../combat/RaidTrack.svelte';
   import CloneActivities from '../facet/CloneActivities.svelte';
   import FestivalPanel from '../festival/FestivalPanel.svelte';
@@ -28,6 +34,41 @@
 
   function run(result: { ok: boolean; reason?: string }) {
     lastReason = result.ok ? null : (result.reason ?? 'refused');
+  }
+
+  /**
+   * The benches at the spot the room shows (old `visibleBenches`: a bench
+   * behind a shut shutter stays out), each with a panel that works it. A
+   * button opens that panel at the bench (UI port U7c).
+   */
+  const benchesHere = $derived(
+    (viewOf(atlas).features[view.spot.id] ?? []).filter(
+      (f): f is typeof f & { bench: string } => f.kind === 'bench' && !!f.bench && !!BENCH_PANELS[f.bench],
+    ),
+  );
+
+  /** A skill's level, 0 while it is not held (old `gs.skills[id]?.level ?? 0`). */
+  function skillLevel(id: string): number {
+    const walk = (nodes: readonly DeepReadonly<SkillNodeView>[]): number | null => {
+      for (const n of nodes) {
+        if (n.id === id) return n.state === 'unlocked' ? n.level : 0;
+        const below = walk(n.children);
+        if (below !== null) return below;
+      }
+      return null;
+    };
+    for (const c of viewOf(skills).categories) {
+      const found = walk(c.nodes);
+      if (found !== null) return found;
+    }
+    return 0;
+  }
+
+  /** The line under a bench's name: the discipline and the skill's level; the spellcrafting table's schools. */
+  function benchLine(bench: string): string {
+    if (bench === 'spelltable') return `Arcane · Divine${viewOf(psionic).unlocked ? ' · Psionic' : ''}`;
+    const disc = DISCIPLINES[bench];
+    return disc ? `${disc.name} · Lv ${skillLevel(disc.skill)}` : bench;
   }
 
 
@@ -113,6 +154,22 @@
       {/if}
     </div>
   </div>
+
+  <!-- The benches standing here, as the old Location panel's 🛠️ Workbenches: furniture of the place, not drawn while walking. -->
+  {#if !view.travel && benchesHere.length}
+    <h2>🛠️ Workbenches</h2>
+    <div class="card benches" data-testid="location-benches">
+      {#each benchesHere as b (b.bench)}
+        <button type="button" class="bench" data-testid="bench-{b.bench}" onclick={() => openPanelNow(BENCH_PANELS[b.bench], b.bench)}>
+          <span class="bench-icon" aria-hidden="true">{b.icon}</span>
+          <span class="bench-label">
+            <b>{b.label}</b>
+            <span class="dim">{benchLine(b.bench)}</span>
+          </span>
+        </button>
+      {/each}
+    </div>
+  {/if}
 
   <CloneActivities />
   <SeaPanel />
@@ -228,6 +285,59 @@
     display: block;
     color: var(--color-text-dim);
     font-size: var(--text-sm);
+  }
+
+  /* One column width for every bench, so a longer name or a level gaining a digit moves no other button. */
+  .benches {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: var(--space-2);
+  }
+
+  /* A bench reads as a piece of furniture in the room, not a menu item (old `.bench-open`). */
+  .bench {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    min-height: var(--tap);
+    padding: var(--space-2) var(--space-3);
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    font-family: var(--font-ui);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .bench:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  /* One slot for every bench: the bench icons are emoji of different advance widths. */
+  .bench-icon {
+    flex: none;
+    width: 1.4em;
+    font-size: 1.25rem;
+    text-align: center;
+  }
+
+  .bench-label {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+  }
+
+  .bench-label b,
+  .bench-label .dim {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .desc {

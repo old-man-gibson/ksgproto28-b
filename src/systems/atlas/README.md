@@ -61,7 +61,8 @@ side-benches `flag:unlock_prep`.
   request goes through `src/ui/panelRequest.svelte.ts`; the shell opens the
   panel, and drops the request when the walk ends anywhere else (the old
   `ui.benchOnArrival`). UI port U7c: the bench rides with the request, so
-  the Kitchen opens at the bench pressed (U2 opened it at its first tab).
+  the Kitchen opens at the bench pressed (U2 opened it at its first tab);
+  the Location panel's Workbenches list sends the same request.
 - `OfficeDirectory.svelte`: floor 1's office rooms in the plan's place while
   the character stands in one (the world view's `office`).
 - `GoButton` takes `children` in place of its label and `mark` (the accent

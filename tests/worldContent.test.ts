@@ -19,7 +19,9 @@
  * are kept on the loaded records.
  */
 import { describe, expect, it } from 'vitest';
+import { BENCH_PANELS } from '../src/systems/atlas';
 import { ATTRIBUTE_LIST } from '../src/systems/attributes';
+import { DISCIPLINES } from '../src/systems/benches';
 import { RECIPES } from '../src/systems/crafting';
 import type { Condition } from '../src/systems/counters';
 import { ITEMS, RUNES } from '../src/systems/items';
@@ -499,7 +501,31 @@ describe('world graph', () => {
     ]);
     expect(listed).toBe(16);
   });
-  it.todo('spot activities and recipe lists resolve: the bench ids (step 3: the disciplines; 7 spots of Threshold list benches)');
+  it('spot activities and recipe lists resolve: the bench ids', () => {
+    // A bench id that resolves to nothing renders nothing: the old case. The
+    // spellcrafting table is furniture, not a discipline. Here each bench also
+    // needs the panel that works it: the Location panel's Workbenches list
+    // and the map card open it (UI ports U2 and U7c).
+    const listing: string[] = [];
+    for (const spot of Object.values(SPOTS)) {
+      for (const bid of spot.benches ?? []) {
+        expect(DISCIPLINES[bid] !== undefined || bid === 'spelltable', `${spot.id} bench '${bid}' is neither a discipline nor the spellcrafting table`).toBe(true);
+        expect(BENCH_PANELS[bid], `${spot.id} bench '${bid}' has no panel`).toBeDefined();
+      }
+      if (spot.benches?.length) listing.push(spot.id);
+    }
+    // Seven spots of Threshold list benches; the stronghold, floor 15 and Kystel's Anvil the rest.
+    expect(listing.filter((id) => AREAS[SPOTS[id].areaId].regionId === 'threshold')).toEqual([
+      'the_reading_hall',
+      'the_nine_chapels',
+      'the_alembics',
+      'the_vivarium',
+      'the_forges',
+      'the_long_bench',
+      'granary_kitchens',
+    ]);
+    expect(listing).toHaveLength(15);
+  });
 
   it('exploration finds resolve, sit inside the search, and pay something', () => {
     for (const spot of Object.values(SPOTS)) {

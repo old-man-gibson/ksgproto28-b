@@ -409,3 +409,14 @@ cleared line: the Vermin Hall's "The vermin are driven out..." (old
   found). The Skills panel's "Trains at" (Wayfinding) lists in that order
   through `trainingSpotsFrom`, the half of `trainingSpots` that takes the
   spot list and the craft test as arguments.
+
+## UI port U7c
+
+- The Location panel's Workbenches list, the old Location panel's 🛠️
+  Workbenches: a button per bench at the spot (the atlas view's bench
+  features, so a bench behind a shut shutter stays out), with its icon, its
+  name and "<discipline> · Lv n" (the skills view), the spellcrafting
+  table's "Arcane · Divine", " · Psionic" while the psionics shutter is
+  open. A press opens the bench's panel (`atlas` `BENCH_PANELS`) at that
+  bench (`src/ui/panelRequest.svelte.ts`). Not drawn while walking, as the
+  old drew the room only while standing.

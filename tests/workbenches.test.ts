@@ -13,6 +13,8 @@ import { render } from 'svelte/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Command, Kernel } from '../src/kernel';
 import KitchenPanel from '../src/systems/cooking/KitchenPanel.svelte';
+import LocationPanel from '../src/systems/world/LocationPanel.svelte';
+import { travelTo } from '../src/systems/world';
 import {
   benchAsked,
   clearPanelRequest,
@@ -23,6 +25,7 @@ import {
   queuedOnArrival,
   takeBenchAsked,
 } from '../src/ui/panelRequest.svelte';
+import { patch } from './helpers';
 import { gameAt, setCounters } from './worldHelpers';
 
 const page = vi.hoisted(() => ({ kernel: null as Kernel | null }));
@@ -45,12 +48,75 @@ afterEach(() => {
   benchAsked.bench = null;
 });
 
+/** The text of each bench button of the Workbenches list, whitespace folded. */
+function benches(): string[] {
+  const html = render(LocationPanel).body;
+  const list = /data-testid="location-benches"[\s\S]*?<\/div>/.exec(html)?.[0] ?? '';
+  return [...list.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map((m) =>
+    m[1].replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+  );
+}
+
 function at(spot: string, counters: Record<string, number> = {}): Kernel {
   const k = gameAt(3, spot);
   setCounters(k, counters);
   page.kernel = k;
   return k;
 }
+
+describe('the Workbenches list (old LocationPanel)', () => {
+  it('the Granary Kitchens: the stove alone while the prep shutter is shut, with the discipline and the skill level', () => {
+    at('granary_kitchens');
+    expect(render(LocationPanel).body).toContain('🛠️ Workbenches');
+    expect(benches()).toEqual(['🍳 Cooking Stove Cooking · Lv 0']);
+  });
+
+  it('the prep shutter open: the Cutting Board joins, under its own discipline at the cooking level', () => {
+    const k = at('granary_kitchens', { 'flag:unlock_prep': 1 });
+    patch(k, (slices) => {
+      slices.skills.skills.cooking = { level: 7, xp: 0 };
+    });
+    expect(benches()).toEqual(['🍳 Cooking Stove Cooking · Lv 7', '🔪 Cutting Board Preparing · Lv 7']);
+  });
+
+  it('the Reading Hall: the spellcrafting table with its schools, Psionic once the psionics shutter is open', () => {
+    at('the_reading_hall');
+    expect(benches()).toEqual(['🔮 Spellcrafting Table Arcane · Divine']);
+    at('the_reading_hall', { 'flag:unlock_psionics': 1 });
+    expect(benches()).toEqual(['🔮 Spellcrafting Table Arcane · Divine · Psionic']);
+  });
+
+  it('a bench behind a shut shutter stays out of the room: no list at all where it stands alone', () => {
+    at('the_long_bench');
+    expect(render(LocationPanel).body).not.toContain('🛠️ Workbenches');
+    at('the_long_bench', { 'flag:unlock_runecarving': 1 });
+    expect(benches()).toEqual(['💎 Rune Table Runecarving · Lv 0']);
+    const k = at('the_vivarium');
+    expect(benches()).toEqual([]);
+    patch(k, (slices) => {
+      slices.mutagens.unlocked = true;
+      slices.skills.skills.geneshaping = { level: 3, xp: 0 };
+    });
+    setCounters(k, { 'flag:unlock_genes': 1 });
+    expect(benches()).toEqual(['🧫 Culture Bench Geneshaping · Lv 3']);
+  });
+
+  it('a room with two benches of two panels: the Alembics, the Alembic and the Cutting Board', () => {
+    // The old alphalocks case: the Alembics show the Alembic alone while the prep shutter is shut.
+    at('the_alembics');
+    expect(benches()).toEqual(['⚗️ Alembic Alchemy · Lv 0']);
+    at('the_alembics', { 'flag:unlock_prep': 1 });
+    expect(benches()).toEqual(['⚗️ Alembic Alchemy · Lv 0', '🔪 Cutting Board Preparing · Lv 0']);
+  });
+
+  it('no bench here, and none while walking (the old drew the room only while standing)', () => {
+    at('granary_gate');
+    expect(render(LocationPanel).body).not.toContain('🛠️ Workbenches');
+    const k = at('granary_kitchens');
+    expect(k.dispatch(travelTo({ to: 'granary_gate' })).ok).toBe(true);
+    expect(render(LocationPanel).body).not.toContain('🛠️ Workbenches');
+  });
+});
 
 describe('a bench button asks the shell for the bench at its panel', () => {
   it('now: the shell hands the bench to the panel it opens, once', () => {
@@ -88,5 +154,7 @@ describe('a bench button asks the shell for the bench at its panel', () => {
     expect(card).toContain('openPanelNow(panel, bench)');
     expect(card).toContain('openPanelOnArrival(panel, spotId, `bench:${bench}`, bench)');
     expect(card).toContain('openPanelOnArrival(BENCH_PANELS[bench], spotId, `bench:${bench}`, bench)');
+    const panel = readFileSync('src/systems/world/LocationPanel.svelte', 'utf8');
+    expect(panel).toContain('openPanelNow(BENCH_PANELS[b.bench], b.bench)');
   });
 });
