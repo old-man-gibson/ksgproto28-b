@@ -465,3 +465,19 @@ describe('the activity row keeps a button’s height (a U0 defect, fixed in U8)'
     expect(iron).toBeGreaterThan(32);
   });
 });
+
+describe('the place row keeps the raid track’s height (a U4 defect, fixed in U8)', () => {
+  it('reserves the height RaidTrack.svelte draws: a 12px line at the page’s 1.4, its padding and its border', () => {
+    const track = readFileSync('src/systems/combat/RaidTrack.svelte', 'utf8');
+    expect(track).toContain('padding: 4px 10px;');
+    expect(track).toMatch(/border: 1px solid/);
+    expect(track).toContain('font-size: 12px;');
+    expect(track).not.toMatch(/line-height/);
+    expect(readFileSync('src/ui/tokens.css', 'utf8')).toContain('line-height: 1.4;');
+    const location = readFileSync('src/systems/world/LocationPanel.svelte', 'utf8');
+    const rule = /\.place-row \{([^}]*)\}/.exec(location.slice(location.indexOf('<style>')))?.[1] ?? '';
+    expect(rule).toContain('min-height: calc(1.4 * 12px + 2 * 4px + 2px);');
+    // The place line is 1.5rem (24 px in Iron Threshold); the track is 26.8 px.
+    expect(1.4 * 12 + 2 * 4 + 2).toBeGreaterThan(24);
+  });
+});

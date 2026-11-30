@@ -213,12 +213,16 @@
     gap: var(--space-2);
   }
 
-  /* The place line and, on a spot with a fight budget, its raid track at the right. */
+  /* The place line and, on a spot with a fight budget, its raid track at the right.
+     The row reserves the track's height (combat/RaidTrack.svelte: a 12px line
+     at the page's 1.4, 4px padding, a 1px border), so an arrival at a spot
+     with or without a budget does not move the panel under the row. */
   .place-row {
     display: flex;
     align-items: center;
     gap: var(--space-2);
     min-width: 0;
+    min-height: calc(1.4 * 12px + 2 * 4px + 2px);
   }
 
   .place-row .place {
