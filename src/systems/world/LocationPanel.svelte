@@ -283,9 +283,11 @@
     align-items: center;
   }
 
-  /* A row of buttons keeps the height of a button with none in it: on the road, or at a spot with no activity. */
+  /* A row of buttons keeps the height of a button with none in it: on the road, or at a spot with no activity.
+     A button is its padding, one line and its border, and at least --tap (Button.svelte): in Iron Threshold
+     38 px against a --tap of 32, so --tap alone let the row shrink when a walk began (UI port U8). */
   .acts {
-    min-height: var(--tap);
+    min-height: max(var(--tap), calc(2 * var(--space-2) + 1.4em + 2px));
   }
 
   .act {

@@ -27,6 +27,7 @@ import {
   chooseStance,
   chooseWeapon,
   skipTutorial,
+  TUTORIAL_EXIT,
   TUTORIAL_STEP_LIST,
   type TutorialView,
 } from '../src/systems/tutorial';
@@ -195,6 +196,15 @@ describe('the floor 0 card', () => {
     expect(render(TutorialCard).body).not.toContain('data-testid="tutorial-card"');
   });
 
+  it('the last step names the label the map draws beside the Gate (the old words; the Exits card is gone since U1)', () => {
+    const leave = TUTORIAL_STEP_LIST.find((s) => s.id === 'leave')!;
+    expect(leave.desc).toContain('Select → Threshold beside the Gate (3 s)');
+    expect(leave.desc).not.toContain('Exits card');
+    const k = atStep('leave');
+    const html = render(LocationPanel).body;
+    expect(html).toMatch(/<text[^>]*class="[^"]*exit[^"]*tutorial-target[^"]*beacon-text[^"]*"[^>]*>\s*→ Threshold/);
+    expect((k.view().systems.world as WorldView).chart.exits.some((e) => e.from === 'f0_gate' && e.to === TUTORIAL_EXIT)).toBe(true);
+  });
 });
 
 describe('the pointer in the panels', () => {
@@ -338,5 +348,22 @@ describe('the Quests panel’s Guide', () => {
     expect(text(part(html, 'quests-guide', 'button'))).toBe('▸ 📘 Guide — the floor 0 tutorial, step by step');
     expect(html).not.toContain('aria-label="Guide"');
     expect(readFileSync('src/systems/tutorial/content/tutorial_text.json', 'utf8')).toContain('on the Quests tab under Guide');
+  });
+});
+
+describe('the activity row keeps a button’s height (a U0 defect, fixed in U8)', () => {
+  it('reserves the height Button.svelte draws: its padding, one line and its border, at least --tap', () => {
+    const button = readFileSync('src/ui/components/Button.svelte', 'utf8');
+    expect(button).toContain('min-height: var(--tap);');
+    expect(button).toContain('padding: var(--space-2) var(--space-4);');
+    expect(button).toContain('border: var(--border);');
+    expect(readFileSync('src/ui/tokens.css', 'utf8')).toMatch(/--border: 1px solid/);
+    const location = readFileSync('src/systems/world/LocationPanel.svelte', 'utf8');
+    // The rule of `.acts` alone (after its comment), not the `.row, .acts` rule before it.
+    const rule = /\*\/\n {2}\.acts \{([^}]*)\}/.exec(location.slice(location.indexOf('<style>')))?.[1] ?? '';
+    expect(rule).toContain('min-height: max(var(--tap), calc(2 * var(--space-2) + 1.4em + 2px));');
+    // Iron Threshold: a 0.875rem line at 1.4 and 0.5rem padding is 37.6 px; --tap is 32 px.
+    const iron = 2 * 8 + 1.4 * 14 + 2;
+    expect(iron).toBeGreaterThan(32);
   });
 });
