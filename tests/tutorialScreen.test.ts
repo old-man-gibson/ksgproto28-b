@@ -44,8 +44,8 @@ import { navListShown, navSections, onlyPanels } from '../src/ui/nav';
 import { scrollTarget } from '../src/ui/reveal';
 import { UNREAD_TIME, type SkyReading } from '../src/ui/sky';
 import Ticker from '../src/ui/Ticker.svelte';
-import { makeGame } from './helpers';
-import { counterOf, hop, patchWorld } from './worldHelpers';
+import { makeGame, patch } from './helpers';
+import { counterOf, hop, patchWorld, setCounters } from './worldHelpers';
 
 const page = vi.hoisted(() => ({ kernel: null as Kernel | null }));
 
@@ -298,6 +298,20 @@ describe('what floor 0 waits to draw', () => {
     expect(k.dispatch(skipTutorial()).ok).toBe(true);
     html = render(Ticker).body;
     expect(html).not.toMatch(/class="[^"]*\bcell rate\b[^"]*\bwaits\b/);
+  });
+
+  it('the Location panel’s sky readout (the old weather chip’s card) waits with the chip', () => {
+    const k = atStep('cast');
+    const forecast = () => (k.view().systems.weather as { forecast: unknown }).forecast;
+    // Weathersense 1 under the field's open sky: a reading to show, so the gate is what keeps it off.
+    patch(k, (slices) => {
+      slices.skills.skills.weathersense = { level: 1, xp: 0 };
+    });
+    expect(forecast()).not.toBeNull();
+    expect(tutorialView(k).step).not.toBeNull();
+    expect(render(LocationPanel).body).not.toContain('data-testid="sky-readout"');
+    setCounters(k, { 'flag:tutorial_done': 1 });
+    expect(render(LocationPanel).body).toContain('data-testid="sky-readout"');
   });
 
   it('the Stations row keeps its place and draws nothing; at the end it draws again', () => {
