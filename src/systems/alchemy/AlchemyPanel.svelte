@@ -4,6 +4,7 @@
   import GradeBadge from '../../ui/components/GradeBadge.svelte';
   import Tip from '../../ui/components/Tip.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
+  import { LAYER, pushOverlay } from '../../ui/overlays';
   import benches, { recallLayout, rememberLayout, slotConsumes, startBench, stopBench, type GradedStack, type Placement, type SlotDef } from '../benches';
   import { fmt, pct } from '../items';
   import { MATERIALS, QUALITY_TIERS, type MaterialsState, type QualityTier } from '../materials';
@@ -50,6 +51,16 @@
   let bench = $state<Placement>(startingLayout());
   /** Which step's picker is open, if any. */
   let picking = $state<string | null>(null);
+
+  /**
+   * An open picker is on the overlay stack (`src/ui/overlays.ts`), as the old
+   * bench's picker: Escape puts it away. An open card, a window and the log
+   * drawer take the Escape first.
+   */
+  const pickerOpen = $derived(picking !== null);
+  $effect(() => {
+    if (pickerOpen) return pushOverlay(LAYER.page, () => (picking = null));
+  });
 
   $effect(() => rememberLayout(ALCHEMY.id, bench, null));
 

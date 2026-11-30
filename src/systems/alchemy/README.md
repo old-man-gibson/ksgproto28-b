@@ -358,3 +358,9 @@ consumable cases, the study card, the salve, food), the bench case of
   in this panel.
 - The panel opens with the run underway at the Alembic, else the layout
   last left there (old `startingLayout`); only open steps carry over.
+
+## UI port U7c
+
+- An open step picker is on the overlay stack (`src/ui/overlays.ts`), as the
+  old bench's picker: Escape puts it away. An open card, a window and the
+  log drawer take the Escape first.

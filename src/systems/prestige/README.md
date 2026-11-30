@@ -124,3 +124,9 @@ the new run: the new run starts one tick earlier.
   id, those above 0) and `endowments` (`endowmentBonus` by attribute). The
   Skills panel reads them for the talent and endowment bars and lines, and
   for when the next milestone shows.
+
+## UI port U7c
+
+- The review joins the overlay stack (`src/ui/overlays.ts`) as a window that
+  holds play, with no close (old `PrestigeModal`, `LAYER.hold`): while it
+  is up, Escape closes nothing under it.

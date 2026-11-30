@@ -6,6 +6,7 @@
   import { send, viewOf } from '../../ui/game.svelte';
   import { describeGrant, geneAbilityLines, geneArmNotes, geneModCondition, modEffective, mutagenLines, type GeneReads } from '../../ui/geneLines';
   import { ticksToTime } from '../../ui/job';
+  import { LAYER, pushOverlay } from '../../ui/overlays';
   import { attrName } from '../attributes';
   import benches, { DISCIPLINES, slotAccepts, startBench, stopBench, type Placement } from '../benches';
   import CloneBenchButton from '../facet/CloneBenchButton.svelte';
@@ -92,6 +93,16 @@
   let picking = $state<string | null>(null);
   /** The route clicked last, drawn lit on the diagram; a second click puts it out. */
   let lit = $state<RoutedContribution | null>(null);
+
+  /**
+   * An open socket picker is on the overlay stack (`src/ui/overlays.ts`), as
+   * the old one: Escape puts it away. An open card, a window and the log
+   * drawer take the Escape first.
+   */
+  const pickerOpen = $derived(picking !== null);
+  $effect(() => {
+    if (pickerOpen) return pushOverlay(LAYER.page, () => (picking = null));
+  });
 
   /**
    * The centromere's four doors. None of these glyphs may be an icon a
@@ -302,6 +313,10 @@
   }
   let bench = $state<Placement>(startingLayout());
   let benchPicking = $state(false);
+  // The culture bench's picker joins the stack as the old refining bench's did.
+  $effect(() => {
+    if (benchPicking) return pushOverlay(LAYER.page, () => (benchPicking = false));
+  });
   const subject = $derived(bench.subject);
   const subjectDef = $derived(subject ? (MAIN_GENES[subject.id] ?? MUTATIONS[subject.id]) : undefined);
   const target = $derived(subject ? nextGrade(subject.quality) : null);

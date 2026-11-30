@@ -49,8 +49,10 @@ source, no content, no command, no tick. View: `{ open }`.
   the pointer (hover), and the sliders set it on hover; controls here answer
   clicks.
 - Escape drops a pick or a drag. The old panel put both on its overlay stack
-  (Escape and the Android back button); this build has no overlay stack and
-  no Android shell.
+  (Escape and the Android back button). This panel reads Escape with its own
+  window listener: the overlay stack of UI port U7c (`src/ui/overlays.ts`)
+  does not hold them, so with the log drawer open over a pick one Escape
+  closes both (filed in `docs/UI.md` under U10). No Android shell.
 - Colours are this build's tokens: generation `--color-ok`, destruction
   `--color-danger`, charge `--color-accent`, a full node `--color-warn`.
 - Fixed heights: the pick line, the readout box, the verdict and the problem

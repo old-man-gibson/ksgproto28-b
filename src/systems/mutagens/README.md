@@ -326,3 +326,10 @@ pairing, skip settling; `setSkipSettling` remains for tests).
   is left behind. A view field for the real value cost every view about
   5 microseconds.
 - `Tip.svelte` takes `ontoggle`: the route's light follows its card.
+
+## UI port U7c
+
+- The socket picker (a socket or the centromere) and the culture bench's
+  picker are on the overlay stack (`src/ui/overlays.ts`), as the old socket
+  picker and refining bench's picker: Escape puts the later one away. An
+  open card, a window and the log drawer take the Escape first.

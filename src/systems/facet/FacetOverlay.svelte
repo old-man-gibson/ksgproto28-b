@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import Button from '../../ui/components/Button.svelte';
   import { game, send, viewOf } from '../../ui/game.svelte';
+  import { LAYER, pushOverlay } from '../../ui/overlays';
   import FactLines from './FactLines.svelte';
   import facet, { chooseEvolution, switchFacet } from './index';
 
@@ -14,6 +15,13 @@
   //   kernel decision 36). No backdrop click and no Escape: the pick is the
   //   way out.
   const view = $derived(viewOf(facet));
+
+  // The pick holds play (old `EvolveModal`, `LAYER.hold` with no close):
+  // while it is up, Escape closes nothing under it (`src/ui/overlays.ts`).
+  const evolving = $derived(!!view.evolution);
+  $effect(() => {
+    if (evolving) return pushOverlay(LAYER.hold, null);
+  });
 
   // What the address asks for, sent once. A command sent while catch-up runs
   // is refused, so it waits for catch-up to end, and for the first tick (the

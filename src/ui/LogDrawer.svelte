@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import log from '../systems/log';
   import Box from './components/Box.svelte';
   import { viewOf } from './game.svelte';
   import LogList from './LogList.svelte';
   import { logPlace, setLogFolded } from './logPlace.svelte';
+  import { LAYER, pushOverlay } from './overlays';
 
   /**
    * The folded log's full view: a panel over the right side of the open
@@ -18,18 +20,18 @@
 
   const close = () => (logPlace.drawer = false);
 
+  // Escape closes the topmost overlay (`overlays.ts`): this drawer only when no
+  // card or window is open over it, and before a pick in the panel under it.
+  onMount(() => pushOverlay(LAYER.drawer, close));
+
   function onPointerDown(event: PointerEvent): void {
     const target = event.target as Element | null;
     if (!target || drawer?.contains(target) || target.closest('[data-log-toggle]')) return;
     close();
   }
-
-  function onKeyDown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') close();
-  }
 </script>
 
-<svelte:window onpointerdown={onPointerDown} onkeydown={onKeyDown} />
+<svelte:window onpointerdown={onPointerDown} />
 
 <div class="drawer" bind:this={drawer} role="region" aria-label="Full log">
   <Box title="Log" scroll data-testid="log-drawer">

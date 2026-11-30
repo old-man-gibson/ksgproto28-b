@@ -5,6 +5,7 @@
   import Tip from '../../ui/components/Tip.svelte';
   import { foodLines } from '../../ui/foodLines';
   import { onGameEvent, send, viewOf } from '../../ui/game.svelte';
+  import { LAYER, pushOverlay } from '../../ui/overlays';
   import benches, {
     DISCIPLINES,
     recallLayout,
@@ -62,6 +63,16 @@
   let picking = $state<string | null>(null);
   let bookOpen = $state(false);
   let ledgerOpen = $state(false);
+
+  /**
+   * An open picker is on the overlay stack (`src/ui/overlays.ts`), as the old
+   * bench's picker: Escape puts it away. An open card, a window (the Cook's
+   * Book) and the log drawer take the Escape first.
+   */
+  const pickerOpen = $derived(picking !== null);
+  $effect(() => {
+    if (pickerOpen) return pushOverlay(LAYER.page, () => (picking = null));
+  });
 
   /**
    * What a bench opens with: the run underway there, if there is one, else the

@@ -383,3 +383,9 @@ events through `emit`, a minute through ten ticks, `debugSetCell` through
 and `applyDamage` on the player (no document reaches them); the martial
 rung tests (in `tests/martial.test.ts`); `nav.test.ts` parts for the tab
 (the shell lists panels by `shown`, read through `facetListed`).
+
+## UI port U7c
+
+- The evolution pick joins the overlay stack (`src/ui/overlays.ts`) as a
+  window that holds play, with no close (old `EvolveModal`, `LAYER.hold`):
+  while it is up, Escape closes nothing under it.

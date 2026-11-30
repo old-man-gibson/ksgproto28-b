@@ -109,3 +109,9 @@ mid-way, the kept flag after a load and a new run), the keeper's lines, the
 answer's old rules, the window rendered on the server and dispatched. The
 kernel's play hold has its own cases with a toy system in
 `tests/runner.test.ts`.
+
+## UI port U7c
+
+- The dare window joins the overlay stack (`src/ui/overlays.ts`) as a window
+  that holds play, with no close (old `DareModal`, `LAYER.hold`): while it
+  is up, Escape closes nothing under it.

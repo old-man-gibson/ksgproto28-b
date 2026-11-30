@@ -316,3 +316,9 @@ cases of `conditionResist`, the food case of `consumables`.
   picker read every adornment as a rune's.
 - `tierColour` names `--color-text-dim` (it named the old base theme's
   `--text-dim`, which no stylesheet here defines; found in U0).
+
+## UI port U7c
+
+- An open slot picker is on the overlay stack (`src/ui/overlays.ts`), as the
+  old bench's picker: Escape puts it away. An open card, a window (the
+  Cook's Book) and the log drawer take the Escape first.

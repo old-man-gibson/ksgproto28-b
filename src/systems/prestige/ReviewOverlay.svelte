@@ -1,6 +1,7 @@
 <script lang="ts">
   import Button from '../../ui/components/Button.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
+  import { LAYER, pushOverlay } from '../../ui/overlays';
   import Boons from './Boons.svelte';
   import prestige, { leaveReview } from './index';
 
@@ -10,6 +11,13 @@
   // bought asks once more, as in the old build.
   const view = $derived(viewOf(prestige));
   let confirming = $state(false);
+
+  // A window that holds play (old `PrestigeModal`, `LAYER.hold` with no
+  // close): while it is up, Escape closes nothing under it.
+  const reviewing = $derived(!!view.review);
+  $effect(() => {
+    if (reviewing) return pushOverlay(LAYER.hold, null);
+  });
 
   function leave() {
     if (view.spentThisReview === 0 && view.points > 0 && !confirming) {

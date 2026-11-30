@@ -222,7 +222,8 @@ adornments, the carving tool), each cell with its grade badge and held
 count and a card from the ⓘ beside it (old `describePiece`); the next slot
 to open ("🔒 Second Rune at Runecarving 10"); the picker well (14rem, one
 height open or not; the slot's name, clear, ✕; each option with the old
-option card's facts; Escape closes it); the preview line (name, "known
+option card's facts; Escape closes it, through the overlay stack of UI port
+U7c, `src/ui/overlays.ts`); the preview line (name, "known
 work", the split chance) with its card, or the reason; Carve (off with the
 reason as its title) and Clear; the carved pile, a square per carving with
 its card. Carve clears the spent stations and keeps the cuts and the tool

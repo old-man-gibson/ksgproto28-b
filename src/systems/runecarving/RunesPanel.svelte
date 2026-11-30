@@ -4,6 +4,7 @@
   import GradeBadge from '../../ui/components/GradeBadge.svelte';
   import Tip from '../../ui/components/Tip.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
+  import { LAYER, pushOverlay } from '../../ui/overlays';
   import { recallLayout, rememberLayout, slotConsumes, slotPicks, type GradedStack, type Placement, type SlotDef } from '../benches';
   import { pct, RUNE_CONTEXTS, type RuneContext } from '../items';
   import { MATERIALS, QUALITY_TIERS, type MaterialsState, type QualityTier } from '../materials';
@@ -102,10 +103,15 @@
     bench = keep;
   }
 
-  /** Escape puts an open picker away (the old overlay stack). An open card takes the Escape before it. */
-  function onKey(e: KeyboardEvent): void {
-    if (e.key === 'Escape' && picking !== null) picking = null;
-  }
+  /**
+   * An open picker is on the overlay stack (`src/ui/overlays.ts`), as the old
+   * bench's picker: Escape puts it away. An open card, a window and the log
+   * drawer take the Escape first.
+   */
+  const pickerOpen = $derived(picking !== null);
+  $effect(() => {
+    if (pickerOpen) return pushOverlay(LAYER.page, () => (picking = null));
+  });
 
   function iconOf(slot: SlotDef, held: GradedStack): string {
     if (slotPicks(slot) === 'design') return RUNE_PATTERNS[held.id]?.icon ?? '🔷';
@@ -119,8 +125,6 @@
     return QUALITY_TIERS[held.quality].color;
   }
 </script>
-
-<svelte:window onkeydown={onKey} />
 
 {#snippet cell(slot: SlotDef, big = false)}
   {@const held = bench[slot.id]}
