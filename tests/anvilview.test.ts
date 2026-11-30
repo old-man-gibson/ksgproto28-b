@@ -15,16 +15,18 @@
  *   `--color-ok`, leather `--color-danger`, unknown `--color-text-dim`.
  * - the layout store is keyed by the smithing view's `runKey` string in place
  *   of `runKey(state)` (`createdAt` and the prestige count): `syncAnvil(key)`,
- *   `loadOnAnvil(key, p)`. The key is the prestige count, so another run is
- *   a kernel whose prestige count was set (`runOf`). The hard reset and import cases are `it.todo`:
- *   this build has no hard reset and no import. The prestige case runs a real
- *   prestige (`prestigeNow`). The "in-place copy" case is a save and a load.
+ *   `loadOnAnvil(key, p)`. The key is the sky's seed (this build's
+ *   `createdAt`) and the prestige count, so another run is a kernel whose
+ *   seed was set (`runOf`). The hard reset and import cases run the Menu's
+ *   Reset and Import (`src/ui/saveFile.ts`, UI port U8b; they were `it.todo`
+ *   before this build had them). The prestige case runs a real prestige
+ *   (`prestigeNow`). The "in-place copy" case is a save and a load.
  * - the job time case: `benchJobTicks(FORGING, {}, craftSpeed, undefined,
  *   forgeTicks(p))` with the craft speed of `statBlockOf`, against
  *   `benchPace(view.craftSpeed, forgeTicks(p))` as the panel computes it.
  */
 import { describe, expect, it } from 'vitest';
-import type { Kernel } from '../src/kernel';
+import { MemoryStorage, SaveStore, type Kernel } from '../src/kernel';
 import { benchJobTicks, benchPace } from '../src/systems/benches';
 import { FLOORS } from '../src/systems/ladder';
 import { MATERIALS } from '../src/systems/materials';
@@ -77,6 +79,7 @@ import {
 } from '../src/systems/smithing/anvilView';
 import { anvil, loadOnAnvil, resetAnvil, setLayout, syncAnvil } from '../src/systems/smithing/layout.svelte';
 import { statBlockOf } from '../src/systems/stats';
+import { importSaveText, resetSave, saveFileText, type SaveDesk } from '../src/ui/saveFile';
 import { makeGame, patch, reads } from './helpers';
 import { setCounters } from './worldHelpers';
 
@@ -104,12 +107,22 @@ const forgeReads = (g: Kernel): ForgeReads => forgeReadsOf(reads(g));
 const readsOf = (g: Kernel) => [forgeReads(g), smithingView(g).known] as const;
 /** The run key of a kernel. */
 const runKeyOf = (g: Kernel): string => smithingView(g).runKey;
-/** A run of its own: the old `createInitialState(createdAt)`. The run key is the prestige count. */
-function runOf(run: number): Kernel {
+/**
+ * A run of its own: the old `createInitialState(createdAt)`. The run key is
+ * the sky's seed and the prestige count; the seed is this build's
+ * `createdAt` (a draw of the generator on the first open-sky minute).
+ */
+function runOf(createdAt: number): Kernel {
   const g = makeGame();
-  patch(g, (s) => (s.prestige.count = run));
+  patch(g, (s) => (s.weather.seed = createdAt));
   return g;
 }
+/** The Menu's file actions over a kernel and a store of its own (`src/ui/saveFile.ts`). */
+const deskOf = (g: Kernel): SaveDesk => ({
+  kernel: g,
+  store: new SaveStore(new MemoryStorage(), 'test'),
+  trial: () => makeGame(),
+});
 
 describe('anvil view: materials', () => {
   it('offers a part the materials it accepts, in the order it lists its tags', () => {
@@ -362,9 +375,23 @@ describe('anvil view: the layout belongs to one run', () => {
     expect(offered).not.toContain(BRONZE);
   }
 
-  it.todo('a hard reset, which assigns a new game into the same state object, clears it (this build has no hard reset)');
+  it('a hard reset, which starts a new game in the same kernel, clears it', () => {
+    const g = runOf(1_000);
+    dirty(runKeyOf(g));
+    // The Menu's Reset after its question (`resetSave`): a new game, then the store.
+    expect(resetSave(deskOf(g), 2_000, 0).write.ok).toBe(true);
+    syncAnvil(runKeyOf(g));
+    expectDefault(g);
+  });
 
-  it.todo('an import, which assigns the loaded save in, clears it (this build has no import)');
+  it('an import, which loads the saved game in, clears it', () => {
+    const g = runOf(3_000);
+    dirty(runKeyOf(g));
+    // The Menu's Import (`importSaveText`): another save's file.
+    expect(importSaveText(deskOf(g), saveFileText(runOf(4_000).save(0)), 0).ok).toBe(true);
+    syncAnvil(runKeyOf(g));
+    expectDefault(g);
+  });
 
   it('a prestige, which keeps createdAt (here: the sky), clears it', () => {
     const g = runOf(5_000);

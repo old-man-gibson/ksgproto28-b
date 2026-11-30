@@ -204,11 +204,16 @@ The state hash of every digest changes (two new slices).
   clock read it through the same guard a stored spec gets (`placementOf`
   over the five slots), where the old job stored `clonePlacement(forge)`.
 - The working layout of the panel resets when the run changes, keyed on
-  the prestige count (`runKey` in the view). The old key was `createdAt`
-  and the prestige count; this build has no `createdAt`, no hard reset and
-  no import, and a reload starts the layout over anyway. (The sky's seed
-  was tried and dropped: it is null until the first minute under an open
-  sky, so the key changed once mid-run and reset the layout.)
+  the sky's seed and the prestige count (`runKey` in the view), as the old
+  key was `createdAt` and the prestige count: the seed is this build's
+  `createdAt` (a draw of the generator, kept through a prestige). The seed
+  is null until the first game minute under an open sky, so the key
+  changes once early in a run, by the Foot of the Ascent at the latest (one
+  second after a skip), before any anvil (the town, floors 15 and 17) can
+  be reached. Until UI port U8b the key was the prestige count
+  alone, chosen for that one change while this build had no hard reset and
+  no import; with the Menu's Reset and Import a new game at the same count
+  kept the layout of the game that was gone (`tests/anvilview.test.ts`).
 - The old cache fingerprint entry for a forged piece (`forgeKey` in
   `modFingerprint`) has no counterpart: no command edits a worn piece, and
   a load touches every source. `tests/derivedcache.test.ts` changes the

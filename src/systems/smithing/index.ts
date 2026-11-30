@@ -13,6 +13,7 @@ import materials, { MATERIALS, QUALITY_TIERS, rollQuality, takeMaterial, type Qu
 import prestige from '../prestige';
 import skills, { checkDiscovery, grantSkillXp, skillLevel } from '../skills';
 import { statBlockOf } from '../stats';
+import weather from '../weather';
 import world, { SPOTS } from '../world';
 import {
   classifyPlacement,
@@ -258,7 +259,14 @@ export interface SmithingView {
   known: string[];
   /** The shared craft speed: the run's clock is `benchPace(craftSpeed, ticks)`. */
   craftSpeed: number;
-  /** The run this view belongs to: the prestige count. The working layout resets when it changes. */
+  /**
+   * The run this view belongs to: the sky's seed and the prestige count (the
+   * old `runKey`, `createdAt` and the prestige count; the seed is this
+   * build's `createdAt`, `weather/sample.ts`). A reset and an import bring
+   * another seed, a prestige another count. The working layout resets when
+   * it changes. "new" before the seed is drawn (the first game minute under
+   * an open sky; no anvil stands where a game can be before that).
+   */
   runKey: string;
 }
 
@@ -285,7 +293,7 @@ const system: SystemDef<SmithingState, SmithingView> = defineSystem<SmithingStat
       reads: { level: reads.level, counts: { ...reads.counts } },
       known: ITEM_CLASS_LIST.filter((cls) => formKnown(c, cls.id)).map((cls) => cls.id),
       craftSpeed: statBlockOf(ctx).craftSpeed,
-      runKey: `run:${ctx.read(prestige).count}`,
+      runKey: `run:${ctx.read(weather).seed ?? 'new'}:${ctx.read(prestige).count}`,
     };
   },
 });
