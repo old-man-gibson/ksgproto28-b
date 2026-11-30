@@ -435,11 +435,15 @@
     return preview ? buildRouteDraw(plan, preview, legTime, null) : null;
   });
 
-  /** Open a bench's panel: now standing there, else on arrival after the walk there starts. The old `goOpenBench`. */
+  /**
+   * Open a bench's panel: now standing there, else on arrival after the walk
+   * there starts. The old `goOpenBench`. The bench goes with the request, so
+   * the Kitchen opens at the bench clicked (UI port U7c).
+   */
   function openBench(spotId: string, bench: string, here: boolean) {
     const panel = BENCH_PANELS[bench];
-    if (here) openPanelNow(panel);
-    else if (run(travelTo({ to: spotId }))) openPanelOnArrival(panel, spotId, `bench:${bench}`);
+    if (here) openPanelNow(panel, bench);
+    else if (run(travelTo({ to: spotId }))) openPanelOnArrival(panel, spotId, `bench:${bench}`, bench);
     else return;
     apply({ type: 'done' });
   }
@@ -447,7 +451,7 @@
   /** The journey already ends at the bench: queue its panel for arrival, as activities queue with On arrival. */
   function toggleBenchOnArrival(spotId: string, bench: string) {
     if (queuedOnArrival(spotId, `bench:${bench}`)) clearPanelRequest();
-    else openPanelOnArrival(BENCH_PANELS[bench], spotId, `bench:${bench}`);
+    else openPanelOnArrival(BENCH_PANELS[bench], spotId, `bench:${bench}`, bench);
   }
 
   function goDo(spotId: string, activity: string) {

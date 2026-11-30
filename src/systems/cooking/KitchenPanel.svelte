@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Button from '../../ui/components/Button.svelte';
   import FoldedDesc from '../../ui/components/FoldedDesc.svelte';
   import GradeBadge from '../../ui/components/GradeBadge.svelte';
@@ -6,6 +7,7 @@
   import { foodLines } from '../../ui/foodLines';
   import { onGameEvent, send, viewOf } from '../../ui/game.svelte';
   import { LAYER, pushOverlay } from '../../ui/overlays';
+  import { benchAsked, takeBenchAsked } from '../../ui/panelRequest.svelte';
   import benches, {
     DISCIPLINES,
     recallLayout,
@@ -46,7 +48,20 @@
   const view = $derived(viewOf(cooking));
   const goldGain = $derived(viewOf(stats).stats.goldGain);
   const here = $derived(view.benches.filter((b) => b.here));
-  let chosen = $state<string | null>(null);
+  /**
+   * The bench whose tab is open. A bench button elsewhere (the Location
+   * panel's Workbenches list, the map card's Open) opens the panel at its
+   * bench, as the old opened that bench's window.
+   */
+  let chosen = $state<string | null>(takeBenchAsked('cooking'));
+  // The same, asked for while the panel is already open (a Go & open that ends here).
+  $effect(() => {
+    if (benchAsked.panel !== 'cooking' || benchAsked.bench === null) return;
+    untrack(() => {
+      chosen = takeBenchAsked('cooking');
+      picking = null;
+    });
+  });
   const benchId = $derived(here.find((b) => b.id === chosen)?.id ?? here[0]?.id ?? null);
   const disc = $derived<DisciplineDef | null>(benchId ? DISCIPLINES[benchId] : null);
   const benchView = $derived(view.benches.find((b) => b.id === benchId) ?? null);

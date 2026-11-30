@@ -322,3 +322,7 @@ cases of `conditionResist`, the food case of `consumables`.
 - An open slot picker is on the overlay stack (`src/ui/overlays.ts`), as the
   old bench's picker: Escape puts it away. An open card, a window (the
   Cook's Book) and the log drawer take the Escape first.
+- The panel opens at the bench a bench button asked for (the Location
+  panel's Workbenches list, the map card's Open, Go & open and On arrival;
+  `takeBenchAsked` of `src/ui/panelRequest.svelte.ts`), as the old opened
+  that bench's window. U2 opened it at the first bench of the room.

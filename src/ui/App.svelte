@@ -24,7 +24,7 @@
   import { navSections, pickPanel, sectionOf } from './nav';
   import NavBar from './NavBar.svelte';
   import OfflineSummary from './OfflineSummary.svelte';
-  import { clearPanelRequest, panelRequest } from './panelRequest.svelte';
+  import { clearPanelRequest, fulfilPanelRequest, panelRequest } from './panelRequest.svelte';
   import Orrery from './Orrery.svelte';
   import { readSky } from './sky';
   import { setTheme, theme, THEMES, themeLabel, type ThemeName } from './theme.svelte';
@@ -86,8 +86,13 @@
     }
     untrack(() => {
       const target = sections.find((s) => s.panels.some((p) => p.systemId === want));
-      if (target) openPanel(target.group.id, want);
-      clearPanelRequest();
+      if (!target) {
+        clearPanelRequest();
+        return;
+      }
+      // The bench asked for goes to the panel first: the Kitchen reads it when it mounts.
+      fulfilPanelRequest();
+      openPanel(target.group.id, want);
     });
   });
 
