@@ -574,7 +574,7 @@
     50% { opacity: 0.3; }
   }
 
-  /* Floor 0's pointer (lib/tutorialFocus.ts). A ❓ pin is drawn dashed until
+  /* Floor 0's pointer (systems/tutorial/focus.ts). A ❓ pin is drawn dashed until
      visited; the one the step names has an accent outline and a widening ring. */
   .node.pointed .dot {
     stroke: var(--color-accent);
