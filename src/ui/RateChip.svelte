@@ -1,9 +1,22 @@
+<script module lang="ts">
+  /**
+   * The widest text fmt() writes for a rate under 1e15: four digits, a point
+   * and one suffix letter. It writes six characters at a rounding edge
+   * ("10.00K" from 9,995, "100.0K" from 99,950), one more than the old
+   * `min-width: 5ch` held: the gold figure grew from its slot when such a rate
+   * came in (UI port U9c's sampling, dark). One sizer per suffix, so the slot
+   * holds the widest letter in each theme's face (UI port U9d).
+   */
+  export const RATE_WIDEST: readonly string[] = ['88.88K', '88.88M', '88.88B', '88.88T'];
+</script>
+
 <script lang="ts">
   import clock from '../systems/clock';
   import counters from '../systems/counters';
   import { GOLD_EARNED } from '../systems/gold';
   import { fmt } from '../systems/items';
   import prestige from '../systems/prestige';
+  import Figure from './components/Figure.svelte';
   import Tip from './components/Tip.svelte';
   import { game, viewOf } from './game.svelte';
   import { RateMeter } from './rates.svelte';
@@ -17,8 +30,8 @@
    * strip's meter did under `showRate={false}`.
    *
    * The chip is drawn before the first full window too ("–"), so it never
-   * appears or vanishes. The figures have fixed slots: fmt() writes at most 5
-   * characters ("1.00K", "12.3K", "0.125").
+   * appears or vanishes. Each figure is a `Figure` as wide as RATE_WIDEST,
+   * right-aligned, so the words after it stay put.
    */
   const meter = new RateMeter();
   $effect(() => {
@@ -31,8 +44,8 @@
 
 <Tip block>
   <span class="chip" data-testid="rate-chip">
-    <span class="n">{meter.gold === null ? '–' : fmt(meter.gold)}</span> gold/min ·
-    <span class="n">{meter.kills === null ? '–' : fmt(meter.kills)}</span> kills/min
+    <span class="n"><Figure text={meter.gold === null ? '–' : fmt(meter.gold)} widest={RATE_WIDEST} testid="rate-gold" /></span> gold/min ·
+    <span class="n"><Figure text={meter.kills === null ? '–' : fmt(meter.kills)} widest={RATE_WIDEST} testid="rate-kills" /></span> kills/min
   </span>
   {#snippet tip()}
     {#if ready}
@@ -55,13 +68,11 @@
     white-space: nowrap;
   }
 
-  /* The figures change every second: fixed slots, right-aligned, so the words after them stay put. */
+  /* The figures change every second: a slot as wide as RATE_WIDEST (Figure), right-aligned, tabular, so the words
+     after them stay put. */
   .n {
-    display: inline-block;
-    min-width: 5ch;
     color: var(--color-text);
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    text-align: right;
   }
 </style>

@@ -1,3 +1,19 @@
+<script module lang="ts">
+  import { SPOTS } from '../world';
+
+  /**
+   * Every label the return's button can show (`stayLabel`): "Stay here"
+   * standing, "Stop at <place>" walking, for every place in content and one
+   * not discovered. They are the hidden sizers of the label's one grid cell
+   * (the old build's hidden sizer, as `Figure.svelte` and the hunt button),
+   * so the button keeps one width while a walk names each leg's end and when
+   * it stops, and what follows it in the row keeps its place (UI port U9d).
+   */
+  export const STAY_WIDEST: readonly string[] = [
+    ...new Set(['Stay here', 'Stop at Unknown place', ...Object.values(SPOTS).map((spot) => `Stop at ${spot.name}`)]),
+  ];
+</script>
+
 <script lang="ts">
   import { send, viewOf } from '../../ui/game.svelte';
   import tutorial from '../tutorial';
@@ -71,7 +87,12 @@
       <div class="return">
         <span class="cap">Return</span>
         <span class="line" data-testid="stations-return">{returnLine}</span>
-        <button type="button" class="stay" onclick={stay}>{view.stayLabel}</button>
+        <button type="button" class="stay" onclick={stay}>
+          <span class="stay-label">
+            {#each STAY_WIDEST as sizer (sizer)}<span class="stay-sizer" aria-hidden="true">{sizer}</span>{/each}
+            <span class="stay-name" data-testid="stations-stay">{view.stayLabel}</span>
+          </span>
+        </button>
       </div>
     {/if}
     {#if view.walking}
@@ -166,6 +187,23 @@
     font: inherit;
     font-size: var(--text-sm);
     cursor: pointer;
+  }
+
+  /* The label in a slot as wide as the widest it can show (the hidden sizers): one width standing and walking, at
+     every leg (UI port U9d). The label is centred in the slot, as a button's label is. */
+  .stay-label {
+    display: inline-grid;
+  }
+
+  .stay-sizer,
+  .stay-name {
+    grid-area: 1 / 1;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .stay-sizer {
+    visibility: hidden;
   }
 
   .note {
