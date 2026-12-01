@@ -119,7 +119,7 @@
   }
 
   .mod {
-    color: var(--pool-xp);
+    color: var(--pool-xp-ink);
     font-size: var(--text-sm);
   }
 

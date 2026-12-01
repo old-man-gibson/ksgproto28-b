@@ -65,6 +65,13 @@
     after: 'var(--pool-hp)',
   };
 
+  /** The same as text (the old `windowInk`): a pool fill read as text takes its -ink token. */
+  const windowInk: Record<CookWindow['side'], string> = {
+    before: 'var(--pool-focus-ink)',
+    default: 'var(--color-accent)',
+    after: 'var(--pool-hp-ink)',
+  };
+
   const gradeName = (id: string, quality: QualityTier) => `${QUALITY_TIERS[quality].name} ${MATERIALS[id]?.name ?? id}`;
 </script>
 
@@ -149,6 +156,7 @@
               class="ht-win"
               class:ht-on={w === c.here}
               style:--c={windowColour[w.side]}
+              style:--c-ink={windowInk[w.side]}
               style:left={pct(w.from)}
               style:width="calc({pct(w.to - w.from)} - 2px)"
               title="{w.outcome?.name ?? 'No dish'}: {c.tag} {windowWords(w, max)}">{#if roomy(w)}{labelOf(w)}{/if}</span
@@ -156,7 +164,7 @@
           {/each}
           <!-- A window too narrow for its name is named under the strip instead of cut off. -->
           {#each c.windows.filter((w) => !roomy(w)) as w (w.from)}
-            <span class="ht-cap" style:--c={windowColour[w.side]} style:right="calc(100% - {pct(w.to)})">
+            <span class="ht-cap" style:--c-ink={windowInk[w.side]} style:right="calc(100% - {pct(w.to)})">
               {labelOf(w)}: {c.tag} {windowWords(w, max)}
             </span>
           {/each}
@@ -386,7 +394,7 @@
   }
 
   .ht-under {
-    color: var(--pool-focus);
+    color: var(--pool-focus-ink);
   }
 
   .ht-over {
@@ -405,7 +413,7 @@
   .ht-cap {
     position: absolute;
     top: 34px;
-    color: var(--c);
+    color: var(--c-ink);
     font-size: 11.5px;
     white-space: nowrap;
   }
@@ -427,7 +435,7 @@
     overflow: hidden;
     border: 1px solid var(--c);
     background: color-mix(in srgb, var(--c) 16%, var(--color-bg));
-    color: var(--c);
+    color: var(--c-ink);
     font-size: 12px;
     line-height: 18px;
     text-overflow: ellipsis;
@@ -506,7 +514,7 @@
   }
 
   .ht-fix .ht-arrow {
-    color: var(--pool-focus);
+    color: var(--pool-focus-ink);
   }
 
   /* A narrow bench: the right-hand text drops under its row. */

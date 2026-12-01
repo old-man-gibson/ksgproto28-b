@@ -31,20 +31,14 @@
 {/if}
 
 <style>
-  /* Painted-art colours (the old base theme's): the track reads the same on the stage and on a panel. */
+  /* The art and stage tokens (tokens.css): the track carries its own dark ground, so it reads the same on the stage and on a panel. */
   .raid {
-    --stage-accent: #e8b84b;
-    --stage-ok: #4caf7d;
-    --stage-ok-text: #4caf7d;
-    --art-ink: #d7dee8;
-    --art-halo: #000000;
-
     display: inline-flex;
     align-items: center;
     gap: 8px;
     padding: 4px 10px;
     border: 1px solid color-mix(in srgb, var(--stage-accent) 35%, transparent);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: color-mix(in srgb, var(--art-halo) 55%, transparent);
     backdrop-filter: blur(3px);
     font-size: 12px;

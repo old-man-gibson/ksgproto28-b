@@ -412,19 +412,12 @@
 
 <style>
   /*
-   * The painted stage does not change with the theme: text over it reads
-   * these, never the theme's text colour. Values of the old base theme.
+   * The painted stage does not change with the theme: text over the art reads
+   * --art-ink over --art-halo, the same in every theme, and the theme's own
+   * colours here are the --stage-* tokens, held to 4.5:1 on the stage's
+   * ground (tokens.css; the old aliases).
    */
   .stage {
-    --stage-ink: #d7dee8;
-    --art-ink: #d7dee8;
-    --art-halo: #000000;
-    --stage-accent: #e8b84b;
-    --stage-ok: #4caf7d;
-    --stage-ok-text: #4caf7d;
-    --stage-danger: #ff7070;
-    --stage-manaburn: #d648c8;
-
     container-type: inline-size;
     position: relative;
     /* Its children use z-index 20 to 90: a stacking context of its own keeps them under every window. */
@@ -460,7 +453,7 @@
     max-width: 50%;
     overflow: hidden;
     padding: 3px 9px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: color-mix(in srgb, var(--art-halo) 50%, transparent);
     color: var(--art-ink);
     font-size: 12px;
@@ -472,7 +465,7 @@
     flex: none;
     padding: 3px 9px;
     border: 1px solid var(--stage-danger);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: color-mix(in srgb, var(--stage-danger) 22%, #000);
     color: var(--stage-danger);
     font-size: 12px;

@@ -3,6 +3,7 @@
   import Tip from '../../ui/components/Tip.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
   import { spellCardLines, spellStatBits } from '../../ui/spellLines';
+  import { ink } from '../../ui/ink';
   import Grimoire from '../spellcraft/Grimoire.svelte';
   import type { SpellSpec } from '../spellcraft';
   import psionic, {
@@ -154,7 +155,7 @@
             class="seg"
             class:held={open(axis.id) && (shape[axis.id] ?? 0) >= ring}
             class:locked={!open(axis.id)}
-            style:--axis={axis.color}
+            style:--axis={ink(axis.color)}
             role="button"
             tabindex={open(axis.id) ? 0 : -1}
             aria-label="{axis.name} {ring}"
@@ -166,7 +167,7 @@
       <!-- Each wedge says what it is on the rim, and the held count reads at a glance. -->
       {#each PSI_AXIS_LIST as axis, i (axis.id)}
         {@const at = labelAt(i)}
-        <text class="axis-label" class:locked={!open(axis.id)} x={at.x} y={at.y} text-anchor={at.anchor} style:--axis={axis.color}>
+        <text class="axis-label" class:locked={!open(axis.id)} x={at.x} y={at.y} text-anchor={at.anchor} style:--axis={ink(axis.color)}>
           <tspan>{axis.icon}</tspan>
           <tspan class="axis-name" dx="0.8">{axis.name}</tspan>
           <tspan class="axis-count" dx="1">{open(axis.id) ? (shape[axis.id] ?? 0) : '🔒'}</tspan>
@@ -186,7 +187,7 @@
               onclick={() => stepAxis(axis.id, -1)}>−</button
             >
             <span class="legend-name">
-              <span class="dot" style:background={axis.color}></span>
+              <span class="dot" style:background={ink(axis.color)}></span>
               {axis.icon} {axis.name} <b class="count">{open(axis.id) ? (shape[axis.id] ?? 0) : '🔒'}</b>
             </span>
             <button

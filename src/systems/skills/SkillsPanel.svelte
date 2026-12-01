@@ -13,6 +13,7 @@
   import { send, viewOf } from '../../ui/game.svelte';
   import ArtIcon from '../../ui/icons/ArtIcon.svelte';
   import { viewReader } from '../../ui/viewReader';
+  import { ink } from '../../ui/ink';
   import GoButton from '../atlas/GoButton.svelte';
   import { condText } from '../atlas';
   import attributes, { ATTRIBUTE_TRAINING } from '../attributes';
@@ -180,9 +181,10 @@
   // ---- techniques ----
 
   function entryColor(row: DeepReadonly<TechniqueRow>): string {
-    return row.from === 'any' ? ANY_POSITION_COLOR : (POSITIONS[row.from[0]]?.color ?? ANY_POSITION_COLOR);
+    return ink(row.from === 'any' ? ANY_POSITION_COLOR : (POSITIONS[row.from[0]]?.color ?? ANY_POSITION_COLOR));
   }
-  const posColor = (id: string) => POSITIONS[id]?.color ?? ANY_POSITION_COLOR;
+  const posColor = (id: string) => ink(POSITIONS[id]?.color ?? ANY_POSITION_COLOR);
+  const anyColor = ink(ANY_POSITION_COLOR);
 
   function triggerText(id: string): string | null {
     const t = TECHNIQUES[id]?.trigger;
@@ -249,11 +251,12 @@
   {/if}
 {/snippet}
 
-{#snippet bars(fill: number, extra: number, extraColor: string | null)}
+<!-- A skill's bar is the skill colour, an attribute's the XP colour (old `--skill`, `--xp`). -->
+{#snippet bars(fill: number, extra: number, extraColor: string | null, skill: boolean)}
   <span class="xp" role="presentation">
-    <span class="bar"><span class="fill" style:transform="scaleX({fill})"></span></span>
+    <span class="bar"><span class="fill" class:skill style:transform="scaleX({fill})"></span></span>
     {#if extraColor}
-      <span class="bar talent"><span class="fill" style:transform="scaleX({extra})" style:background={extraColor}></span></span>
+      <span class="bar talent"><span class="fill" style:transform="scaleX({extra})" style:background={ink(extraColor)}></span></span>
     {/if}
   </span>
 {/snippet}
@@ -272,7 +275,7 @@
         {#if !open}
           <span class="flow compact">
             {#if row.from === 'any'}
-              <span class="pos-pill" style:--pc={ANY_POSITION_COLOR}>✳</span>
+              <span class="pos-pill" style:--pc={anyColor}>✳</span>
             {:else}
               {#each row.from as p (p)}<span class="pos-pill" style:--pc={posColor(p)}>{POSITIONS[p]?.icon ?? p}</span>{/each}
             {/if}
@@ -294,7 +297,7 @@
         <div class="tech-lines">
           <span class="flow">
             {#if row.from === 'any'}
-              <span class="pos-pill" style:--pc={ANY_POSITION_COLOR}>anywhere</span>
+              <span class="pos-pill" style:--pc={anyColor}>anywhere</span>
             {:else}
               {#each row.from as p (p)}<span class="pos-pill" style:--pc={posColor(p)}>{POSITIONS[p]?.icon} {POSITIONS[p]?.name ?? p}</span>{/each}
             {/if}
@@ -354,17 +357,17 @@
         {#if atCap(node)}
           <span class="xp maxed" title="At its ceiling: further experience is lost. Some rewards raise it.">
             MAX
-            {#if talent > 0}<span class="bar talent"><span class="fill" style:transform="scaleX({tbar.width / 100})" style:background={tbar.color}></span></span>{/if}
+            {#if talent > 0}<span class="bar talent"><span class="fill" style:transform="scaleX({tbar.width / 100})" style:background={ink(tbar.color)}></span></span>{/if}
           </span>
         {:else}
-          {@render bars(share(node.xp, node.xpNeeded), tbar.width / 100, talent > 0 ? tbar.color : null)}
+          {@render bars(share(node.xp, node.xpNeeded), tbar.width / 100, talent > 0 ? tbar.color : null, true)}
         {/if}
       </button>
       {#if open}
         <div class="detail">
           <div class="byline">
             <span class="dim">{def?.desc ?? ''}</span>
-            {#if legacy.count > 0}<span class="talent-line" style:color={tbar.color}>Talent: +{talentPct(talent)}% gain</span>{/if}
+            {#if legacy.count > 0}<span class="talent-line" style:color={ink(tbar.color)}>Talent: +{talentPct(talent)}% gain</span>{/if}
           </div>
           {#if atCap(node)}<div class="dim">At its ceiling: further experience is lost. Some rewards raise it.</div>{/if}
           {#if def?.effects?.length}
@@ -428,13 +431,13 @@
               <span class="chip">Training</span>
             </span>
             <span class="lvl num">Lv {a.level}</span>
-            {@render bars(share(a.xp, a.xpNeeded), ebar.width / 100, endowment > 0 ? ebar.color : null)}
+            {@render bars(share(a.xp, a.xpNeeded), ebar.width / 100, endowment > 0 ? ebar.color : null, false)}
           </button>
           {#if open}
             <div class="detail">
               <div class="byline">
                 <span class="dim">{training.desc}</span>
-                {#if legacy.count > 0}<span class="talent-line" style:color={ebar.color}>Endowment: +{talentPct(endowment)}% gain</span>{/if}
+                {#if legacy.count > 0}<span class="talent-line" style:color={ink(ebar.color)}>Endowment: +{talentPct(endowment)}% gain</span>{/if}
               </div>
               <div class="effects">
                 <div>Effective {a.name}: {effVal}{effVal !== a.level ? ` (trained ${a.level})` : ''}</div>
@@ -695,6 +698,10 @@
     transform-origin: left;
   }
 
+  .fill.skill {
+    background: var(--pool-skill);
+  }
+
   .xp.maxed {
     color: var(--color-accent);
     font-size: 0.625rem;
@@ -734,7 +741,7 @@
 
   .effects,
   .milestones {
-    color: var(--pool-xp);
+    color: var(--pool-xp-ink);
   }
 
   .trains-at {
@@ -772,7 +779,7 @@
   }
 
   .rank-bonus {
-    color: var(--pool-xp);
+    color: var(--pool-xp-ink);
     text-align: right;
   }
 
@@ -902,7 +909,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 2px var(--space-3);
-    color: var(--pool-xp);
+    color: var(--pool-xp-ink);
   }
 
   .tech-move,
@@ -919,7 +926,7 @@
   }
 
   .fork-head {
-    color: var(--pool-xp);
+    color: var(--pool-xp-ink);
     font-weight: 600;
   }
 

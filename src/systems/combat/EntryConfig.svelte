@@ -4,6 +4,7 @@
   import { geneAbilityLines, type GeneReads } from '../../ui/geneLines';
   import { ticksToTime } from '../../ui/job';
   import { spellCardLines, targetLabel } from '../../ui/spellLines';
+  import { ink } from '../../ui/ink';
   import {
     describeCondition,
     freshCondition,
@@ -129,7 +130,8 @@
 
   const eventName = (ev: string) => TRIGGER_EVENT_LIST.find((e) => e.id === ev)?.name ?? ev;
   const subjectOf = (c: { subject: string }): TriggerSubjectDef | undefined => TRIGGER_SUBJECTS[c.subject];
-  const ANY_COLOR = '#8a8f98';
+  /** The grey of a pill that starts anywhere (old `ANY_POSITION_COLOR`). */
+  const ANY_COLOR = '#6b7280';
   const pos = (p: string) => POSITIONS[p];
 </script>
 
@@ -146,12 +148,12 @@
     <p class="small ctx flow">
       <span class="dim">🥋</span>
       {#if tech.from === 'any'}
-        <span class="pos-pill" style:--pc={ANY_COLOR}>any</span>
+        <span class="pos-pill" style:--pc={ink(ANY_COLOR)}>any</span>
       {:else}
-        {#each tech.from as p (p)}<span class="pos-pill" style:--pc={pos(p)?.color ?? ANY_COLOR}>{pos(p)?.icon} {pos(p)?.name ?? p}</span>{/each}
+        {#each tech.from as p (p)}<span class="pos-pill" style:--pc={ink(pos(p)?.color ?? ANY_COLOR)}>{pos(p)?.icon} {pos(p)?.name ?? p}</span>{/each}
       {/if}
       <span class="dim">→</span>
-      <span class="pos-pill" style:--pc={pos(tech.to)?.color ?? ANY_COLOR}>{pos(tech.to)?.icon} {pos(tech.to)?.name ?? tech.to}</span>
+      <span class="pos-pill" style:--pc={ink(pos(tech.to)?.color ?? ANY_COLOR)}>{pos(tech.to)?.icon} {pos(tech.to)?.name ?? tech.to}</span>
     </p>
     {#if techDef?.trigger?.event || techDef?.trigger?.conditions?.length}
       <p class="small ctx baked">

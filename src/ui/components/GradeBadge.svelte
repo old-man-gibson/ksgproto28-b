@@ -1,5 +1,6 @@
 <script lang="ts">
   import { QUALITY_TIERS, type QualityTier } from '../../systems/materials';
+  import { ink } from '../ink';
 
   /**
    * A grade as a letter on its tier colour (F Refuse to S Divine). Port of old
@@ -10,7 +11,7 @@
   let { tier, corner = false }: { tier: QualityTier; corner?: boolean } = $props();
 </script>
 
-<span class="badge" class:corner class:refuse={tier === 'f'} style:--tier={QUALITY_TIERS[tier].color} aria-hidden="true"
+<span class="badge" class:corner class:refuse={tier === 'f'} style:--tier={ink(QUALITY_TIERS[tier].color)} aria-hidden="true"
   >{tier.toUpperCase()}</span
 >
 

@@ -3,6 +3,7 @@
   import Tip from '../../ui/components/Tip.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
   import ArtIcon from '../../ui/icons/ArtIcon.svelte';
+  import { ink } from '../../ui/ink';
   import facet, { chooseOption } from '../facet';
   import { pct, statName } from '../items/format';
   import martial, { toggleSheathe } from '../martial';
@@ -57,7 +58,7 @@
   const stamina = $derived(pools.pools.find((p) => p.id === 'stamina'));
   const lock = $derived(stamina?.lock ?? null);
   const forced = $derived(style.forced);
-  const forcedColor = $derived(forced?.condition.color ?? 'var(--color-danger)');
+  const forcedColor = $derived(ink(forced?.condition.color ?? 'var(--color-danger)'));
   const ramp = $derived(effective?.exertion?.ramp);
   const knownTechs = $derived(mart.known);
   const anywhere = $derived(knownTechs.filter((t) => t.from === 'any'));
@@ -200,7 +201,7 @@
       {#each mart.positions as p (p.id)}
         {@const entrants = entrantsOf(p.id)}
         <Tip>
-          <span class="pos-chip" class:current={fight.inFight && fight.position === p.id} style:--posc={p.color}>
+          <span class="pos-chip" class:current={fight.inFight && fight.position === p.id} style:--posc={ink(p.color)}>
             <span class="pos-icon">{p.icon}</span>
             <span class="pos-name">{p.name}</span>
             <span class="pos-badges">{#each entrants as t (t.id)}{t.icon}{/each}</span>
@@ -420,7 +421,7 @@
     gap: 4px;
     padding: 2px 8px;
     border: 1px solid color-mix(in srgb, var(--posc) 60%, transparent);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: color-mix(in srgb, var(--posc) 12%, transparent);
     font-size: var(--text-sm);
   }

@@ -11,6 +11,7 @@
   import { RESOURCES } from '../resources';
   import CloneBenchButton from '../facet/CloneBenchButton.svelte';
   import { STATUSES } from '../statuses';
+  import { ink } from '../../ui/ink';
   import alchemy, { ALCHEMY, BREW_FORMS, brewGrade, checkBrew, composeBrew, REAGENTS, sequenceOf, useFlask } from './index';
 
   /**
@@ -194,7 +195,7 @@
               class="cell"
               class:filled={!!stack}
               class:picked={picking === step.id}
-              style:--tint={stack ? QUALITY_TIERS[stack.quality].color : 'var(--color-border)'}
+              style:--tint={stack ? ink(QUALITY_TIERS[stack.quality].color) : 'var(--color-border)'}
               aria-label={step.name}
               aria-expanded={picking === step.id}
               onclick={() => (picking = picking === step.id ? null : step.id)}
@@ -251,7 +252,7 @@
             {#each options as opt (opt.stack.id + opt.stack.quality)}
               {@const grade = QUALITY_TIERS[opt.stack.quality]}
               <li>
-                <button type="button" class="opt" style:--tint={grade.color} aria-label="{opt.name}, {grade.name}" onclick={() => put(picking!, opt.stack)}>
+                <button type="button" class="opt" style:--tint={ink(grade.color)} aria-label="{opt.name}, {grade.name}" onclick={() => put(picking!, opt.stack)}>
                   <span class="glyph">{opt.icon}<GradeBadge tier={opt.stack.quality} corner /></span>
                   <span class="ident">
                     <span class="clip">{opt.name}</span>
@@ -280,7 +281,7 @@
       {#if check.ok && check.spec}
         {@const spec = check.spec}
         {@const kind = BREW_FORMS[spec.form]}
-        <div class="preview" class:named={!!check.formula} style:--tint={QUALITY_TIERS[brewGrade(spec)].color}>
+        <div class="preview" class:named={!!check.formula} style:--tint={ink(QUALITY_TIERS[brewGrade(spec)].color)}>
           <span class="pv-name"><b>{spec.icon} {spec.name}</b> <span class="dim">{kind.name} · {kind.verb}</span></span>
           {#if check.formula}<span class="known">known formula</span>{/if}
           <span class="odds num">
@@ -357,7 +358,7 @@
     </div>
     <ul class="flasks" aria-label="Flasks">
       {#each view.flasks as f (f.index + ':' + f.steps.join('>'))}
-        <li class="flask" style:--tint={f.color}>
+        <li class="flask" style:--tint={ink(f.color)}>
           <span class="flask-name">
             <Tip>
               <span class="clip">{f.icon} {f.name}{f.qty > 1 ? ` ×${f.qty}` : ''}</span>

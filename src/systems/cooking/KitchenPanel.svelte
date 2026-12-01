@@ -29,6 +29,7 @@
   import GradeLedger from './GradeLedger.svelte';
   import HeatTrack from './HeatTrack.svelte';
   import PlateCard from './PlateCard.svelte';
+  import { ink } from '../../ui/ink';
   import cooking, { bookFromView, cookLedger, exposureInfo, plateOf, PREP_LIST, PREPS, previewCook, UNIFORMITY } from './index';
 
   /**
@@ -224,7 +225,7 @@
   function tintOf(slot: SlotDef, stack: GradedStack | undefined): string {
     if (!stack) return 'var(--color-border)';
     if (slotPicks(slot) === 'design') return 'var(--color-accent)';
-    return QUALITY_TIERS[stack.quality].color;
+    return ink(QUALITY_TIERS[stack.quality].color);
   }
 
   /** How many of that grade are held, and whether that covers the layout (old `stockNote`). */
@@ -469,7 +470,7 @@
             <ul class="opts">
               {#each options as opt (opt.stack.id + opt.stack.quality)}
                 <li>
-                  <button type="button" class="opt" style:--tint={opt.color} aria-label="{opt.name}{slotPicks(slot) === 'design' ? '' : `, ${opt.note}`}" onclick={() => put(slot.id, opt.stack)}>
+                  <button type="button" class="opt" style:--tint={ink(opt.color)} aria-label="{opt.name}{slotPicks(slot) === 'design' ? '' : `, ${opt.note}`}" onclick={() => put(slot.id, opt.stack)}>
                     <span class="glyph">{opt.icon}{#if slotPicks(slot) !== 'design'}<GradeBadge tier={opt.stack.quality} corner />{/if}</span>
                     <span class="ident">
                       <span class="clip">{opt.name}</span>
@@ -492,7 +493,7 @@
     <div class="result">
       {#if check.ok && check.quality}
         <!-- What comes out, and at what grade the basket earned. -->
-        <div class="preview" style:--tint={QUALITY_TIERS[check.quality].color}>
+        <div class="preview" style:--tint={ink(QUALITY_TIERS[check.quality].color)}>
           <span class="pv-name"><b>{check.outcome?.icon} {check.label}</b></span>
         </div>
         {#if ledger}

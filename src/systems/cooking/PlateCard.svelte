@@ -2,6 +2,7 @@
   import GradeBadge from '../../ui/components/GradeBadge.svelte';
   import { QUALITY_TIERS } from '../materials';
   import { tierColour, type Plate } from './bookView';
+  import { ink } from '../../ui/ink';
 
   /**
    * What came off the bench, under the Cook button when a cook lands: the
@@ -29,7 +30,7 @@
   );
 </script>
 
-<div class="plate-card" style:--tint={tierColour(plate.quality)} role="status">
+<div class="plate-card" style:--tint={ink(tierColour(plate.quality))} role="status">
   <span class="pc-dish" aria-hidden="true">{plate.icon}</span>
   <div class="pc-title">
     <GradeBadge tier={plate.quality} />

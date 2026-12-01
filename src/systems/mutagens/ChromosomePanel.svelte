@@ -14,6 +14,7 @@
   import { MATERIAL_LIST, QUALITY_ORDER, QUALITY_TIERS, type QualityTier } from '../materials';
   import { STAT_NAMES, type AttributeId, type ContentMod, type StatKey } from '../stats';
   import { STATUSES } from '../statuses';
+  import { ink } from '../../ui/ink';
   import mutagens, {
     abilityCarries,
     armDelivery,
@@ -352,7 +353,7 @@
       <span class="titles">
         <b>{mainDef.name}</b>
         {#if showsGrade(expressed)}
-          <span class="grade" style:color={QUALITY_TIERS[expressed.quality].color}>{QUALITY_TIERS[expressed.quality].name}</span>
+          <span class="grade" style:color={ink(QUALITY_TIERS[expressed.quality].color)}>{QUALITY_TIERS[expressed.quality].name}</span>
         {/if}
         <div class="small dim">
           {#if wearingBare}
@@ -562,7 +563,7 @@
                   <button
                     type="button"
                     class="grade-chip"
-                    style:--tier={QUALITY_TIERS[g.quality].color}
+                    style:--tier={ink(QUALITY_TIERS[g.quality].color)}
                     disabled={centre && (settling > 0 || biomatter < cost)}
                     title="{row.def.name} — {name} · {fmt(g.qty)} held{cost ? ` · ${fmt(cost)} biomatter to write` : ''}"
                     aria-label="{row.def.name}, {name}"
@@ -664,7 +665,7 @@
               </div>
               {#snippet tip()}
                 <div class="tip-line base">
-                  {c.gene.icon} {c.gene.name} <span style:color={QUALITY_TIERS[c.quality].color}>{QUALITY_TIERS[c.quality].name}</span>
+                  {c.gene.icon} {c.gene.name} <span style:color={ink(QUALITY_TIERS[c.quality].color)}>{QUALITY_TIERS[c.quality].name}</span>
                 </div>
                 {#each c.notes as note, i (i)}<div class="tip-line">{note}</div>{/each}
                 <div class="tip-line total">
@@ -712,7 +713,7 @@
             class="cell big"
             class:filled={!!subject}
             class:open={benchPicking}
-            style:--tint={subject ? QUALITY_TIERS[subject.quality].color : 'var(--color-border)'}
+            style:--tint={subject ? ink(QUALITY_TIERS[subject.quality].color) : 'var(--color-border)'}
             aria-label={SUBJECT.name}
             aria-expanded={benchPicking}
             onclick={() => (benchPicking = !benchPicking)}
@@ -738,7 +739,7 @@
                   <button
                     type="button"
                     class="opt"
-                    style:--tint={grade.color}
+                    style:--tint={ink(grade.color)}
                     aria-label="{opt.name}, {grade.name}"
                     onclick={() => ((bench = { subject: opt.stack }), (benchPicking = false))}
                   >
@@ -763,7 +764,7 @@
         {#if subject && subjectDef && target}
           {@const cost = refineCost(target)}
           <Tip block>
-            <div class="preview" style:--tint={QUALITY_TIERS[target].color}>
+            <div class="preview" style:--tint={ink(QUALITY_TIERS[target].color)}>
               <span class="pv-name"><b>{subjectDef.icon} {subjectDef.name}</b> <span class="dim">{QUALITY_TIERS[subject.quality].name} → {QUALITY_TIERS[target].name}</span></span>
               <span class="odds small num">
                 <span class:risky={heldCopies < REFINE_COPIES}>🧬 {heldCopies}/{REFINE_COPIES}</span>
@@ -993,8 +994,9 @@
     stroke-width: 1.1;
   }
 
+  /* The old --xp and --xp-ink: the picking ring, the capped mark, the centromere node, the live grants. */
   .socket.picking circle {
-    stroke: var(--color-warn);
+    stroke: var(--color-xp);
     stroke-width: 1.4;
   }
 
@@ -1129,8 +1131,8 @@
   }
 
   .cap-trait {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
+    border-color: var(--color-xp);
+    color: var(--color-xp-ink);
   }
 
   /* A capability nothing reads yet is shown, but not in the colour of a working one. */
@@ -1266,8 +1268,8 @@
   }
 
   .split.capped {
-    border-color: var(--color-warn);
-    color: var(--color-warn);
+    border-color: var(--color-xp);
+    color: var(--color-xp-ink);
   }
 
   .split.amp {
@@ -1305,7 +1307,7 @@
   }
 
   .centre-node {
-    color: var(--color-warn);
+    color: var(--color-xp-ink);
   }
 
   .hop {
@@ -1317,7 +1319,7 @@
 
   .grants {
     margin: 2px 0;
-    color: var(--color-accent);
+    color: var(--color-xp-ink);
   }
 
   .picker {

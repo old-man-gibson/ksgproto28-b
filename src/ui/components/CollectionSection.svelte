@@ -29,6 +29,7 @@
   import type { Snippet } from 'svelte';
   import ArtIcon from '../icons/ArtIcon.svelte';
   import { fmt } from '../../systems/items';
+  import { ink } from '../ink';
 
   /**
    * A grid of held things with a selection that sells or dumps a lot, and,
@@ -203,7 +204,7 @@
         <div class="toolbar">
           <span class="dim">Up to</span>
           {#each tiersPresent as t (t.rank)}
-            <button type="button" class="chip" style:--rar={t.color} aria-pressed={tierFilter === t.rank} onclick={() => toggleTier(t.rank)}>{t.label}</button>
+            <button type="button" class="chip" style:--rar={ink(t.color)} aria-pressed={tierFilter === t.rank} onclick={() => toggleTier(t.rank)}>{t.label}</button>
           {/each}
         </div>
       {/if}
@@ -217,7 +218,7 @@
           class="cell"
           class:marked
           class:dimmed={e.dim}
-          style:--tint={e.tint ?? 'var(--color-border)'}
+          style:--tint={ink(e.tint) ?? 'var(--color-border)'}
           aria-label={e.label}
           aria-pressed={selecting ? picked.has(e.key) : undefined}
           data-testid="{testid}-{e.key}"

@@ -22,6 +22,7 @@
     stationName,
     stockNote,
   } from './bench';
+  import { ink } from '../../ui/ink';
   import runecarving, { carveRune, composeCarved, namedRuneFor, previewCarve, RUNE_PATTERNS, RUNECARVING } from './index';
 
   /**
@@ -122,7 +123,7 @@
   function tintOf(slot: SlotDef, held: GradedStack | undefined): string {
     if (!held) return 'var(--color-border)';
     if (slotPicks(slot) === 'design') return 'var(--color-accent)';
-    return QUALITY_TIERS[held.quality].color;
+    return ink(QUALITY_TIERS[held.quality].color);
   }
 </script>
 
@@ -233,7 +234,7 @@
                 <button
                   type="button"
                   class="opt"
-                  style:--tint={opt.grade ? QUALITY_TIERS[opt.grade].color : 'var(--color-accent)'}
+                  style:--tint={opt.grade ? ink(QUALITY_TIERS[opt.grade].color) : 'var(--color-accent)'}
                   aria-label={opt.grade ? `${opt.name}, ${QUALITY_TIERS[opt.grade].name}` : opt.name}
                   onclick={() => put(picking!, opt.stack)}
                 >
@@ -297,7 +298,7 @@
             {@const info = carvedCard(r)}
             <li>
               <Tip block>
-                <span class="cell static" style:--tint={r.quality ? QUALITY_TIERS[r.quality].color : 'var(--color-border)'} aria-label={r.name}>{r.icon}</span>
+                <span class="cell static" style:--tint={r.quality ? ink(QUALITY_TIERS[r.quality].color) : 'var(--color-border)'} aria-label={r.name}>{r.icon}</span>
                 {#snippet tip()}
                   <div class="tip-line base">{info.head}</div>
                   <div class="tip-line sub">{info.sub}</div>

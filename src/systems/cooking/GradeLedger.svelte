@@ -2,6 +2,7 @@
   import type { DisciplineDef } from '../benches';
   import { gradedUnitPrice, MATERIALS, QUALITY_TIERS, type QualityTier } from '../materials';
   import { SKILLS } from '../skills';
+  import { ink } from '../../ui/ink';
   import {
     COOKED_WORDS,
     exposureInfo,
@@ -61,7 +62,7 @@
   const signed = (n: number) => `${n < 0 ? '−' : '+'}${two(Math.abs(n))}`;
   const range = (a: number, b: number) => (two(a) === two(b) ? two(a) : `${two(a)}–${two(b)}`);
   /** A grade as a CSS colour. Refuse's own colour is near-black and vanishes on the panel. */
-  const tierInk = (tier: QualityTier) => (tier === 'f' ? 'var(--color-text-dim)' : QUALITY_TIERS[tier].color);
+  const tierInk = (tier: QualityTier) => (tier === 'f' ? 'var(--color-text-dim)' : ink(QUALITY_TIERS[tier].color));
 
   /** The dish this bench makes, when it makes a material (the cutting board does not). */
   const dishId = $derived(dish.outcome?.result.kind === 'material' ? dish.outcome.result.id : undefined);
@@ -89,7 +90,7 @@
 </script>
 
 {#snippet badge(tier: QualityTier)}
-  <span class="badge" class:refuse={tier === 'f'} style:--tier={QUALITY_TIERS[tier].color} aria-hidden="true"
+  <span class="badge" class:refuse={tier === 'f'} style:--tier={ink(QUALITY_TIERS[tier].color)} aria-hidden="true"
     >{tier.toUpperCase()}</span
   >
 {/snippet}

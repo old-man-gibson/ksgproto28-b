@@ -4,6 +4,7 @@
   import EntryConfig from '../combat/EntryConfig.svelte';
   import { slotTarget, tuned } from '../combat/rotationText';
   import { describeCondition } from '../../ui/triggerPicker';
+  import { ink } from '../../ui/ink';
   import items, { condsText, itemDefOf } from '../items';
   import martial, {
     entryPositions,
@@ -51,7 +52,9 @@
     return [...SEATING.filter((id) => known.has(id)), ...[...known].filter((id) => !SEATING.includes(id))];
   });
   const posOf = (id: string) => mart.positions.find((p) => p.id === id);
-  const colorOf = (id: string): string => posOf(id)?.color ?? ANY_COLOR;
+  /** A position's colour as the theme draws it (the old `ink()`). */
+  const colorOf = (id: string): string => ink(posOf(id)?.color ?? ANY_COLOR);
+  const anyColor = ink(ANY_COLOR);
   const posName = (id: string): string => posOf(id)?.name ?? id;
 
   const VIEW_W = 480;
@@ -452,7 +455,7 @@
             {/each}
             {#each reflexChips as c (c.edge.technique.id)}
               <linearGradient id="{uid}-any-{c.edge.technique.id}" gradientUnits="userSpaceOnUse" x1={c.x} y1={c.y} x2={c.node.x} y2={c.node.y}>
-                <stop offset="0%" stop-color={ANY_COLOR} />
+                <stop offset="0%" stop-color={anyColor} />
                 <stop offset="100%" stop-color={colorOf(c.edge.to)} />
               </linearGradient>
             {/each}
@@ -489,7 +492,7 @@
             {@const n = NODE_AT[id]}
             {@const isEntry = hotEntry.has(id)}
             {@const isExit = hotExit === id}
-            <g class="node" class:entry={isEntry} class:exit={isExit} class:held={pinnedNode === id} style:--pc={p.color} role="presentation" onclick={() => pinNode(id)}>
+            <g class="node" class:entry={isEntry} class:exit={isExit} class:held={pinnedNode === id} style:--pc={ink(p.color)} role="presentation" onclick={() => pinNode(id)}>
               {#if isEntry}
                 <!-- Pulses inward: where the move has to find you. -->
                 <circle cx={n.x} cy={n.y} r={NODE_R} class="pulse in" />
@@ -567,7 +570,7 @@
                   </span>
                   <span class="flow small">
                     {#if from === 'any'}
-                      <span class="pos-pill" style:--pc={ANY_COLOR}>any</span>
+                      <span class="pos-pill" style:--pc={anyColor}>any</span>
                     {:else}
                       {#each from as p (p)}<span class="pos-pill" style:--pc={colorOf(p)}>{posOf(p)?.icon ?? p}</span>{/each}
                     {/if}
@@ -983,7 +986,7 @@
   .pos-pill {
     padding: 0 5px;
     border: 1px solid color-mix(in srgb, var(--pc) 70%, transparent);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: color-mix(in srgb, var(--pc) 18%, transparent);
   }
 

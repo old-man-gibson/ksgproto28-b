@@ -12,6 +12,7 @@
   import { spellCardLines, targetLabel } from '../../ui/spellLines';
   import combat, { moveActive } from './index';
   import { triggerLine } from '../../ui/triggerPicker';
+  import { ink } from '../../ui/ink';
   import EntryConfig from './EntryConfig.svelte';
   import { rankNote, stepTarget, ticksText, tuned, visibleIds, whenText, statusLong, type StatusState } from './rotationText';
 
@@ -37,7 +38,8 @@
   const genes = $derived(viewOf(mutagens));
   const held = $derived(viewOf(facet).held);
 
-  const ANY_COLOR = '#8a8f98';
+  /** The grey of a pill that starts anywhere (old `ANY_POSITION_COLOR`). */
+  const ANY_COLOR = '#6b7280';
   const SCHOOL_MARK: Record<string, string> = { arcane: '📖', divine: '⛩️', psionic: '🧠' };
 
   interface Card {
@@ -121,7 +123,8 @@
 
   const posIcon = (id: string) => mart.positions.find((p) => p.id === id)?.icon ?? id;
   const posName = (id: string) => mart.positions.find((p) => p.id === id)?.name ?? id;
-  const posColor = (id: string) => mart.positions.find((p) => p.id === id)?.color ?? ANY_COLOR;
+  const posColor = (id: string) => ink(mart.positions.find((p) => p.id === id)?.color ?? ANY_COLOR);
+  const anyColor = ink(ANY_COLOR);
 
   /** Which entry's config window is open (`EntryConfig.svelte`). */
   let configId = $state<string | null>(null);
@@ -157,7 +160,7 @@
 {#snippet pills(t: TechniqueRow)}
   <span class="flow">
     {#if t.from === 'any'}
-      <span class="pill" style:--pc={ANY_COLOR} title="From anywhere">any</span>
+      <span class="pill" style:--pc={anyColor} title="From anywhere">any</span>
     {:else}
       {#each t.from as p (p)}<span class="pill" style:--pc={posColor(p)} title="Enters from {posName(p)}">{posIcon(p)}</span>{/each}
     {/if}
@@ -218,7 +221,7 @@
           class:off
           class:dragging={dragging === card.id}
           class:drop-before={dropTarget === card.id && dragging !== card.id}
-          style:--from={card.tech ? (card.tech.from === 'any' ? ANY_COLOR : posColor(card.tech.from[0])) : null}
+          style:--from={card.tech ? (card.tech.from === 'any' ? anyColor : posColor(card.tech.from[0])) : null}
           style:--to={card.tech ? posColor(card.tech.to) : null}
           class:flowtint={!!card.tech}
           draggable="true"
@@ -530,7 +533,7 @@
   .pill {
     padding: 0 5px;
     border: 1px solid color-mix(in srgb, var(--pc) 70%, transparent);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: color-mix(in srgb, var(--pc) 18%, transparent);
   }
 

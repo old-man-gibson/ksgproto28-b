@@ -4,6 +4,7 @@
   import type { ItemRow } from './index';
   import { isMaxRarity } from './inventory';
   import { rarityColor } from './itemUi';
+  import { ink } from '../../ui/ink';
 
   /**
    * One tile of an item grid: the icon, the affix star (solid when it cannot
@@ -64,7 +65,7 @@
   class:peak
   class:spare={spareN > 0 && spareN >= count}
   class:marked={mark === true}
-  style:--rar={rarityColor(item)}
+  style:--rar={ink(rarityColor(item))}
   aria-label="{item.name}{count > 1 ? ` ×${count}` : ''}"
   aria-pressed={mark ?? undefined}
   data-testid={testid}

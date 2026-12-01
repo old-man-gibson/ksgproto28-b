@@ -19,6 +19,7 @@
   import meals from '../meals';
   import consumables, { useConsumable, type ConsumableRow } from './index';
   import { gradeWord, provisionLines } from './provisionText';
+  import { ink } from '../../ui/ink';
 
   /**
    * Provisions: held consumables as a collection, best grade first. A tile
@@ -208,7 +209,7 @@
   {@const unit = unitPrice(r.id, r.quality)}
   <Modal onclose={close}>
     {#snippet title()}
-      <div class="win-title" style:color={r.color}>{r.icon} {gradeWord(r.id, r.quality)}{r.name}</div>
+      <div class="win-title" style:color={ink(r.color)}>{r.icon} {gradeWord(r.id, r.quality)}{r.name}</div>
       <div class="dim">×{fmt(r.qty)} held · {fmt(unit)} 🪙 each</div>
     {/snippet}
     <div class="win-section">
@@ -249,7 +250,7 @@
       <div class="housekeep" data-testid="pouch-sweep">
         <span class="dim">Everything up to</span>
         {#each pouchGrades as q (q)}
-          <button type="button" class="chip" style:--rar={QUALITY_TIERS[q].color} aria-pressed={keepGrade === q} onclick={() => ((keepGrade = keepGrade === q ? null : q), (pouchArmed = null))}>
+          <button type="button" class="chip" style:--rar={ink(QUALITY_TIERS[q].color)} aria-pressed={keepGrade === q} onclick={() => ((keepGrade = keepGrade === q ? null : q), (pouchArmed = null))}>
             {QUALITY_TIERS[q].name}
           </button>
         {/each}
@@ -266,7 +267,7 @@
             <div class="pouch-name">{ing.icon} {ing.name}</div>
             {#if MATERIALS[ing.id]?.desc}<div class="dim ellip">{MATERIALS[ing.id].desc}</div>{/if}
             {#each ing.grades as g (g.quality)}
-              <div class="grade-row" style:--tint={QUALITY_TIERS[g.quality].color}>
+              <div class="grade-row" style:--tint={ink(QUALITY_TIERS[g.quality].color)}>
                 <span class="grade-name">{g.name}</span>
                 <span class="dim num">×{fmt(g.qty)}</span>
                 <span class="spacer"></span>

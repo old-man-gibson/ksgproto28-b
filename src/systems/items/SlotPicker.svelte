@@ -8,6 +8,7 @@
   import type { ItemRow } from './index';
   import type { ItemStack } from './inventory';
   import { compareLines, FLOATING_ICON, optionFor, pickLabel, rarityColor, SLOT_ICONS, slotText } from './itemUi';
+  import { ink } from '../../ui/ink';
 
   /**
    * Equip into one slot: every pack stack that fits it, listed with how it
@@ -46,7 +47,7 @@
   {@const d = itemDefOf(s.item)}
   {@const cmp = optionFor(s.item, slot)?.compare ?? null}
   <button type="button" class="pick" class:spare={isSpare} disabled={!s.item.canEquip} data-testid="pick-{s.item.uid}" onclick={() => onequip(s.item, slot)}>
-    <span class="icon" style:color={rarityColor(s.item)}><ArtIcon of={s.item} /></span>
+    <span class="icon" style:color={ink(rarityColor(s.item))}><ArtIcon of={s.item} /></span>
     <span class="pick-name">{pickLabel(s.item, s.items.length, slot, runesOpen)}</span>
     {#if !cmp}
       <span class="pick-mods dim">

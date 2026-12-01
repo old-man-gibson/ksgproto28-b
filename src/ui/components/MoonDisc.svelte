@@ -1,7 +1,8 @@
 <script lang="ts">
   /**
    * One moon at a phase, as a flat two-colour disc: the lit part in
-   * `--moon-lit`, the dark part in `--moon-dark`. Waxing lights the right side,
+   * `--moon-lit`, the dark part in `--moon-dark`, the rim in `--moon-rim` (at
+   * 3:1 on the ground, so a new moon reads). Waxing lights the right side,
    * waning the left. A vector shape with hard edges, so it needs no art file.
    */
   interface Props {
@@ -37,7 +38,7 @@
   aria-label={label}
   aria-hidden={label ? undefined : true}
 >
-  <circle r={R} fill="var(--moon-dark)" stroke="var(--color-border)" stroke-width="1" />
+  <circle r={R} fill="var(--moon-dark)" stroke="var(--moon-rim)" stroke-width="1" />
   <path d={lit} fill="var(--moon-lit)" transform={waning ? 'scale(-1 1)' : undefined} />
 </svg>
 

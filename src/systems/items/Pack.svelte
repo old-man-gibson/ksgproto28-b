@@ -40,6 +40,7 @@
   import ItemTitle from './ItemTitle.svelte';
   import { compareLines, fitNote, handName, optionFor, slotText } from './itemUi';
   import { spareInputOf, spareLine, spareNote } from './spareMarks';
+  import { ink } from '../../ui/ink';
 
   /**
    * The pack as a grid of stacks: sort, stack identical items, select several
@@ -301,7 +302,7 @@
       {/each}
       {#if rarities.length}<span class="chip-sep"></span>{/if}
       {#each rarities as r (r)}
-        <button type="button" class="chip" style:--rar={RARITIES[r]?.color} aria-pressed={filterRarity === r} onclick={() => toggleRarity(r)}>
+        <button type="button" class="chip" style:--rar={ink(RARITIES[r]?.color)} aria-pressed={filterRarity === r} onclick={() => toggleRarity(r)}>
           ≤ {RARITIES[r]?.name || 'Common'}
         </button>
       {/each}

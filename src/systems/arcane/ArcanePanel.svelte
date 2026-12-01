@@ -329,13 +329,8 @@
 </section>
 
 <style>
+  /* The word tints are tokens (--kind-*, tokens.css). */
   .panel {
-    /* Word tints: the old base theme's colours, set here until a theme names them (U9). */
-    --kind-noun: var(--color-accent);
-    --kind-verb: var(--pool-xp);
-    --kind-adverb: #d648c8;
-    --kind-target: var(--pool-mana);
-    --kind-conjunction: var(--pool-spirit);
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
@@ -390,7 +385,7 @@
     gap: 4px;
     padding: 4px 10px;
     border: 1px solid var(--tint);
-    border-radius: 14px;
+    border-radius: min(14px, var(--radius-pill));
     background: color-mix(in srgb, var(--tint) 12%, var(--color-surface-raised));
     color: var(--color-text);
     font: inherit;
