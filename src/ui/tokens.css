@@ -104,6 +104,9 @@
      the emblem), a cleared raid, the forced fight, a burned mind. */
   --art-ink: #d7dee8;
   --art-halo: #000000;
+  /* How much halo a chip over art lays under its text. The raid track also
+     stands on the Location panel: a light theme lays more, so it reads there. */
+  --art-veil: 55%;
   --stage-ink: #d7dee8;
   --stage-accent: #e8b84b;
   --stage-ok: #4caf7d;
@@ -226,6 +229,8 @@
      and 2.93:1 (the tint at 55 % over the text); darker, 4.6:1. */
   --district-d: #aeb2bb;
   --district-h: #b0b2b6;
+  /* The raid track's label on the Location panel read 3.50:1 at 55 %. */
+  --art-veil: 85%;
   /* A light ground darkens the colours content gives (the old light themes'
      rule); 4.59:1 at worst. The pressed fill is the raised surface. */
   --ink-lmin: 0;
@@ -278,6 +283,8 @@
      and 2.76:1; darker, 4.6:1. */
   --district-d: #a99973;
   --district-h: #a49982;
+  /* The raid track's label on the Location panel read 3.83:1 at 55 %. */
+  --art-veil: 85%;
   /* Colours content gives, darkened: 4.72:1 at worst. */
   --ink-lmin: 0;
   --ink-lmax: 0.5;

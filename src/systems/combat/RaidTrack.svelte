@@ -31,7 +31,7 @@
 {/if}
 
 <style>
-  /* The art and stage tokens (tokens.css): the track carries its own dark ground, so it reads the same on the stage and on a panel. */
+  /* The art and stage tokens (tokens.css): the track carries its own dark ground (--art-veil of the halo), so it reads the same on the stage and on a panel. */
   .raid {
     display: inline-flex;
     align-items: center;
@@ -39,7 +39,7 @@
     padding: 4px 10px;
     border: 1px solid color-mix(in srgb, var(--stage-accent) 35%, transparent);
     border-radius: var(--radius-pill);
-    background: color-mix(in srgb, var(--art-halo) 55%, transparent);
+    background: color-mix(in srgb, var(--art-halo) var(--art-veil), transparent);
     backdrop-filter: blur(3px);
     font-size: 12px;
     white-space: nowrap;

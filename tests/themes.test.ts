@@ -16,7 +16,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { listFiles, readText } from './helpers';
-import { contrast as contrastOf, deltaE00, remapInk } from './themeColor';
+import { contrast as contrastOf, deltaE00, mix, remapInk } from './themeColor';
 import { DEFAULT_THEME, THEMES, themeFor, themeLabel } from '../src/ui/theme.svelte';
 import { ink, inkCss } from '../src/ui/ink';
 import { QUALITY_TIER_LIST } from '../src/systems/materials';
@@ -204,6 +204,19 @@ describe.each(PORTED)('theme %s: every text colour on every surface', (theme) =>
     }
     const burn = contrast(v('--stage-manaburn'), STAGE_GROUND);
     if (burn < 3) bad.push(`--stage-manaburn: ${burn.toFixed(2)}`);
+    expect(bad).toEqual([]);
+  });
+
+  it('the raid track reads on a panel too: its label and its cleared label at 4.5:1 on the veil over every surface', () => {
+    const veil = Number(v('--art-veil').replace('%', '')) / 100;
+    const bad: string[] = [];
+    for (const s of TEXT_SURFACES) {
+      const ground = mix(v('--art-halo'), v(s), veil);
+      for (const token of ['--art-ink', '--stage-ok-text']) {
+        const k = contrastOf(v(token), ground);
+        if (k < MIN) bad.push(`${token} over ${s}: ${k.toFixed(2)}`);
+      }
+    }
     expect(bad).toEqual([]);
   });
 
