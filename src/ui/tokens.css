@@ -13,6 +13,12 @@
  *   title bars and ground. A theme with frame art sets --frame-image; without
  *   it the frame is a plain border of --frame-width.
  * - type (--font-*, --text-*) and spacing (--space-*).
+ * - authored colours (--ink-*, --sel-ink-*): how colours that content gives
+ *   (grades, rarities, positions) are drawn (src/ui/ink.ts).
+ * - art (--art-*, --stage-*): text and marks over the painted battle stage.
+ *
+ * Tokens added for UI port U9 (gothic and the theme leftovers) default to the
+ * look the dark, light and parchment themes had before it.
  */
 :root {
   --color-bg: #14161a;
@@ -27,6 +33,10 @@
   --color-warn: #f2c94c;
   --color-danger: #eb5757;
   --color-overlay: rgba(0, 0, 0, 0.6);
+  /* XP marks, the old --xp and its text form --xp-ink: the Chromosome board's
+     picking ring, capped mark, centromere node and live grants. */
+  --color-xp: var(--color-warn);
+  --color-xp-ink: var(--color-accent);
 
   --pool-hp: var(--color-danger);
   --pool-stamina: var(--color-ok);
@@ -34,22 +44,72 @@
   --pool-spirit: var(--color-warn);
   --pool-focus: var(--color-text-dim);
   --pool-xp: var(--color-text-dim);
+  /* A skill's XP bar (the old --skill); an attribute's reads --pool-xp. */
+  --pool-skill: var(--pool-xp);
+  /* A pool colour used as text reads its -ink token (the old -ink tokens): a
+     fill only has to read on its track, text needs 4.5:1 on the surfaces. */
+  --pool-hp-ink: var(--pool-hp);
+  --pool-stamina-ink: var(--pool-stamina);
+  --pool-mana-ink: var(--pool-mana);
+  --pool-spirit-ink: var(--pool-spirit);
+  --pool-focus-ink: var(--pool-focus);
+  --pool-xp-ink: var(--pool-xp);
 
   --chrome-fill: var(--color-surface);
   --frame-fill: var(--color-bg);
   --frame-width: 1px;
   --frame-image: none;
   --frame-image-width: 1px;
+  /* A shadow drawn inside the frame's border: the gothic double frame. */
+  --frame-inset: none;
   --title-fill: var(--color-surface-raised);
   --title-ink: var(--color-text);
   --ground-image: none;
   --ground-size: 64px;
   --pressed-fill: var(--color-surface-raised);
   --pressed-ink: var(--color-text);
+  /* A shadow a pressed thing adds to its own (one item of a list): the gothic
+     bar under a selected thing. */
+  --pressed-mark: 0 0 0 0 transparent;
   --image-rendering: auto;
-  /* The lit and the dark part of a moon disc. */
+  /* The lit and the dark part of a moon disc, and its rim. */
   --moon-lit: var(--color-text);
   --moon-dark: var(--color-bg);
+  --moon-rim: var(--color-border);
+  /* Scrollbars: thumb and track, or auto. */
+  --scrollbar-colors: auto;
+
+  /* Authored colours (grades, rarities, statuses, positions, psionic axes,
+     talent laps) are drawn through ink() (src/ui/ink.ts): OKLCH lightness l
+     becomes lmin + l * (lmax - lmin), chroma c * lmax, hue kept. 0 and 1 draw
+     the colour as content gives it. A pressed thing re-inks its children with
+     the --sel-ink-* pair. */
+  --ink-lmin: 0;
+  --ink-lmax: 1;
+  --sel-ink-lmin: 0;
+  --sel-ink-lmax: 1;
+
+  /* The painted battle stage and the raid track stay dark in every theme
+     (ground #0b0e12). Text over the art reads --art-ink with --art-halo
+     behind it, the same in every theme. The --stage-* colours are the
+     theme's: text that inherits inside the stage, the accent (raid pips,
+     the emblem), a cleared raid, the forced fight, a burned mind. */
+  --art-ink: #d7dee8;
+  --art-halo: #000000;
+  --stage-ink: #d7dee8;
+  --stage-accent: #e8b84b;
+  --stage-ok: #4caf7d;
+  --stage-ok-text: #4caf7d;
+  --stage-danger: #ff7070;
+  --stage-manaburn: #d648c8;
+
+  /* The Arcane panel's word tints (old Spellcraft panel): noun, verb, adverb,
+     target, conjunction. The old: accent, XP, burned mana, mana, spirit. */
+  --kind-noun: var(--color-accent);
+  --kind-verb: var(--pool-xp);
+  --kind-adverb: #d648c8;
+  --kind-target: var(--pool-mana);
+  --kind-conjunction: var(--pool-spirit);
 
   /* The drawn map (src/systems/atlas). The ground under a diagram, a road,
      the rings of the place underfoot, and the district tints, taken in the
@@ -91,6 +151,8 @@
   --radius: 6px;
   /* Dots and discs that are round by shape. Themes without rounded corners square them. */
   --radius-round: 50%;
+  /* Pills: chips and tiles with round ends. */
+  --radius-pill: 999px;
   --border: 1px solid var(--color-border);
   --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 
@@ -98,12 +160,15 @@
   --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   /* Buttons, tabs and the shell's labels. */
   --font-ui: var(--font-body);
-  /* Titles of the shell. */
+  /* Titles of the shell, and their weight. */
   --font-display: var(--font-body);
+  --display-weight: 600;
   /* The name in the header. */
   --font-brand: var(--font-display);
   --brand-size: var(--text-lg);
   --brand-weight: 700;
+  /* OpenType features of all text: gothic's lining, tabular figures. */
+  --font-features: normal;
   --text-sm: 0.8125rem;
   --text-md: 1rem;
   --text-lg: 1.25rem;
@@ -179,6 +244,136 @@
 }
 
 /*
+ * Gothic: the old build's default theme (old src/themes/gothic.css; UI
+ * decision D4 ports it beside Iron Threshold). Dark brown stone, bone text, a
+ * brass accent, Cinzel titles over an EB Garamond body. The colours are the
+ * old theme's under the rebuild's token names (old name in brackets where it
+ * differs). The old shape rules are tokens the components read: square
+ * corners, the double frame, the bar under a selected thing, the title weight,
+ * lining figures. The two faces come from src/assets/licensed/gothic/, which
+ * git ignores (src/ui/art.ts); without them the stacks fall back to Georgia
+ * and the browser's serif.
+ */
+:root[data-theme='gothic'] {
+  --color-bg: #110e0b;
+  /* [--bg-panel] */
+  --color-surface: #1a1511;
+  /* [--bg-raised] */
+  --color-surface-raised: #241d16;
+  --color-border: #4a3c2c;
+  --color-text: #ddd1b6;
+  --color-text-dim: #a69779;
+  --color-accent: #c9a45c;
+  --color-accent-text: #110e0b;
+  /* [--xp]: the old drew a good outcome in the XP colour. */
+  --color-ok: #569f85;
+  --color-warn: #e3b04b;
+  --color-danger: #e8695b;
+  --color-xp: var(--pool-xp);
+  --color-xp-ink: var(--pool-xp-ink);
+
+  /* [--hp], [--stamina], [--mana], [--spirit], [--focus], [--xp] */
+  --pool-hp: #b0362c;
+  --pool-stamina: #7f9f4f;
+  --pool-mana: #5279b0;
+  --pool-spirit: #8a66b8;
+  --pool-focus: #c8762f;
+  --pool-xp: #569f85;
+  /* [--skill] */
+  --pool-skill: #9c84c0;
+  /* The old -ink tokens: each fill with its lightness l lifted to 0.42 + 0.58 l. */
+  --pool-hp-ink: #f87768;
+  --pool-stamina-ink: #abcc7b;
+  --pool-mana-ink: #87b1eb;
+  --pool-spirit-ink: #c09cf2;
+  --pool-focus-ink: #fba561;
+  --pool-xp-ink: #84ceb2;
+
+  /* [--bg-panel]: the old panels and header. */
+  --chrome-fill: #1a1511;
+  --frame-fill: #1a1511;
+  /* The old double frame: a 3px band of the fill, then a 1px rule [--frame]. */
+  --frame-inset: inset 0 0 0 3px #1a1511, inset 0 0 0 4px #2c241b;
+  --title-fill: #241d16;
+  --title-ink: #ddd1b6;
+  /* [--sel-bg], [--sel-ink], and the inset bar under a selected button. */
+  --pressed-fill: #2f2719;
+  --pressed-ink: #ddd1b6;
+  --pressed-mark: inset 0 -3px 0 #c9a45c;
+  /* The old moons were glyphs; the disc takes the text, the hover step and [--edge]. */
+  --moon-lit: #ddd1b6;
+  --moon-dark: #30271d;
+  --moon-rim: #94815f;
+  --scrollbar-colors: #4a3c2c #110e0b;
+
+  /* [--bg-sunken]; [--road], the accent at 34% over the border; [--here];
+     the districts are the old aliases: accent, steel, hp, iron, focus, metal,
+     bronze, dim text, wood. */
+  --map-ground: #0b0907;
+  --map-road: #755f3c;
+  --map-here: #d68aa9;
+  --district-a: #c9a45c;
+  --district-b: #c3cad2;
+  --district-c: #b0362c;
+  --district-d: #8e9096;
+  --district-e: #c8762f;
+  --district-f: #9aa0a8;
+  --district-g: #b3773b;
+  --district-h: #a69779;
+  --district-i: #a07a46;
+
+  --log-combat: #d39a8f;
+  --log-danger: #e47064;
+  --log-loot: #c9a45c;
+  --log-skill: #a98bc9;
+  --log-achievement: #e0bf6a;
+  --log-fusion: #d08a4a;
+  --log-quest: #91a06b;
+  --log-travel: #8fa9c4;
+  --log-explore: #8fbfa8;
+  --log-plain: #a69779;
+
+  /* Authored colours lifted for the dark brown; inside a pressed thing
+     (the lighter --pressed-fill) the floor is 0.48. */
+  --ink-lmin: 0.42;
+  --ink-lmax: 1;
+  --sel-ink-lmin: 0.48;
+  --sel-ink-lmax: 1;
+
+  /* The old aliases: text, accent, XP, its ink, danger; [--manaburn]. */
+  --stage-ink: var(--color-text);
+  --stage-accent: var(--color-accent);
+  --stage-ok: var(--pool-xp);
+  --stage-ok-text: var(--pool-xp-ink);
+  --stage-danger: var(--color-danger);
+  --stage-manaburn: #b04aa8;
+
+  /* [--manaburn]; the other four tints follow the tokens above. */
+  --kind-adverb: #b04aa8;
+
+  /* The old squared every corner but a few dots (the stage's shadow, ring and
+     aura, status dots); those draw their own radius. The chips that read
+     --radius-round are squared too. */
+  --radius: 0;
+  --radius-round: 0;
+  --radius-pill: 0;
+
+  /* Garamond's default figures are old-style; stats need to line up. */
+  --font-body: 'EB Garamond', Georgia, serif;
+  --font-mono: 'EB Garamond', Georgia, serif;
+  --font-ui: 'EB Garamond', Georgia, serif;
+  /* Cinzel is capitals only: titles, the header's name. */
+  --font-display: 'Cinzel', serif;
+  --display-weight: 500;
+  --font-brand: 'Cinzel', serif;
+  --brand-size: 1.1875rem;
+  --brand-weight: 500;
+  --font-features: 'lnum', 'tnum';
+  /* [font-size: 16.5px] */
+  --text-md: 1.03125rem;
+}
+
+/*
  * Iron Threshold. Every colour is a Resurrect 64 swatch (a test checks it).
  * The frame art, the ground texture and the four fonts come from
  * src/assets/licensed/iron-r64/, which git ignores (docs/IRON.md). The loader
@@ -207,6 +402,38 @@
   --pool-spirit: #a884f3;
   --pool-focus: #f79617;
   --pool-xp: #fbb954;
+  /* The nearest swatches at 4.5:1 on the three surfaces. */
+  --pool-hp-ink: #fca790;
+  --pool-stamina-ink: #91db69;
+  --pool-mana-ink: #8fd3ff;
+  --pool-spirit-ink: #eaaded;
+  --pool-focus-ink: #f79617;
+  --pool-xp-ink: #fbb954;
+  /* The old XP marks were green, apart from the accent. */
+  --color-xp: #1ebc73;
+  --color-xp-ink: #91db69;
+
+  /* The word tints: the verb is the old XP green, the adverb the old burned mana. */
+  --kind-verb: #1ebc73;
+  --kind-adverb: #eaaded;
+
+  /* The stage's colours are the theme's text, accent, ok and danger. */
+  --stage-ink: #fdcbb0;
+  --stage-accent: #fbb954;
+  --stage-ok: #91db69;
+  --stage-ok-text: #91db69;
+  --stage-danger: #fca790;
+  --stage-manaburn: #eaaded;
+
+  /* A rim at 3:1 on the chrome and the panels, so a dark moon reads. */
+  --moon-rim: #9babb2;
+
+  /* Authored colours lifted to 4.5:1 on the three surfaces; on the light
+     pressed fill they are darkened instead. */
+  --ink-lmin: 0.62;
+  --ink-lmax: 1;
+  --sel-ink-lmin: 0;
+  --sel-ink-lmax: 0.42;
 
   --log-combat: #fdcbb0;
   --log-danger: #fca790;
@@ -228,8 +455,11 @@
   --title-ink: #f9c22b;
   --ground-image: var(--iron-ground-image, none);
   --pressed-fill: #fbb954;
-  --pressed-ink: #3e3546;
+  /* The darkest swatch: a pressed control's dimmed mark (the hunt's "running", 0.8) holds 4.5:1. */
+  --pressed-ink: #2e222f;
   --image-rendering: pixelated;
+  /* The base value (the raised surface) names its district on the map at 3.99:1; a lighter neutral. */
+  --district-h: #ab947a;
 
   --radius: 0;
   --radius-round: 0;
@@ -262,6 +492,7 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  scrollbar-color: var(--scrollbar-colors);
 }
 
 body {
@@ -273,5 +504,6 @@ body {
   color: var(--color-text);
   font-family: var(--font-body);
   font-size: var(--text-md);
+  font-feature-settings: var(--font-features);
   line-height: 1.4;
 }

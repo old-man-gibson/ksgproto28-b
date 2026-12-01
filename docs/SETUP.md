@@ -25,6 +25,7 @@ and tile sheet paths hold as they are:
 | `packs/<source>/` | icon files | `src/ui/icons/manifest.json` |
 | `tilemaps/<pack>/` | tile sheets of the drawn maps | the map files (UI port U1) |
 | `iron-r64/` | the Iron Threshold frame, ground, fonts | `src/ui/art.ts` |
+| `gothic/` | the gothic theme's two faces (UI port U9) | `src/ui/art.ts` (`GOTHIC_FONTS`) |
 
 Every file in these folders is a build input. Copy only the files the game
 names, from the old build's main checkout (`D:\ksgproto28\src\assets\`, its
@@ -36,6 +37,14 @@ globs at start: restart it after adding files.
 The Iron Threshold theme reads `src/assets/licensed/iron-r64/` (frame, ground
 texture, four fonts; `docs/IRON.md`). Without the folder the theme uses a plain
 border, a flat ground and the system fonts.
+
+The gothic theme reads `src/assets/licensed/gothic/`: the ten `.woff2` files
+the old build imported for it, the latin and latin-ext subsets of Cinzel 400
+and 500 and of EB Garamond 400, 400 italic and 600. Copy them from the old
+build's `node_modules/@fontsource/cinzel/files/` and
+`node_modules/@fontsource/eb-garamond/files/` (both OFL-1.1, version 5.3.0);
+the names are listed in `GOTHIC_FONTS`. Without the folder the theme falls back
+to Georgia and the browser's serif.
 
 ## The Facet core (optional)
 
