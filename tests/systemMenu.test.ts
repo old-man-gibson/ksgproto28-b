@@ -203,6 +203,19 @@ describe('Import a save on the floor 0 card', () => {
     expect(offer).toMatch(/<input type="file" accept="application\/json" hidden/);
   });
 
+  it('starts afresh on a new game: the card’s own state clears when the card goes (a Reset or an import brings floor 0 back)', () => {
+    // The card is an overlay, mounted all along; the old App mounted it only while the tutorial ran. A
+    // node test cannot mount and unmount it, so the rule is read from the component; the browser run of
+    // UI port U8b presses Skip floor 0, then the Menu's Reset, and finds the offer as new.
+    const source = readFileSync('src/systems/tutorial/TutorialCard.svelte', 'utf8');
+    expect(source).toContain('const shown = $derived(view.active && step !== null);');
+    const effect = source.slice(source.indexOf('$effect.pre(() => {'), source.indexOf('function act('));
+    expect(effect).toMatch(/^\$effect\.pre\(\(\) => \{\s*if \(shown\) return;/);
+    for (const cleared of ["weapon = 'sword'", 'shield = false', 'confirmingSkip = false', 'refused = null', 'fileLine = null']) {
+      expect(effect).toContain(cleared);
+    }
+  });
+
   it('is the Menu’s Import: both read the picked file through one function', () => {
     for (const file of ['src/ui/SystemMenu.svelte', 'src/systems/tutorial/TutorialCard.svelte']) {
       const source = readFileSync(file, 'utf8');

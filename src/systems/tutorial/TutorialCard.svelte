@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import Button from '../../ui/components/Button.svelte';
   import Tip from '../../ui/components/Tip.svelte';
   import { importSaveFile, send, viewOf } from '../../ui/game.svelte';
   import { ticksToTime } from '../../ui/job';
+  import { reveal } from '../../ui/reveal';
   import { importLine } from '../../ui/saveFile';
   import ArtIcon from '../../ui/icons/ArtIcon.svelte';
   import { targetNow } from '../../ui/tutorialScreen';
@@ -80,6 +82,24 @@
   let refused = $state<string | null>(null);
   let fileInput: HTMLInputElement | undefined = $state();
   let fileLine = $state<string | null>(null);
+  let fileLineEl: HTMLElement | undefined = $state();
+
+  /**
+   * The card's own state (the rack's pick, the skip's question, the lines
+   * under the card) belongs to one walk through floor 0. The card is mounted
+   * all along (an overlay), where the old App mounted it only while the
+   * tutorial ran: when the card goes, its state goes with it, so a new game
+   * from the Menu's Reset or an import starts the card afresh (UI port U8b).
+   */
+  const shown = $derived(view.active && step !== null);
+  $effect.pre(() => {
+    if (shown) return;
+    weapon = 'sword';
+    shield = false;
+    confirmingSkip = false;
+    refused = null;
+    fileLine = null;
+  });
 
   function act(result: { ok: boolean; reason?: string }): void {
     refused = result.ok ? null : (result.reason ?? 'refused');
@@ -92,6 +112,10 @@
     // No file: the picker was closed without one, and nothing was asked.
     if (!file) return;
     fileLine = importLine(await importSaveFile(file));
+    // The first step fills the card's one height: the line is brought into
+    // view inside the card, which scrolls (`reveal` moves no other box).
+    await tick();
+    if (fileLineEl?.isConnected) reveal(fileLineEl);
   }
 </script>
 
@@ -193,7 +217,7 @@
         <!-- Outside the skip toggle: one input, there when the picker reports the file. -->
         <input type="file" accept="application/json" hidden bind:this={fileInput} onchange={onFile} data-testid="tutorial-file" />
         <!-- The import's outcome, with the offer: a save that lands past the first step takes both away. -->
-        {#if fileLine}<p class="file-line dim" role="status" data-testid="tutorial-file-line">{fileLine}</p>{/if}
+        {#if fileLine}<p class="file-line dim" role="status" data-testid="tutorial-file-line" bind:this={fileLineEl}>{fileLine}</p>{/if}
       </div>
     {/if}
     {#if refused}<p class="small dim">Not done: {refused}.</p>{/if}
