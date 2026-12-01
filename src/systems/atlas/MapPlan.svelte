@@ -343,7 +343,7 @@
   .dname {
     fill: color-mix(in srgb, var(--tint) 55%, var(--color-text));
     font-family: var(--font-display);
-    font-weight: 600;
+    font-weight: var(--display-weight);
     letter-spacing: 0.12em;
     paint-order: stroke;
     stroke: var(--map-ground);

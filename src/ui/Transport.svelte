@@ -149,6 +149,7 @@
     border-color: var(--color-accent);
     background: var(--pressed-fill);
     color: var(--pressed-ink);
+    box-shadow: var(--pressed-mark);
   }
 
   /* A fixed height: empty while the world runs, the slot is still the row's

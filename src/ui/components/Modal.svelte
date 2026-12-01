@@ -179,7 +179,7 @@
     flex: 1;
     min-width: 0;
     font-family: var(--font-display);
-    font-weight: 600;
+    font-weight: var(--display-weight);
     line-height: 1.5rem;
   }
 

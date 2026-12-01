@@ -173,7 +173,9 @@
   .row.picked {
     background: var(--pressed-fill);
     color: var(--pressed-ink);
-    box-shadow: inset 3px 0 0 var(--color-accent);
+    box-shadow:
+      inset 3px 0 0 var(--color-accent),
+      var(--pressed-mark);
   }
 
   .row.here .name {

@@ -396,7 +396,7 @@
   .chip {
     padding: 0 var(--space-2);
     border: var(--border);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     font-size: var(--text-sm);
     line-height: 1.8;
   }

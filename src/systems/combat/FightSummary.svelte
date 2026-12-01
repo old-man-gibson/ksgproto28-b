@@ -263,7 +263,7 @@
   .pill {
     padding: 2px 9px;
     border: var(--border);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     font-size: var(--text-sm);
   }
 

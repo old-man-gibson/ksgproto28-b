@@ -199,7 +199,7 @@
   .where {
     font-family: var(--font-display);
     font-size: var(--text-lg);
-    font-weight: 600;
+    font-weight: var(--display-weight);
     line-height: 1.6rem;
   }
 

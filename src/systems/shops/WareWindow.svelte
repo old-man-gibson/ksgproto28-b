@@ -162,7 +162,7 @@
   .tag {
     padding: 1px 6px;
     border: var(--border);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     color: var(--color-text-dim);
     font-size: var(--text-sm);
   }

@@ -290,7 +290,7 @@
   .mn {
     font-family: var(--font-display);
     font-size: var(--text-md);
-    font-weight: 600;
+    font-weight: var(--display-weight);
   }
 
   .ph {

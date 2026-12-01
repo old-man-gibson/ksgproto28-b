@@ -92,6 +92,7 @@
     border-color: var(--color-accent);
     background: var(--pressed-fill);
     color: var(--pressed-ink);
+    box-shadow: var(--pressed-mark);
   }
 
   .tab:focus-visible {

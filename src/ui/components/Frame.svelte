@@ -39,6 +39,8 @@
     border-image-repeat: stretch;
     background-clip: padding-box;
     image-rendering: var(--image-rendering);
+    /* The gothic double frame; none in the other themes. */
+    box-shadow: var(--frame-inset);
   }
 
   .panel {

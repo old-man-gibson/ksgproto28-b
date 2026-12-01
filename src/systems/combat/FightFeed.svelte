@@ -255,6 +255,7 @@
     border-color: var(--color-accent);
     background: var(--pressed-fill);
     color: var(--pressed-ink);
+    box-shadow: var(--pressed-mark);
   }
 
   .stepper .next {
@@ -357,7 +358,7 @@
     gap: 3px;
     padding: 0 6px 1px;
     border: 1px solid var(--color-danger);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: color-mix(in srgb, var(--color-danger) 14%, transparent);
     font-size: 0.72rem;
     white-space: nowrap;

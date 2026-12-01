@@ -39,11 +39,16 @@
     color: var(--color-accent-text);
   }
 
+  /* Authored colours inside are re-inked for the pressed fill (src/ui/ink.ts). */
   button[aria-pressed='true'] {
+    --ink-lmin: var(--sel-ink-lmin);
+    --ink-lmax: var(--sel-ink-lmax);
     border-color: var(--color-accent);
     background: var(--pressed-fill);
     color: var(--pressed-ink);
-    box-shadow: inset 0 0 0 1px var(--color-accent);
+    box-shadow:
+      inset 0 0 0 1px var(--color-accent),
+      var(--pressed-mark);
   }
 
   button:disabled {
