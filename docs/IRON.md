@@ -37,7 +37,10 @@ the art, which is the panel fill colour, lies under the content.
 
 `src/ui/tokens.css`. Every colour of the `iron` block is a Resurrect 64
 swatch; `tests/themes.test.ts` checks that, and checks 4.5:1 for body and
-muted text on every surface of every theme.
+muted text on every surface of every theme. Since UI port U9 it holds Iron
+Threshold and gothic to 4.5:1 for every text token on every surface (the
+title bar included), the stage colours on the stage's ground and the colours
+content gives after the remap.
 
 New tokens, defined for all themes:
 
@@ -52,6 +55,42 @@ New tokens, defined for all themes:
 - `--pressed-fill`, `--pressed-ink`: a pressed button or the open tab.
 - `--moon-lit`, `--moon-dark`: the two parts of a moon disc.
 - `--radius-round`: the radius of dots that are round by shape.
+
+Added for UI port U9 (gothic and the theme leftovers, `docs/UI.md` U9), defined
+for all themes; the base values keep the dark, light and parchment themes as
+they were:
+
+- `--pool-hp-ink` to `--pool-xp-ink`: a pool colour read as text (the old
+  `-ink` tokens). Iron Threshold: the nearest swatch at 4.5:1 on the three
+  surfaces (`#fca790`, `#91db69`, `#8fd3ff`, `#eaaded`, `#f79617`, `#fbb954`).
+- `--pool-skill`: a skill's XP bar (the old `--skill`); an attribute's reads
+  `--pool-xp`. Iron Threshold: the base value, `--pool-xp`.
+- `--color-xp`, `--color-xp-ink`: the old XP marks of the Chromosome board.
+  Iron Threshold: `#1ebc73`, `#91db69`.
+- `--stage-ink`, `--stage-accent`, `--stage-ok`, `--stage-ok-text`,
+  `--stage-danger`, `--stage-manaburn`, `--art-ink`, `--art-halo`: the
+  battle stage and the raid track (they set the old base theme's values on
+  themselves before). Iron Threshold: its text, accent, ok and danger swatches,
+  `#eaaded` for a burned mind; the art ink and halo are the same in every theme.
+- `--kind-noun` to `--kind-conjunction`: the Arcane word tints. Iron
+  Threshold: the verb `#1ebc73` (it was `--pool-xp`, the accent's colour), the
+  adverb `#eaaded` (a swatch for the old `--manaburn`).
+- `--moon-rim`: the rim of a moon disc. Iron Threshold: `#9babb2`, 4.92:1 on
+  the chrome and the panels (the dark part on them was 1.30:1, the old rim
+  1.67:1).
+- `--ink-lmin`, `--ink-lmax`, `--sel-ink-lmin`, `--sel-ink-lmax`: the remap of
+  colours content gives (`src/ui/ink.ts`). Iron Threshold: 0.62 and 1 (4.68:1
+  at worst, Refuse on the raised surface); 0 and 0.42 inside a pressed thing
+  (the light accent fill).
+- `--frame-inset`, `--pressed-mark`, `--radius-pill`, `--display-weight`,
+  `--font-features`, `--scrollbar-colors`: gothic's shapes, type and
+  scrollbars. Iron Threshold keeps the base values.
+
+Changed in U9 after the browser check of every panel: `--pressed-ink`
+`#3e3546` to `#2e222f` (the hunt button's "running" mark, the pressed ink at
+0.8 on the accent fill, was 4.41:1; now 5.55:1), and `--district-h` from the
+raised surface to `#ab947a` (a district named in that tint, the tint at 55%
+over the text, was 3.99:1 on the map's ground; now 7.27:1).
 
 Contrast of the text tokens, Iron Threshold:
 

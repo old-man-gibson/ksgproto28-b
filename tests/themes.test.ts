@@ -182,9 +182,9 @@ const FAMILY_SHARE = 0.4;
 /**
  * A family below the floor, by theme, with the measured value (it must match
  * within 0.15) and the reason. Iron Threshold's raised surface (#4c3e24) is
- * lighter than gothic's: 4.5:1 there takes `--ink-lmin` 0.62, which brings the
- * two grey grades (Refuse, Poor) closer than the floor. Each grade also shows
- * its letter and its name.
+ * lighter than gothic's: 4.5:1 there takes `--ink-lmin` 0.62, which brings
+ * Refuse and Poor (9.06) and Poor and Common (9.27) closer than the floor
+ * (9.62). Each grade also shows its letter and its name.
  */
 const FAMILY_EXCEPTIONS: Record<string, { family: string; measured: number; reason: string }[]> = {
   iron: [{ family: 'grades', measured: 9.06, reason: '4.5:1 on the raised surface; the badge letter and the name carry the grade' }],
