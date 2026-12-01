@@ -248,6 +248,8 @@
 
   /** Walking, knocked out or in a forced fight: no walk starts. */
   const stuck = $derived(!!chart.journey || view.recovering || forced);
+  /** Legs remain after the one under way: Cancel journey is drawn (the journey line, UI port U9d). */
+  const planned = $derived(!!chart.journey && chart.journey.plan.length > 0);
 
   /** The reason the last command was refused, shown on the journey line until the next command. */
   let refused = $state<string | null>(null);
@@ -567,19 +569,21 @@
   <!-- The journey line is always there, empty while standing, so a walk starting or ending moves nothing below.
        Fixed columns (UI port U9d): the leg under way and its time in the first half, the rest of the journey in the
        second, Cancel journey at the end. No part follows another's text, so a leg's place or a digit of its time
-       moves nothing on the line (the old parts each took their text's width, and Cancel moved up to 31 px). -->
+       moves nothing on the line (the old parts each took their text's width, and Cancel moved up to 31 px). Cancel
+       journey keeps its column in every state and is drawn only while legs remain to cancel, so the halves keep
+       their width when the last leg starts. -->
   <div class="journey" data-testid="map-journey">
     {#if chart.journey}
       <span class="j-now">🥾 En route to {placeName(chart, chart.journey.to)}: {ticksToTime(chart.journey.ticksLeft)}</span>
       {#if chart.journey.plan.length > 0}
         <span class="j-then dim">then {chart.journey.plan.length} more {chart.journey.plan.length > 1 ? 'legs' : 'leg'} to {placeName(chart, chart.journey.plan.at(-1)!)}</span>
-        <button type="button" class="small j-cancel" onclick={() => run(cancelPlan())}>Cancel journey</button>
       {/if}
     {:else if refused}
       <span class="j-all dim">Not done: {refused}.</span>
     {:else}
       &nbsp;
     {/if}
+    <button type="button" class="small j-cancel" class:unset={!planned} disabled={!planned} onclick={() => run(cancelPlan())}>Cancel journey</button>
   </div>
 </div>
 
@@ -843,10 +847,12 @@
   }
 
   /* Fixed columns: the leg under way, the rest of the journey, Cancel journey. A text longer than its half ends in
-     an ellipsis; at 1,440 px every place in content fits its half with a leg under 10 min. */
+     an ellipsis; at 1,440 px every place in content fits its half with a leg under 10 min. Every part is in the one
+     row, so the hidden Cancel journey never takes a row of its own. */
   .journey {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-rows: 1.75rem;
     align-items: center;
     column-gap: var(--space-2);
     height: 1.75rem;
@@ -863,19 +869,24 @@
   }
 
   .j-now {
-    grid-column: 1;
+    grid-area: 1 / 1;
   }
 
   .j-then {
-    grid-column: 2;
+    grid-area: 1 / 2;
   }
 
   .j-cancel {
-    grid-column: 3;
+    grid-area: 1 / 3;
+  }
+
+  /* No legs to cancel: the button keeps its column's width, not drawn, out of the tab order. */
+  .j-cancel.unset {
+    visibility: hidden;
   }
 
   .j-all {
-    grid-column: 1 / -1;
+    grid-area: 1 / 1 / 2 / -1;
   }
 
   .dim {

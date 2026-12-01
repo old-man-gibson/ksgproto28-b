@@ -367,37 +367,44 @@ describe('the map’s journey line: fixed columns (UI port U9d)', () => {
     return at < 0 ? '' : html.slice(at, html.indexOf('</div>', at));
   };
 
-  it('the leg under way, the rest of the journey and Cancel journey each have a column; no part takes another’s width', () => {
+  it('the leg under way, the rest of the journey and Cancel journey each have a column in one row; no part takes another’s width', () => {
     expect(ruleOf(css, '.journey')).toContain('display: grid;');
     expect(ruleOf(css, '.journey')).toContain('grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;');
+    expect(ruleOf(css, '.journey')).toContain('grid-template-rows: 1.75rem;');
     expect(ruleOf(css, '.journey')).toContain('height: 1.75rem;');
-    expect(ruleOf(css, '.j-now')).toContain('grid-column: 1;');
-    expect(ruleOf(css, '.j-then')).toContain('grid-column: 2;');
-    expect(ruleOf(css, '.j-cancel')).toContain('grid-column: 3;');
+    expect(ruleOf(css, '.j-now')).toContain('grid-area: 1 / 1;');
+    expect(ruleOf(css, '.j-then')).toContain('grid-area: 1 / 2;');
+    expect(ruleOf(css, '.j-cancel')).toContain('grid-area: 1 / 3;');
+    // With no legs to cancel the button keeps its column, not drawn.
+    expect(ruleOf(css, '.j-cancel.unset')).toContain('visibility: hidden;');
     // "Not done: ..." while standing: the whole line.
-    expect(css).toMatch(/\n {2}\.j-all \{\s*grid-column: 1 \/ -1;\s*\}/);
+    expect(css).toMatch(/\n {2}\.j-all \{\s*grid-area: 1 \/ 1 \/ 2 \/ -1;\s*\}/);
     // A text longer than its column ends in an ellipsis; it never widens the column.
     expect(css).toMatch(/\.j-now,\s*\.j-then,\s*\.j-all \{[^}]*min-width: 0;[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;/);
   });
 
-  it('on a walk of several legs the line holds the three parts, each in its column’s element', () => {
+  it('on a walk of several legs the line holds the three parts; on the last leg and standing, Cancel journey keeps its column, hidden', () => {
     const k = gameAt(1, 'f17_keeper');
     setCounters(k, { 'flag:tutorial_done': 1 });
     discover(k, ...Object.keys(SPOTS).filter((id) => id.startsWith('f17_')));
+    page.kernel = k;
+    const hidden = /<button type="button" class="small j-cancel[^"]*\bunset\b[^"]*" disabled="">Cancel journey<\/button>/;
+    // Standing: the button is laid out, hidden and disabled.
+    expect(lineOf(render(MapCard).body)).toMatch(hidden);
     expect(k.dispatch(travelTo({ to: 'f17_west_peak' })).ok).toBe(true);
     expect(worldOf(k).travelPlan.length).toBeGreaterThan(0);
-    page.kernel = k;
     const line = lineOf(render(MapCard).body);
     expect(line).toMatch(/<span class="j-now[^"]*">🥾 En route to [^<]+: \d+s<\/span>/);
     expect(line).toMatch(/<span class="j-then dim[^"]*">then \d+ more legs? to The West Peak<\/span>/);
     expect(line).toMatch(/<button type="button" class="small j-cancel[^"]*">Cancel journey<\/button>/);
-    // The last leg: Cancel journey and the rest go, the leg under way keeps its column.
+    expect(line).not.toMatch(hidden);
+    // The last leg: the rest goes, the leg under way keeps its column, Cancel journey its own, hidden.
     for (let i = 0; i < 2000 && worldOf(k).travelPlan.length > 0; i++) k.tick();
     expect(worldOf(k).travel).not.toBeNull();
     const last = lineOf(render(MapCard).body);
     expect(last).toMatch(/<span class="j-now[^"]*">🥾 En route to The West Peak: \d+s<\/span>/);
     expect(last).not.toContain('j-then');
-    expect(last).not.toContain('Cancel journey');
+    expect(last).toMatch(hidden);
   });
 });
 
