@@ -4,17 +4,15 @@
  *
  * The rebuild had no theme test before the Iron Threshold theme. The
  * contrast rule here is the brief's: body and muted text at 4.5:1 or more on
- * every surface the theme puts text on. The status colours (ok, warn, danger)
- * are held to 4.5:1 for Iron Threshold only: the older themes were not
- * written against that rule (light `--color-ok` on `--color-bg` is 3.8:1).
+ * every surface the theme puts text on. The Iron branch held the status
+ * colours (ok, warn, danger) to 4.5:1 for Iron Threshold only.
  *
- * UI port U9 adds gothic (the old build's default theme) and holds the two
- * ported themes, gothic and Iron Threshold, to the full rule: every text
- * token 4.5:1 on every surface, the colours of the painted stage on its
- * ground, the colours content gives (grades, rarities, positions) after the
- * old `ink()` remap. The rebuild's dark, light and parchment themes keep the
- * checks above; the stricter ones measure them for information only
- * (docs/UI.md, U9).
+ * UI port U9 adds gothic (the old build's default theme) and holds all five
+ * themes (gothic, Iron Threshold and the rebuild's dark, light and
+ * parchment, which the user kept) to the full rule: every text token 4.5:1
+ * on every surface, the colours of the painted stage on its ground, the
+ * colours content gives (grades, rarities, positions) after the old `ink()`
+ * remap (docs/UI.md, U9).
  */
 import { describe, expect, it } from 'vitest';
 import { listFiles, readText } from './helpers';
@@ -127,8 +125,8 @@ describe('theme iron: status colours', () => {
 
 // ---- the ported themes: gothic and Iron Threshold (UI port U9) ----
 
-/** Held to every check below. Dark, light and parchment: measured for information only. */
-const PORTED = ['gothic', 'iron'];
+/** Every theme is held to every check below (the user kept dark, light and parchment, U9). */
+const PORTED = THEME_NAMES;
 
 /** Every surface a theme puts text on: the panels, the page, the raised cells, the chrome, the title bars. */
 const TEXT_SURFACES = [...SURFACES, '--title-fill'];
@@ -327,7 +325,7 @@ describe('ink(): the old remap of colours content gives', () => {
     expect(ink('#4caf7d')).toBe('#4caf7d');
   });
 
-  it('at the bounds 0 and 1 draws the colour as content gives it (the dark, light and parchment themes)', () => {
+  it('at the bounds 0 and 1 draws the colour as content gives it', () => {
     for (const c of FAMILIES.flatMap((f) => f.colors)) expect(remapInk(c, 0, 1), c).toBe(c);
   });
 });

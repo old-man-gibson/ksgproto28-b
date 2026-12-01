@@ -17,8 +17,9 @@
  *   (grades, rarities, positions) are drawn (src/ui/ink.ts).
  * - art (--art-*, --stage-*): text and marks over the painted battle stage.
  *
- * Tokens added for UI port U9 (gothic and the theme leftovers) default to the
- * look the dark, light and parchment themes had before it.
+ * The base block is the dark theme. UI port U9 holds all five themes to
+ * 4.5:1 for every text colour on every surface (tests/themes.test.ts) and
+ * fixes the theme leftovers in each (docs/UI.md, U9).
  */
 :root {
   --color-bg: #14161a;
@@ -31,18 +32,22 @@
   --color-accent-text: #0b1220;
   --color-ok: #6fcf97;
   --color-warn: #f2c94c;
-  --color-danger: #eb5757;
+  /* Was #eb5757: 4.08:1 on the raised surface; the same hue at 4.54:1. */
+  --color-danger: #f5605f;
   --color-overlay: rgba(0, 0, 0, 0.6);
   /* XP marks, the old --xp and its text form --xp-ink: the Chromosome board's
-     picking ring, capped mark, centromere node and live grants. */
-  --color-xp: var(--color-warn);
-  --color-xp-ink: var(--color-accent);
+     picking ring, capped mark, centromere node and live grants. The old base
+     theme's green. */
+  --color-xp: #4caf7d;
+  --color-xp-ink: #4caf7d;
 
   --pool-hp: var(--color-danger);
   --pool-stamina: var(--color-ok);
   --pool-mana: var(--color-accent);
   --pool-spirit: var(--color-warn);
-  --pool-focus: var(--color-text-dim);
+  /* The old base theme's focus (it was the dim text: the heat track's short
+     windows read grey). */
+  --pool-focus: #e07b39;
   --pool-xp: var(--color-text-dim);
   /* A skill's XP bar (the old --skill); an attribute's reads --pool-xp. */
   --pool-skill: var(--pool-xp);
@@ -72,21 +77,24 @@
      bar under a selected thing. */
   --pressed-mark: 0 0 0 0 transparent;
   --image-rendering: auto;
-  /* The lit and the dark part of a moon disc, and its rim. */
+  /* The lit and the dark part of a moon disc, and its rim (at 3:1 on the
+     ground, so a new moon reads). */
   --moon-lit: var(--color-text);
   --moon-dark: var(--color-bg);
-  --moon-rim: var(--color-border);
+  --moon-rim: var(--color-text-dim);
   /* Scrollbars: thumb and track, or auto. */
   --scrollbar-colors: auto;
 
   /* Authored colours (grades, rarities, statuses, positions, psionic axes,
      talent laps) are drawn through ink() (src/ui/ink.ts): OKLCH lightness l
-     becomes lmin + l * (lmax - lmin), chroma c * lmax, hue kept. 0 and 1 draw
-     the colour as content gives it. A pressed thing re-inks its children with
-     the --sel-ink-* pair. */
-  --ink-lmin: 0;
+     becomes lmin + l * (lmax - lmin), chroma c * lmax, hue kept. 0 and 1 would
+     draw the colour as content gives it. A pressed thing re-inks its children
+     with the --sel-ink-* pair. Dark: the old base theme's 0.48 lifts every
+     colour to 4.5:1; its pressed fill is the raised surface, so the pair is
+     the same. */
+  --ink-lmin: 0.48;
   --ink-lmax: 1;
-  --sel-ink-lmin: 0;
+  --sel-ink-lmin: 0.48;
   --sel-ink-lmax: 1;
 
   /* The painted battle stage and the raid track stay dark in every theme
@@ -104,12 +112,13 @@
   --stage-manaburn: #d648c8;
 
   /* The Arcane panel's word tints (old Spellcraft panel): noun, verb, adverb,
-     target, conjunction. The old: accent, XP, burned mana, mana, spirit. */
-  --kind-noun: var(--color-accent);
-  --kind-verb: var(--pool-xp);
+     target, conjunction. The old: accent, XP, burned mana, mana, spirit. Dark
+     takes the old base theme's five (its accent and mana are one blue). */
+  --kind-noun: #e8b84b;
+  --kind-verb: #4caf7d;
   --kind-adverb: #d648c8;
-  --kind-target: var(--pool-mana);
-  --kind-conjunction: var(--pool-spirit);
+  --kind-target: #5591e0;
+  --kind-conjunction: #a06fd6;
 
   /* The drawn map (src/systems/atlas). The ground under a diagram, a road,
      the rings of the place underfoot, and the district tints, taken in the
@@ -192,13 +201,37 @@
   --color-text-dim: #5c6370;
   --color-accent: #1f5fd1;
   --color-accent-text: #ffffff;
-  --color-ok: #1e8e4e;
-  --color-warn: #9a6b00;
+  /* Were #1e8e4e (3.59:1 on the raised surface) and #9a6b00 (4.04:1); the
+     same hues at 4.5:1 on every surface. */
+  --color-ok: #007d3e;
+  --color-warn: #916300;
   --color-danger: #c62828;
   --color-overlay: rgba(20, 22, 26, 0.45);
   --shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
   --moon-lit: var(--color-surface);
   --moon-dark: var(--color-text);
+  /* UI port U9: the old base theme's hues for the XP marks, the focus (the
+     heat track's short windows) and the Arcane tints, darkened to 3:1 as a
+     fill or an edge and 4.5:1 as text on the light surfaces. */
+  --color-xp: #349a69;
+  --color-xp-ink: #007c4d;
+  --pool-focus: #d16e29;
+  --pool-focus-ink: #b15000;
+  --kind-noun: #af8100;
+  --kind-verb: #349a69;
+  --kind-adverb: #d648c8;
+  --kind-target: #4e8ad8;
+  --kind-conjunction: #a06fd6;
+  /* The border's and the raised surface's tints named a district at 3.72:1
+     and 2.93:1 (the tint at 55 % over the text); darker, 4.6:1. */
+  --district-d: #aeb2bb;
+  --district-h: #b0b2b6;
+  /* A light ground darkens the colours content gives (the old light themes'
+     rule); 4.59:1 at worst. The pressed fill is the raised surface. */
+  --ink-lmin: 0;
+  --ink-lmax: 0.55;
+  --sel-ink-lmin: 0;
+  --sel-ink-lmax: 0.55;
   /* The old build's light (castle) log values. */
   --log-combat: #884338;
   --log-danger: #a8220e;
@@ -223,12 +256,33 @@
   --color-accent: #8a4b12;
   --color-accent-text: #fdf8ec;
   --color-ok: #3d6b2f;
-  --color-warn: #8a5a00;
+  /* Was #8a5a00: 4.31:1 on the raised surface; the same hue at 4.5:1. */
+  --color-warn: #875700;
   --color-danger: #9c2b1b;
   --color-overlay: rgba(46, 38, 24, 0.45);
   --shadow: 0 4px 16px rgba(46, 38, 24, 0.2);
   --moon-lit: var(--color-surface);
   --moon-dark: var(--color-text);
+  /* UI port U9: the old base theme's hues for the XP marks, the focus and the
+     Arcane tints, darkened to 3:1 as a fill or an edge and 4.5:1 as text. */
+  --color-xp: #238d5e;
+  --color-xp-ink: #006f42;
+  --pool-focus: #c46118;
+  --pool-focus-ink: #a34400;
+  --kind-noun: #a27500;
+  --kind-verb: #238d5e;
+  --kind-adverb: #cd3fc0;
+  --kind-target: #427ecb;
+  --kind-conjunction: #9766cc;
+  /* The border's and the raised surface's tints named a district at 4.05:1
+     and 2.76:1; darker, 4.6:1. */
+  --district-d: #a99973;
+  --district-h: #a49982;
+  /* Colours content gives, darkened: 4.72:1 at worst. */
+  --ink-lmin: 0;
+  --ink-lmax: 0.5;
+  --sel-ink-lmin: 0;
+  --sel-ink-lmax: 0.5;
   /* The old build's light (castle) log values. */
   --log-combat: #884338;
   --log-danger: #a8220e;
@@ -348,8 +402,12 @@
   --stage-danger: var(--color-danger);
   --stage-manaburn: #b04aa8;
 
-  /* [--manaburn]; the other four tints follow the tokens above. */
+  /* The old: accent, XP, [--manaburn], mana, spirit. */
+  --kind-noun: var(--color-accent);
+  --kind-verb: var(--pool-xp);
   --kind-adverb: #b04aa8;
+  --kind-target: var(--pool-mana);
+  --kind-conjunction: var(--pool-spirit);
 
   /* The old squared every corner but a few dots (the stage's shadow, ring and
      aura, status dots); those draw their own radius. The chips that read
@@ -413,9 +471,13 @@
   --color-xp: #1ebc73;
   --color-xp-ink: #91db69;
 
-  /* The word tints: the verb is the old XP green, the adverb the old burned mana. */
+  /* The word tints: the accent, the old XP green, a swatch for the old burned
+     mana, mana, spirit. */
+  --kind-noun: var(--color-accent);
   --kind-verb: #1ebc73;
   --kind-adverb: #eaaded;
+  --kind-target: var(--pool-mana);
+  --kind-conjunction: var(--pool-spirit);
 
   /* The stage's colours are the theme's text, accent, ok and danger. */
   --stage-ink: #fdcbb0;
