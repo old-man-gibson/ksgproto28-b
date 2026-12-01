@@ -356,7 +356,7 @@
           style:left="{at.x}%"
           style:bottom="{at.y}%"
           style:z-index={60 - Math.round(at.y)}
-          style="--s: {at.s * sizeOf(m.defId)}; --rar: {rarity?.color ?? 'transparent'}"
+          style="--s: {at.s}; --size: {sizeOf(m.defId)}; --rar: {rarity?.color ?? 'transparent'}"
           data-testid="stage-foe-{slot}"
         >
           <Tip block>
@@ -377,11 +377,15 @@
               <!-- What it last did (the rebuild's panel line). The line is always there. -->
               <div class="did" data-testid="stage-foe-action-{slot}">{did ? `${did.icon} ${did.name}` : ''}</div>
             </div>
+            <!-- The picture alone takes the monster's size (UI port U9d): the name and the bars above keep the
+                 slot's size and place whatever arrives. The aura and the ring are always there, drawn or not. -->
             <div class="body">
-              {#if hasAura(m.defId, m.modifier)}<div class="aura"></div>{/if}
-              {@render body(m.defId, m.icon, m.range, m.name, enemyArtUrl(m.art))}
-              {#if m.rarity !== 'common'}<div class="ring"></div>{/if}
-              <div class="shadow"></div>
+              <div class="pic">
+                <div class="aura" class:on={hasAura(m.defId, m.modifier)}></div>
+                {@render body(m.defId, m.icon, m.range, m.name, enemyArtUrl(m.art))}
+                <div class="ring" class:on={m.rarity !== 'common'}></div>
+                <div class="shadow"></div>
+              </div>
             </div>
             {#snippet tip()}{@render foeCard(m, slot)}{/snippet}
           </Tip>
@@ -395,7 +399,9 @@
     <div class="actor enemy dying" style:left="{at.x}%" style:bottom="{at.y}%" style="--s: {at.s}">
       <div class="hud spacer"></div>
       <div class="body">
-        {@render body(g.defId, g.icon, g.range, g.name, g.art)}
+        <div class="pic">
+          {@render body(g.defId, g.icon, g.range, g.name, g.art)}
+        </div>
       </div>
     </div>
   {/each}
@@ -626,6 +632,27 @@
     height: 104px;
   }
 
+  /* A foe's body keeps the room of the largest picture (1.3: huge and gargantuan, `sizeOf`) above the picture's
+     104 px, so its name and bars stand at one place in the slot whatever arrives (UI port U9d). The old build scaled
+     the whole foe, its name and bars too, by the monster's size. */
+  .enemy .body {
+    height: calc(104px * 1.3);
+  }
+
+  /* The picture: the aura, the sprite, the rarity ring and the shadow, drawn at the monster's size from its floor. */
+  .pic {
+    position: relative;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    width: 132px;
+    height: 104px;
+    transform: scale(var(--size, 1));
+    transform-origin: bottom center;
+  }
+
   /* The body box: 132 x 92 for a portrait and for the glyph that stands in for one. */
   .sprite {
     position: relative;
@@ -699,6 +726,13 @@
     border-radius: 50%;
     background: radial-gradient(color-mix(in srgb, #ffd36b 45%, transparent), transparent 65%);
     animation: aura 2s ease-in-out infinite;
+  }
+
+  /* A common foe has no ring, an ordinary one no aura: the element stays in the picture, not drawn, so the
+     picture's parts keep their order whatever arrives. */
+  .ring:not(.on),
+  .aura:not(.on) {
+    display: none;
   }
 
   @keyframes aura {
