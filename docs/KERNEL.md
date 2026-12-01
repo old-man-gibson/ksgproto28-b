@@ -135,7 +135,9 @@ The context (`ctx`) given to `tick`, command handlers and event handlers:
 - `SaveStore` locks itself when a read fails, and the shell locks it when
   `kernel.load` fails. A locked store refuses every write. The only way out is
   `setAsideBroken`, which copies the stored text to `<key>.broken.<time>`
-  first. The shell shows the error and a button for this.
+  first. The shell shows the error and a button for this. The Menu's Import
+  and Reset (UI port U8b) call it too, after the new state is loaded and
+  before they write it; a refused import leaves the lock.
 
 ## 6. Derived values
 
