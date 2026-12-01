@@ -123,7 +123,7 @@
     box-sizing: border-box;
     min-height: 1.5rem;
     padding: 0 var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -134,8 +134,8 @@
 
   .open:focus-visible,
   .act:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 
   /* Floor 0: laid out, not drawn, not in the tab order. */
@@ -174,7 +174,7 @@
   }
 
   .act.danger {
-    border-color: color-mix(in srgb, var(--color-danger) 50%, var(--color-border));
+    border-color: color-mix(in srgb, var(--color-danger) 50%, var(--edge));
     color: var(--color-danger);
   }
 
@@ -182,7 +182,7 @@
     flex: none;
     min-height: 1.5rem;
     padding: 0 var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -191,8 +191,8 @@
   }
 
   select:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 
   .dim {

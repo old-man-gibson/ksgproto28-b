@@ -146,7 +146,7 @@
   .act {
     min-height: var(--tap);
     padding: 0 var(--space-4);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -155,8 +155,13 @@
   }
 
   .act:disabled {
-    cursor: default;
-    opacity: 0.5;
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
+    cursor: not-allowed;
+    filter: grayscale(1);
+    opacity: 1;
   }
 
   .met {
@@ -169,5 +174,11 @@
 
   .dim {
     color: var(--color-text-dim);
+  }
+
+  /* The focus ring (the old shared cue; docs/UI.md, U9b). */
+  button:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 </style>

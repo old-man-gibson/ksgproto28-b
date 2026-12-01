@@ -78,4 +78,12 @@
     line-height: 1.5;
     overflow-y: auto;
   }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .list:focus-visible,
+  .says:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
+  }
 </style>

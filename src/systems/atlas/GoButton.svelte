@@ -83,7 +83,7 @@
     box-sizing: border-box;
     height: 1.625rem;
     padding: 0 var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -99,12 +99,23 @@
   }
 
   .go:disabled {
-    cursor: default;
-    opacity: 0.5;
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
+    cursor: not-allowed;
+    filter: grayscale(1);
+    opacity: 1;
   }
 
   .refused {
     color: var(--color-text-dim);
     font-size: var(--text-sm);
+  }
+
+  /* The focus ring (the old shared cue; docs/UI.md, U9b). */
+  .go:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 </style>

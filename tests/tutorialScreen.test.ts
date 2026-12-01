@@ -455,8 +455,8 @@ describe('the activity row keeps a button’s height (a U0 defect, fixed in U8)'
     const button = readFileSync('src/ui/components/Button.svelte', 'utf8');
     expect(button).toContain('min-height: var(--tap);');
     expect(button).toContain('padding: var(--space-2) var(--space-4);');
-    expect(button).toContain('border: var(--border);');
-    expect(readFileSync('src/ui/tokens.css', 'utf8')).toMatch(/--border: 1px solid/);
+    // A 1px edge in the clickable edge colour (UI port U9b).
+    expect(button).toContain('border: 1px solid var(--edge);');
     const location = readFileSync('src/systems/world/LocationPanel.svelte', 'utf8');
     // The rule of `.acts` alone (after its comment), not the `.row, .acts` rule before it.
     const rule = /\*\/\n {2}\.acts \{([^}]*)\}/.exec(location.slice(location.indexOf('<style>')))?.[1] ?? '';

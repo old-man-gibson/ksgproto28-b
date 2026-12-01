@@ -421,12 +421,14 @@
     fill: var(--color-accent);
   }
 
-  /* The global focus ring (themes/cues.css) draws the box; the underline and the
+  /* The focus ring draws the box (the old global ring); the underline and the
      ring colour make it readable on a text label over tiles. */
   .exit:focus-visible {
-    fill: var(--color-accent);
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
+    fill: var(--ring);
     text-decoration: underline;
-    text-decoration-thickness: 2px;
+    text-decoration-thickness: var(--ring-w);
   }
 
   /* An exit is the only way off a drawn region (floor 0's gate is the
@@ -440,7 +442,7 @@
   }
 
   .plan.tiled .exit:focus-visible {
-    fill: var(--color-accent);
+    fill: var(--ring);
   }
 
   .node .dot {
@@ -477,8 +479,8 @@
   .focus-ring {
     display: none;
     fill: none;
-    stroke: var(--color-accent);
-    stroke-width: 2px;
+    stroke: var(--ring);
+    stroke-width: var(--ring-w);
     pointer-events: none;
   }
 

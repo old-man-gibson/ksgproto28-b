@@ -251,12 +251,14 @@
   }
 
   .name:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 
   .sum {
-    overflow: hidden;
+    overflow: clip;
+    /* The focus ring of the figure it holds paints past the clip (docs/UI.md, U9b). */
+    overflow-clip-margin: var(--ring-reach);
     color: var(--color-text-dim);
     font-size: 0.75rem;
     text-align: right;

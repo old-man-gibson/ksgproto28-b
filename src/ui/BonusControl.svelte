@@ -81,7 +81,7 @@
     height: 1.5rem;
     padding: 0 var(--space-2);
     overflow: hidden;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: transparent;
     color: var(--color-text);
@@ -106,8 +106,8 @@
   }
 
   .toggle:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 
   .x2 {
@@ -129,7 +129,7 @@
     box-sizing: border-box;
     width: 1.25rem;
     height: 1.25rem;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--edge);
     border-radius: 50%;
     color: var(--color-text-dim);
     font-size: 0.75rem;

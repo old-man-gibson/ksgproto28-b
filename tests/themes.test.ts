@@ -25,6 +25,7 @@ import { POSITIONS } from '../src/systems/martial';
 import { PSI_AXIS_LIST } from '../src/systems/psionic';
 import { STATUS_LIST } from '../src/systems/statuses';
 import { TALENT_LAP_COLORS } from '../src/systems/skills/talent';
+import { compoundWith, compounds, controlsOf, rulesOf, selects, type Control, type Rule } from './cueLint';
 
 // ---- parsing ----
 
@@ -83,7 +84,21 @@ function contrast(a: string, b: string): number {
 }
 
 const MIN = 4.5;
-const SURFACES = ['--color-bg', '--color-surface', '--color-surface-raised', '--frame-fill', '--chrome-fill'];
+
+/**
+ * The CSS `grayscale(1)` of a colour: the luminance weights 0.2126, 0.7152,
+ * 0.0722 applied to the encoded channels (as browsers apply filter functions)
+ * or to linear light (the SVG default). A disabled control is drawn through it.
+ */
+function greyscale(hex: string, linear: boolean): string {
+  const c = channels(hex).map((x) => (linear ? lin(x) : x / 255));
+  const y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const enc = linear ? (y <= 0.0031308 ? 12.92 * y : 1.055 * y ** (1 / 2.4) - 0.055) : y;
+  const byte = Math.round(Math.max(0, Math.min(1, enc)) * 255).toString(16).padStart(2, '0');
+  return `#${byte}${byte}${byte}`;
+}
+
+const SURFACES =['--color-bg', '--color-surface', '--color-surface-raised', '--frame-fill', '--chrome-fill'];
 /** The log's kind colours (src/ui/logKinds.ts): text on the log's surfaces. */
 const LOG_TOKENS = ['combat', 'danger', 'loot', 'skill', 'achievement', 'fusion', 'quest', 'travel', 'explore', 'plain'].map((k) => `--log-${k}`);
 
@@ -251,6 +266,41 @@ describe.each(PORTED)('theme %s: every text colour on every surface', (theme) =>
     expect(bad).toEqual([]);
   });
 
+  // The shared cues (old src/themes/cues.css; UI port U9b).
+
+  it('the focus ring (--ring) is at least 3:1 on every surface', () => {
+    const bad = TEXT_SURFACES.map((s) => [s, contrast(v('--ring'), v(s))] as const).filter(([, k]) => k < 3);
+    expect(bad.map(([s, k]) => `--ring on ${s}: ${k.toFixed(2)}`)).toEqual([]);
+  });
+
+  it('the focus ring is at least 12 dE00 from the accent and from the map mark of the place underfoot', () => {
+    expect(deltaE00(v('--ring'), v('--color-accent')), 'ring / accent').toBeGreaterThanOrEqual(12);
+    expect(deltaE00(v('--ring'), v('--map-here')), 'ring / here').toBeGreaterThanOrEqual(12);
+  });
+
+  it('the ring is 2px wide and 2px out (the old --ring-w and offset); --ring-reach is the two together', () => {
+    expect([v('--ring-w'), v('--ring-offset')]).toEqual(['2px', '2px']);
+    expect(parseFloat(v('--ring-reach'))).toBe(parseFloat(v('--ring-w')) + parseFloat(v('--ring-offset')));
+    // Inside a control: past the edge by the ring's width and one pixel (the old Tower rows' -3px).
+    expect(parseFloat(v('--ring-inset'))).toBe(-(parseFloat(v('--ring-w')) + 1));
+  });
+
+  it('the edge of anything clickable (--edge) is at least 3:1 on every surface', () => {
+    const bad = TEXT_SURFACES.map((s) => [s, contrast(v('--edge'), v(s))] as const).filter(([, k]) => k < 3);
+    expect(bad.map(([s, k]) => `--edge on ${s}: ${k.toFixed(2)}`)).toEqual([]);
+  });
+
+  it('the disabled ink (--text-off) is at least 4.5:1 on every surface, also greyscaled', () => {
+    const bad: string[] = [];
+    for (const s of TEXT_SURFACES) {
+      for (const [how, ink] of [['as given', v('--text-off')], ['greyscale in sRGB', greyscale(v('--text-off'), false)], ['greyscale in linear light', greyscale(v('--text-off'), true)]] as const) {
+        const k = contrast(ink, v(s));
+        if (k < MIN) bad.push(`--text-off ${how} on ${s}: ${k.toFixed(2)}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
   it('the remap bounds are numbers with lmin below lmax', () => {
     for (const [lo, hi] of [['--ink-lmin', '--ink-lmax'], ['--sel-ink-lmin', '--sel-ink-lmax']]) {
       const [a, b] = [numberOf(theme, lo), numberOf(theme, hi)];
@@ -411,6 +461,245 @@ describe('components: the U9 leftovers stay fixed', () => {
 
   it('the moon disc draws its rim in --moon-rim', () => {
     expect(readText('src/ui/components/MoonDisc.svelte')).toContain('stroke="var(--moon-rim)"');
+  });
+});
+
+// ---- the shared cues in the components (UI port U9b) ----
+
+/**
+ * The old `src/themes/cues.css` was global: one `:focus-visible` ring and one
+ * `button:disabled` look for every control, and the old `button` drew its edge
+ * in `--edge`. Here every style is component-scoped, so each component that
+ * draws a control writes the same rules with the tokens; these lints hold
+ * them. A control is an element a keyboard reaches: a button, select, input,
+ * textarea, summary, link, or anything with a tab stop.
+ */
+describe('components: the shared cues (UI port U9b)', () => {
+  const files = listFiles('src').filter((f) => f.endsWith('.svelte'));
+  const parsed = files.map((file) => {
+    const source = readText(file);
+    return { file, source, controls: controlsOf(source), rules: rulesOf(source) };
+  });
+  const RING = 'var(--ring-w) solid var(--ring)';
+  const label = (c: Control) => `${c.tag}${[...c.classes].map((k) => `.${k}`).join('')}`;
+
+  /**
+   * Controls that draw their own ring instead of an outline (the old did the
+   * same): SVG shapes whose outline would trace the shape's box. Each draws in
+   * --ring; the test checks the file for the replacement.
+   */
+  const DRAWN_RINGS: { file: string; control: string; replacement: RegExp; reason: string }[] = [
+    { file: 'src/systems/atlas/MapPlan.svelte', control: 'g.node', replacement: /\.focus-ring\s*\{[^}]*stroke:\s*var\(--ring\)/, reason: 'a pin: a ring circle outside the here rings (old MapPlan)' },
+    { file: 'src/systems/mutagens/ChromosomePanel.svelte', control: 'g.socket', replacement: /\.socket:focus-visible circle\s*\{[^}]*stroke:\s*var\(--ring\)/, reason: 'a socket: its circle stroked in the ring colour' },
+    { file: 'src/systems/mutagens/ChromosomePanel.svelte', control: 'g.edge-btn', replacement: /\.edge-btn:focus-visible \.edge\s*\{[^}]*stroke:\s*var\(--ring\)/, reason: 'a connection: its line stroked in the ring colour' },
+    { file: 'src/systems/festival/RoyaleFieldReadout.svelte', control: 'polygon.ground', replacement: /\.ground:focus-visible ~ \.edge\s*\{[^}]*stroke:\s*var\(--ring\)/, reason: 'the field: its edge stroked in the ring colour (old RoyaleField)' },
+  ];
+  const drawn = (file: string, c: Control) => DRAWN_RINGS.find((d) => file === d.file && selects(d.control, c));
+
+  it('has components with controls to check', () => {
+    expect(parsed.filter((p) => p.controls.length).length).toBeGreaterThan(50);
+  });
+
+  it('every control shows the focus ring: a :focus-visible rule that selects it draws --ring', () => {
+    const bad: string[] = [];
+    for (const { file, source, controls, rules } of parsed) {
+      for (const c of controls) {
+        const own = drawn(file.replace(/\\/g, '/'), c);
+        if (own) {
+          if (!own.replacement.test(source.replace(/\s+/g, ' '))) bad.push(`${file}: ${label(c)} has no ${own.reason}`);
+          continue;
+        }
+        const ringed = rules.some((r) => r.decls.outline === RING && r.selectors.some((s) => {
+          const hit = compoundWith(s, ':focus-visible');
+          return !!hit && hit.last && selects(hit.compound, c);
+        }));
+        if (!ringed) bad.push(`${file}: ${label(c)}`);
+      }
+    }
+    expect([...new Set(bad)]).toEqual([]);
+  });
+
+  /**
+   * Rules that put the ring inside the control (`--ring-inset`, the old Tower
+   * rows' -3px): the control fills a box that scrolls or clips, where an
+   * outside ring would be cut. Keyed by file and selector list.
+   */
+  const INSET_RINGS: Record<string, string> = {
+    'src/ui/components/CollectionSection.svelte .cell:focus-visible': 'a cell of the scrolling grid (the old grid did not scroll)',
+    'src/systems/atlas/TowerSection.svelte .row:focus-visible, .band:focus-visible': 'a floor row or a band head filling the scrolling column (the old rows: -3px)',
+    'src/systems/items/ItemCell.svelte .cell:focus-visible': "an item cell of the pack's scrolling grid",
+    'src/systems/martial/LoadoutsRow.svelte .loadout-chip .tiny:focus-visible': 'Load and remove inside a loadout chip, which clips them',
+    'src/systems/psionic/PsionicPanel.svelte .mem-load:focus-visible, .mem-drop:focus-visible': 'Load and remove inside a memorised shape chip, which clips them',
+    'src/systems/atlas/MapCard.svelte .regions .tab:focus-visible': "a region tab in the map's one-line strip, which clips and scrolls a focused tab into view",
+  };
+
+  /** The selectors of a component's boxes that scroll (overflow auto or scroll). */
+  const scrollersOf = (rules: Rule[]) =>
+    rules.filter((r) => /auto|scroll/.test([r.decls.overflow, r.decls['overflow-x'], r.decls['overflow-y']].join(' '))).flatMap((r) => r.selectors);
+
+  it('every box that scrolls carries the ring, inside it (Chromium makes such a box a tab stop when it holds no control)', () => {
+    const bad: string[] = [];
+    for (const { file, rules } of parsed) {
+      for (const s of new Set(scrollersOf(rules))) {
+        if (!rules.some((r) => r.decls.outline === RING && r.selectors.includes(`${s}:focus-visible`))) bad.push(`${file}: ${s}`);
+      }
+    }
+    expect(parsed.reduce((n, p) => n + scrollersOf(p.rules).length, 0)).toBeGreaterThan(40);
+    expect(bad).toEqual([]);
+  });
+
+  it('every outline a :focus-visible rule draws is the ring, --ring-offset out or a listed inset', () => {
+    const bad: string[] = [];
+    for (const { file, rules } of parsed) {
+      const scrollers = scrollersOf(rules);
+      for (const r of rules) {
+        if (!r.selectors.some((s) => compoundWith(s, ':focus-visible'))) continue;
+        if ('outline' in r.decls && r.decls.outline !== RING) bad.push(`${file}: ${r.selectors.join(', ')} { outline: ${r.decls.outline} }`);
+        if ('outline-color' in r.decls) bad.push(`${file}: ${r.selectors.join(', ')} { outline-color: ${r.decls['outline-color']} }`);
+        const offset = r.decls['outline-offset'];
+        // A box that scrolls rings inside itself; other insets are listed with their reason.
+        const inset =
+          `${file.replace(/\\/g, '/')} ${r.selectors.join(', ')}` in INSET_RINGS ||
+          r.selectors.every((s) => scrollers.includes(s.replace(/:focus-visible$/, '')));
+        if (offset !== undefined && !(offset === 'var(--ring-offset)' && !inset) && !(offset === 'var(--ring-inset)' && inset)) {
+          bad.push(`${file}: ${r.selectors.join(', ')} { outline-offset: ${offset} }`);
+        }
+        if ('outline' in r.decls && offset === undefined) bad.push(`${file}: ${r.selectors.join(', ')} has no outline-offset`);
+        for (const prop of ['stroke', 'fill']) {
+          if (r.decls[prop] && /--color-accent/.test(r.decls[prop])) bad.push(`${file}: ${r.selectors.join(', ')} { ${prop}: ${r.decls[prop]} }`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('no rule takes the outline off a control without a drawn ring (listed above)', () => {
+    const bad: string[] = [];
+    for (const { file, controls, rules } of parsed) {
+      for (const r of rules) {
+        if (!/^(none|0)\b/.test(r.decls.outline ?? '')) continue;
+        for (const s of r.selectors) {
+          // `:focus:not(:focus-visible)` silences the mouse only; the keyboard ring stays.
+          if (/:focus:not\(:focus-visible\)/.test(s)) continue;
+          const last = compounds(s).at(-1)!;
+          const hit = controls.filter((c) => selects(last, c));
+          if (hit.some((c) => !drawn(file.replace(/\\/g, '/'), c))) bad.push(`${file}: ${s} { outline: ${r.decls.outline} }`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  /** The disabled look: a dashed edge in --text-off (where the control has an edge), no fill, --text-off ink, greyscale, full opacity. */
+  function disabledLook(rules: Rule[], c: Control): string[] {
+    const own = rules.filter((r) => r.selectors.some((s) => {
+      const hit = compoundWith(s, ':disabled');
+      return !!hit && hit.last && selects(hit.compound, c);
+    }));
+    if (!own.length) return ['no :disabled rule'];
+    const d = Object.assign({}, ...own.map((r) => r.decls)) as Record<string, string>;
+    const base = rules.filter((r) => r.selectors.some((s) => !/:(disabled|hover|focus|active)/.test(s) && selects(compounds(s).at(-1)!, c)));
+    const borderless = base.some((r) => /^(none|0)\b/.test(r.decls.border ?? '')) && !base.some((r) => r.decls.border && !/^(none|0)\b/.test(r.decls.border));
+    const missing: string[] = [];
+    if (d.color !== 'var(--text-off)') missing.push(`color ${d.color}`);
+    if (!/^(transparent|none)$/.test(d.background ?? '')) missing.push(`background ${d.background}`);
+    if (d.filter !== 'grayscale(1)') missing.push(`filter ${d.filter}`);
+    if (d.cursor !== 'not-allowed') missing.push(`cursor ${d.cursor}`);
+    // Full opacity, stated: the browser's own disabled select is at 0.7, and a component's dims would win otherwise.
+    if (d.opacity !== '1') missing.push(`opacity ${d.opacity}`);
+    if (!borderless) {
+      if (d['border-style'] !== 'dashed') missing.push(`border-style ${d['border-style']}`);
+      if (d['border-color'] !== 'var(--text-off)') missing.push(`border-color ${d['border-color']}`);
+    }
+    return missing;
+  }
+
+  /** Controls disabled only while they are hidden (laid out, not drawn), so no disabled look is ever seen. */
+  const HIDDEN_WHILE_DISABLED: Record<string, string> = {
+    'src/ui/NavBar.svelte button.tab': 'a section tab waits for floor 0 (li.waits: visibility hidden)',
+    'src/ui/RailDishes.svelte button.cancel': 'Cancel with no queued dish (.cancel.none: visibility hidden)',
+  };
+
+  it('every button or select that can be disabled has the disabled look', () => {
+    const bad: string[] = [];
+    for (const { file, controls, rules } of parsed) {
+      for (const c of controls.filter((x) => x.disabled && (x.tag === 'button' || x.tag === 'select'))) {
+        if (Object.keys(HIDDEN_WHILE_DISABLED).some((k) => k.startsWith(`${file.replace(/\\/g, '/')} `) && selects(k.split(' ')[1], c))) continue;
+        const missing = disabledLook(rules, c);
+        if (missing.length) bad.push(`${file}: ${label(c)}: ${missing.join(', ')}`);
+      }
+    }
+    expect([...new Set(bad)]).toEqual([]);
+  });
+
+  it('no :disabled rule dims a control by opacity', () => {
+    const bad: string[] = [];
+    for (const { file, rules } of parsed) {
+      for (const r of rules) {
+        if (r.selectors.some((s) => compoundWith(s, ':disabled')) && r.decls.opacity !== undefined && r.decls.opacity !== '1') {
+          bad.push(`${file}: ${r.selectors.join(', ')} { opacity: ${r.decls.opacity} }`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  /**
+   * Borders on a control that stay in the rule colour: a rule between things,
+   * not the control's edge, or an edge the old drew in the rule colour on
+   * purpose. Keyed by file, selector and property.
+   */
+  const OWN_EDGES: Record<string, string> = {
+    'src/systems/atlas/TowerSection.svelte .row border-bottom': 'the line between two floor rows',
+    'src/systems/atlas/TowerSection.svelte .band border-bottom': 'the line under a band head (old .ts-band)',
+    'src/systems/atlas/AscentPanel.svelte .band-head border-bottom': 'the line under a band head',
+    'src/systems/items/EquipmentPanel.svelte .cell border':
+      'an empty gear slot: dashed in the rule colour (the old .cell.empty), so it does not read as a disabled control, which is dashed in --text-off',
+    'src/systems/divine/DivinePanel.svelte .god-portrait border':
+      "the frame of a god's picture inside a tile (the tile is the button and has the edge); the open card's picture, a button, takes --edge in .god-portrait.open",
+  };
+
+  it('the edge of a control reads --edge, not the border colour (a rule between things)', () => {
+    const bad: string[] = [];
+    for (const { file, controls, rules } of parsed) {
+      for (const r of rules) {
+        for (const s of r.selectors) {
+          const last = compounds(s).at(-1)!;
+          if (!controls.some((c) => selects(last, c))) continue;
+          for (const [prop, val] of Object.entries(r.decls)) {
+            if (!/^border(-(top|right|bottom|left))?(-color)?$/.test(prop)) continue;
+            if (!/var\(--border\)|--color-border/.test(val)) continue;
+            if (OWN_EDGES[`${file.replace(/\\/g, '/')} ${s} ${prop}`]) continue;
+            bad.push(`${file}: ${s} { ${prop}: ${val} }`);
+          }
+        }
+      }
+    }
+    expect([...new Set(bad)]).toEqual([]);
+  });
+
+  it('every listed exception names a rule or a control that still exists', () => {
+    const byFile = new Map(parsed.map((p) => [p.file.replace(/\\/g, '/'), p]));
+    const stale: string[] = [];
+    for (const key of Object.keys(INSET_RINGS)) {
+      const at = key.indexOf(' ');
+      const p = byFile.get(key.slice(0, at));
+      if (!p?.rules.some((r) => r.selectors.join(', ') === key.slice(at + 1) && r.decls['outline-offset'] === 'var(--ring-inset)')) stale.push(key);
+    }
+    for (const key of Object.keys(OWN_EDGES)) {
+      const [file, ...rest] = key.split(' ');
+      const prop = rest.pop()!;
+      const p = byFile.get(file);
+      if (!p?.rules.some((r) => r.selectors.includes(rest.join(' ')) && /--color-border|var\(--border\)/.test(r.decls[prop] ?? ''))) stale.push(key);
+    }
+    for (const key of Object.keys(HIDDEN_WHILE_DISABLED)) {
+      const [file, control] = key.split(' ');
+      if (!byFile.get(file)?.controls.some((c) => c.disabled && selects(control, c))) stale.push(key);
+    }
+    for (const d of DRAWN_RINGS) {
+      if (!byFile.get(d.file)?.controls.some((c) => selects(d.control, c))) stale.push(`${d.file} ${d.control}`);
+    }
+    expect(stale).toEqual([]);
   });
 });
 

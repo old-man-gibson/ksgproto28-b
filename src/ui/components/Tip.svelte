@@ -181,8 +181,8 @@
   }
 
   .target:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 
   .target.block {
@@ -220,5 +220,12 @@
 
   .card.placed {
     visibility: visible;
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .card:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 </style>

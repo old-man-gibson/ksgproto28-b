@@ -28,7 +28,7 @@
     height: 1.25rem;
     margin-left: auto;
     padding: 0 var(--space-2);
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: transparent;
     color: var(--color-text-dim);
@@ -42,7 +42,7 @@
   }
 
   .action:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 </style>

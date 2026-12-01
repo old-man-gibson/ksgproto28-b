@@ -149,7 +149,7 @@
     box-sizing: border-box;
     height: 1.625rem;
     padding: 0 var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -210,5 +210,12 @@
   .here {
     margin-left: var(--space-2);
     color: var(--map-here);
+  }
+
+  /* The focus ring (the old shared cue; docs/UI.md, U9b). */
+  button:focus-visible,
+  summary:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 </style>

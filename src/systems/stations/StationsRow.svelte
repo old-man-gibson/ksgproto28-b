@@ -54,10 +54,18 @@
     void mode;
     if (scroller) scroller.scrollLeft = 0;
   });
+
+  // Keyboard focus shows the whole control and its ring (docs/UI.md, U9b):
+  // the browser leaves a control that already shows in part where it is, cut
+  // by the row. A pointer's focus moves nothing (the control under it stays).
+  function reveal(e: FocusEvent) {
+    const el = e.target as HTMLElement;
+    if (el.matches(':focus-visible')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
 </script>
 
 <div class="row" role="group" aria-label="Stations" aria-hidden={during ? 'true' : undefined} data-testid="stations-row">
-  <div class="scroll" bind:this={scroller}>
+  <div class="scroll" bind:this={scroller} onfocusin={reveal}>
     {#if !during}
     {#if returnLine}
       <div class="return">
@@ -107,6 +115,10 @@
     height: 2.375rem;
     padding-top: var(--space-1);
     overflow-x: auto;
+    /* Room for a focused control's ring when it is scrolled into view. */
+    scroll-padding-inline: var(--ring-reach);
+    /* The last control's ring at the row's end. */
+    padding-inline-end: var(--ring-reach);
     overflow-y: hidden;
     scrollbar-width: thin;
   }
@@ -147,7 +159,7 @@
     box-sizing: border-box;
     height: 1.625rem;
     padding: 0 var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -175,5 +187,18 @@
   .time {
     margin-left: var(--space-2);
     color: var(--color-text-dim);
+  }
+
+  /* The focus ring (the old shared cue; docs/UI.md, U9b). */
+  .stay:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .scroll:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 </style>

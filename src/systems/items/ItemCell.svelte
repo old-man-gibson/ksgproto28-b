@@ -94,7 +94,7 @@
     width: 100%;
     aspect-ratio: 1;
     padding: 0;
-    border: 1px solid var(--rar, var(--color-border));
+    border: 1px solid var(--rar, var(--edge));
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -107,8 +107,8 @@
   }
 
   .cell:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 
   .cell.locked {

@@ -195,7 +195,7 @@
               class="cell"
               class:filled={!!stack}
               class:picked={picking === step.id}
-              style:--tint={stack ? ink(QUALITY_TIERS[stack.quality].color) : 'var(--color-border)'}
+              style:--tint={stack ? ink(QUALITY_TIERS[stack.quality].color) : 'var(--edge)'}
               aria-label={step.name}
               aria-expanded={picking === step.id}
               onclick={() => (picking = picking === step.id ? null : step.id)}
@@ -454,7 +454,7 @@
     justify-content: center;
     width: var(--tap);
     height: var(--tap);
-    border: 1px solid var(--tint, var(--color-border));
+    border: 1px solid var(--tint, var(--edge));
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -474,6 +474,7 @@
 
   .cell.shut {
     border-style: dashed;
+    border-color: var(--color-border);
     color: var(--color-text-dim);
     font-size: var(--text-sm);
     cursor: default;
@@ -535,7 +536,7 @@
   .tiny {
     min-width: var(--tap);
     min-height: var(--tap);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -580,7 +581,7 @@
     width: 100%;
     min-height: var(--tap);
     padding: var(--space-1) var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-left: 4px solid var(--tint);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
@@ -739,7 +740,7 @@
     box-sizing: border-box;
     width: 7rem;
     min-height: var(--tap);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -748,9 +749,15 @@
     cursor: pointer;
   }
 
+  .tiny:disabled,
   .use:disabled {
-    cursor: default;
-    opacity: 0.5;
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
+    cursor: not-allowed;
+    filter: grayscale(1);
+    opacity: 1;
   }
 
   .ident {
@@ -793,5 +800,20 @@
     .strip {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
+  }
+
+  /* The focus ring (the old shared cue; docs/UI.md, U9b). */
+  button:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .well:focus-visible,
+  .result:focus-visible,
+  .flasks:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 </style>

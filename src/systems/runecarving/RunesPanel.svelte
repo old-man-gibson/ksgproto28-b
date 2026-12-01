@@ -121,7 +121,7 @@
 
   /** A cell's border: the grade's colour, the accent for a cut, the border when empty. */
   function tintOf(slot: SlotDef, held: GradedStack | undefined): string {
-    if (!held) return 'var(--color-border)';
+    if (!held) return 'var(--edge)';
     if (slotPicks(slot) === 'design') return 'var(--color-accent)';
     return ink(QUALITY_TIERS[held.quality].color);
   }
@@ -443,7 +443,7 @@
     justify-content: center;
     width: var(--tap);
     height: var(--tap);
-    border: 1px solid var(--tint, var(--color-border));
+    border: 1px solid var(--tint, var(--edge));
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -520,7 +520,7 @@
   .tiny {
     min-width: var(--tap);
     min-height: var(--tap);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -547,7 +547,7 @@
     height: 100%;
     min-height: var(--tap);
     padding: var(--space-1) var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-left: 4px solid var(--tint);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
@@ -684,5 +684,19 @@
   .tip-line.total {
     margin-top: 2px;
     font-weight: 600;
+  }
+
+  /* The focus ring (the old shared cue; docs/UI.md, U9b). */
+  button:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .well:focus-visible,
+  .result:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 </style>

@@ -713,7 +713,7 @@
             class="cell big"
             class:filled={!!subject}
             class:open={benchPicking}
-            style:--tint={subject ? ink(QUALITY_TIERS[subject.quality].color) : 'var(--color-border)'}
+            style:--tint={subject ? ink(QUALITY_TIERS[subject.quality].color) : 'var(--edge)'}
             aria-label={SUBJECT.name}
             aria-expanded={benchPicking}
             onclick={() => (benchPicking = !benchPicking)}
@@ -1016,13 +1016,13 @@
   }
 
   .socket:focus-visible circle {
-    stroke: var(--color-accent);
+    stroke: var(--ring);
     stroke-width: 1.6;
   }
 
   .edge-btn:focus-visible .edge {
     opacity: 1;
-    stroke: var(--color-accent);
+    stroke: var(--ring);
   }
 
   .socket .tag {
@@ -1369,10 +1369,13 @@
   }
 
   .grade-chip:disabled {
-    border-color: var(--color-text-dim);
-    color: var(--color-text-dim);
-    cursor: default;
-    opacity: 0.6;
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
+    cursor: not-allowed;
+    filter: grayscale(1);
+    opacity: 1;
   }
 
   .grade-chip .qty {
@@ -1389,7 +1392,7 @@
   .small-btn {
     min-height: var(--tap);
     padding: 0 var(--space-3);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -1399,8 +1402,13 @@
   }
 
   .small-btn:disabled {
-    cursor: default;
-    opacity: 0.5;
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
+    cursor: not-allowed;
+    filter: grayscale(1);
+    opacity: 1;
   }
 
   /* ---- the culture bench ---- */
@@ -1439,7 +1447,7 @@
     justify-content: center;
     width: var(--tap);
     height: var(--tap);
-    border: 1px solid var(--tint, var(--color-border));
+    border: 1px solid var(--tint, var(--edge));
     border-radius: var(--radius);
     background: var(--color-surface);
     color: var(--color-text);
@@ -1512,7 +1520,7 @@
     width: 100%;
     min-height: var(--tap);
     padding: var(--space-1) var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-left: 4px solid var(--tint);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
@@ -1612,5 +1620,18 @@
 
   .tip-line.total {
     margin-top: 2px;
+  }
+
+  /* The focus ring (the old shared cue; docs/UI.md, U9b). */
+  button:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .well:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 </style>

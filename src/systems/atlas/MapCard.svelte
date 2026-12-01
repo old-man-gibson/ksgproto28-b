@@ -693,7 +693,9 @@
     align-items: center;
     gap: var(--space-2);
     height: 1.75rem;
-    overflow: hidden;
+    overflow: clip;
+    /* The focus ring of what it holds paints past the clip (docs/UI.md, U9b). */
+    overflow-clip-margin: var(--ring-reach);
   }
 
   .toggle {
@@ -728,7 +730,7 @@
     box-sizing: border-box;
     height: 1.625rem;
     padding: 0 var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -753,8 +755,13 @@
   }
 
   .small:disabled {
-    cursor: default;
-    opacity: 0.5;
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
+    cursor: not-allowed;
+    filter: grayscale(1);
+    opacity: 1;
   }
 
   /* The route line and the plan; in a tower region the section column beside them. */
@@ -898,5 +905,24 @@
 
   .danger {
     color: var(--color-danger);
+  }
+
+  /* The focus ring (the old shared cue; docs/UI.md, U9b). */
+  button:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
+  }
+
+  /* The region strip clips and scrolls a focused tab into view: the ring sits inside the tab. */
+  .regions .tab:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .map-card:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 </style>

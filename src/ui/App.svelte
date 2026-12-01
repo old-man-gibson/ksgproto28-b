@@ -374,6 +374,8 @@
     flex-direction: column;
     gap: var(--space-2);
     overflow-y: auto;
+    /* Focus scrolls a control into view with room for its ring (docs/UI.md, U9b). */
+    scroll-padding-block: var(--ring-reach);
   }
 
   .stack {
@@ -481,9 +483,10 @@
     box-shadow: var(--pressed-mark);
   }
 
-  .chip:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
+  .chip:focus-visible,
+  .link:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 
   footer {
@@ -630,5 +633,12 @@
     .chip {
       height: var(--tap);
     }
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .vitals:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 </style>

@@ -293,18 +293,13 @@
   .tb,
   .chip {
     padding: 2px var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
     font: inherit;
     font-size: var(--text-sm);
     cursor: pointer;
-  }
-
-  .tb:disabled {
-    cursor: default;
-    opacity: 0.6;
   }
 
   .tb[aria-pressed='true'],
@@ -314,8 +309,25 @@
   }
 
   .ghost {
-    border-color: color-mix(in srgb, var(--color-danger) 50%, var(--color-border));
+    border-color: color-mix(in srgb, var(--color-danger) 50%, var(--edge));
     color: var(--color-danger);
+  }
+
+  /* The old shared cues (docs/UI.md, U9b): disabled is a dashed edge, no
+     fill, the disabled ink, greyscale; the focus ring. */
+  .tb:disabled {
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
+    cursor: not-allowed;
+    filter: grayscale(1);
+    opacity: 1;
+  }
+
+  button:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 
   .done {
@@ -355,7 +367,7 @@
     width: 100%;
     aspect-ratio: 1;
     padding: 0;
-    border: 1px solid var(--tint, var(--color-border));
+    border: 1px solid var(--tint, var(--edge));
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -363,9 +375,10 @@
     cursor: pointer;
   }
 
+  /* The grid scrolls: the ring sits inside the cell, where it is not cut. */
   .cell:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 
   .cell.dimmed {
@@ -401,5 +414,12 @@
     font-size: 0.65rem;
     font-weight: 600;
     line-height: 1;
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .grid:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 </style>

@@ -577,7 +577,10 @@
     gap: var(--space-1);
     height: 1.5rem;
     margin-top: var(--space-1);
-    overflow: hidden;
+    /* A chip that does not fit is cut at the side; a chip is a pixel taller
+       than the row, and its focus ring paints past the side (docs/UI.md, U9b). */
+    overflow-x: clip;
+    overflow-clip-margin: var(--ring-reach);
   }
 
   .condition {

@@ -450,7 +450,7 @@
   .tiny {
     min-width: 1.6rem;
     padding: 0 4px;
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface);
     color: var(--color-text);
@@ -461,8 +461,13 @@
 
   .step:disabled,
   .tiny:disabled {
-    cursor: default;
-    opacity: 0.4;
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
+    cursor: not-allowed;
+    filter: grayscale(1);
+    opacity: 1;
   }
 
   /* The config control: a glyph at the end of the second line, one line high. */
@@ -593,5 +598,11 @@
   .tip-line.total {
     margin-top: 2px;
     font-weight: 600;
+  }
+
+  /* The focus ring (the old shared cue; docs/UI.md, U9b). */
+  button:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 </style>

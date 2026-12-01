@@ -234,13 +234,13 @@
 
   .clock:hover,
   .clock.open {
-    border-color: var(--color-border);
+    border-color: var(--edge);
     background: var(--title-fill);
   }
 
   .clock:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 
   /* Floor 0: laid out, not drawn, not in the tab order. */

@@ -215,4 +215,19 @@
     margin-top: auto;
     border-top: var(--border);
   }
+
+  /* The column scrolls and clips, so the focus ring sits inside a row or a
+     band head (the old rows did this; docs/UI.md, U9b). */
+  .row:focus-visible,
+  .band:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .tower-section:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
+  }
 </style>

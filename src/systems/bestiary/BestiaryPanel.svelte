@@ -417,7 +417,7 @@
     min-height: var(--tap);
     box-sizing: border-box;
     padding: 0 var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -431,7 +431,7 @@
     box-sizing: border-box;
     min-height: var(--tap);
     padding: 0 var(--space-3);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -440,8 +440,13 @@
   }
 
   .btn:disabled {
-    opacity: 0.5;
-    cursor: default;
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
+    cursor: not-allowed;
+    filter: grayscale(1);
+    opacity: 1;
   }
 
   .chip {
@@ -629,5 +634,12 @@
     .grid {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+
+  /* The focus ring (the old shared cue; docs/UI.md, U9b). */
+  button:focus-visible,
+  input:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 </style>

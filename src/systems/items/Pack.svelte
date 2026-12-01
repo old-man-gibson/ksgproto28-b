@@ -393,7 +393,7 @@
   .chip,
   .btn {
     padding: 2px var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -409,8 +409,13 @@
 
   .tb:disabled,
   .btn:disabled {
-    cursor: default;
-    opacity: 0.6;
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
+    cursor: not-allowed;
+    filter: grayscale(1);
+    opacity: 1;
   }
 
   .group {
@@ -425,7 +430,7 @@
   }
 
   .danger {
-    border-color: color-mix(in srgb, var(--color-danger) 50%, var(--color-border));
+    border-color: color-mix(in srgb, var(--color-danger) 50%, var(--edge));
     color: var(--color-danger);
   }
 
@@ -434,7 +439,7 @@
   }
 
   .chip {
-    border-color: var(--rar, var(--color-border));
+    border-color: var(--rar, var(--edge));
     border-radius: var(--radius-round);
   }
 
@@ -496,5 +501,18 @@
     flex-wrap: wrap;
     gap: var(--space-2);
     margin-top: var(--space-3);
+  }
+
+  /* The focus ring (the old shared cue; docs/UI.md, U9b). */
+  button:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .grid:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 </style>

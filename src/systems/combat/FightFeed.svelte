@@ -231,7 +231,7 @@
     height: 1.75rem;
     padding: 0;
     overflow: hidden;
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -243,8 +243,8 @@
   }
 
   .stepper button:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 
   .stepper .pause {
@@ -310,7 +310,7 @@
     gap: var(--space-2);
     min-width: 0;
     padding: var(--space-1) var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -329,7 +329,7 @@
 
   .drop {
     padding: var(--space-1) var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-danger);
@@ -394,5 +394,19 @@
   .tip-line.total {
     margin-top: 2px;
     font-weight: 600;
+  }
+
+  /* The focus ring (the old shared cue; docs/UI.md, U9b). */
+  .open:focus-visible,
+  .drop:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .feed:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 </style>

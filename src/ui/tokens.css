@@ -85,6 +85,30 @@
   /* Scrollbars: thumb and track, or auto. */
   --scrollbar-colors: auto;
 
+  /* The shared cues (old src/themes/cues.css; docs/UI.md, U9b). The focus
+     ring of every control: --ring-w wide, --ring-offset out, at 3:1 on every
+     surface. The edge of anything clickable: --edge, at 3:1 (--color-border
+     stays the rule between things). A disabled control: a dashed edge, no
+     fill, --text-off ink at 4.5:1 on every surface, greyscale, full opacity.
+     Each component that draws a control writes the rules with these tokens
+     (styles are component-scoped). Dark takes the old base theme's three, the
+     disabled ink one step lighter (#8792a1 read 4.499:1 on the raised
+     surface). */
+  --ring: #ffffff;
+  --ring-w: 2px;
+  --ring-offset: 2px;
+  /* The ring inside a control that fills a box which scrolls or clips (the
+     old Tower rows' -3px): an outside ring would be cut there. */
+  --ring-inset: -3px;
+  /* How far the ring reaches past a control (--ring-w + --ring-offset,
+     written out: Chromium takes no calc() in overflow-clip-margin; a test
+     holds the sum): a box that clips a one-line strip lets this much paint
+     (overflow-clip-margin), a box that scrolls keeps this much room when
+     focus scrolls a control into view (scroll-padding). */
+  --ring-reach: 4px;
+  --edge: #727f93;
+  --text-off: #8792a2;
+
   /* Authored colours (grades, rarities, statuses, positions, psionic axes,
      talent laps) are drawn through ink() (src/ui/ink.ts): OKLCH lightness l
      becomes lmin + l * (lmax - lmin), chroma c * lmax, hue kept. 0 and 1 would
@@ -231,6 +255,12 @@
   --district-h: #b0b2b6;
   /* The raid track's label on the Location panel read 3.50:1 at 55 %. */
   --art-veil: 85%;
+  /* The shared cues (U9b): the border's hue darkened to 3:1 for the edge, the
+     dim text's lightened to 4.5:1 for the disabled ink; the ring is the text
+     colour (the old light themes' deep blue sits 11.8 dE from this accent). */
+  --ring: #1b1e24;
+  --edge: #868992;
+  --text-off: #656c7a;
   /* A light ground darkens the colours content gives (the old light themes'
      rule); 4.59:1 at worst. The pressed fill is the raised surface. */
   --ink-lmin: 0;
@@ -285,6 +315,12 @@
   --district-h: #a49982;
   /* The raid track's label on the Location panel read 3.83:1 at 55 %. */
   --art-veil: 85%;
+  /* The shared cues (U9b): the border's hue darkened to 3:1 for the edge, the
+     dim text's at 4.5:1 for the disabled ink, the old sandstone theme's deep
+     blue ring. */
+  --ring: #1d4b9c;
+  --edge: #8b7b57;
+  --text-off: #6d5f45;
   /* Colours content gives, darkened: 4.72:1 at worst. */
   --ink-lmin: 0;
   --ink-lmax: 0.5;
@@ -366,6 +402,10 @@
   --moon-dark: #30271d;
   --moon-rim: #94815f;
   --scrollbar-colors: #4a3c2c #110e0b;
+  /* The old shared cues' values: [--ring], [--edge], [--text-off]. */
+  --ring: #f4f1ea;
+  --edge: #94815f;
+  --text-off: #938569;
 
   /* [--bg-sunken]; [--road], the accent at 34% over the border; [--here];
      the districts are the old aliases: accent, steel, hp, iron, focus, metal,
@@ -496,6 +536,12 @@
 
   /* A rim at 3:1 on the chrome and the panels, so a dark moon reads. */
   --moon-rim: #9babb2;
+  /* The shared cues (U9b): the white swatch rings a control; the rim's grey
+     edges what can be clicked (4.38:1 at worst); the dim text is the only
+     neutral swatch at 4.5:1 for a disabled control's ink. */
+  --ring: #ffffff;
+  --edge: #9babb2;
+  --text-off: #b2ba90;
 
   /* Authored colours lifted to 4.5:1 on the three surfaces; on the light
      pressed fill they are darkened instead. */

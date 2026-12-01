@@ -120,4 +120,11 @@
     flex-wrap: wrap;
     gap: var(--space-2);
   }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .box:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
+  }
 </style>

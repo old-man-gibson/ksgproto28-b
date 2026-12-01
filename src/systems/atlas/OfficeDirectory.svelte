@@ -82,7 +82,7 @@
     box-sizing: border-box;
     min-height: 4.25rem;
     padding: var(--space-1) var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -92,16 +92,15 @@
     cursor: pointer;
   }
 
-  .room.here {
-    border-color: var(--color-accent);
-  }
-
+  /* Every room that cannot be walked to now, the one underfoot too (it reads
+     "You are here"), as the old directory drew them. */
   .room:disabled {
-    cursor: default;
-    opacity: 0.6;
-  }
-
-  .room.here:disabled {
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
+    cursor: not-allowed;
+    filter: grayscale(1);
     opacity: 1;
   }
 
@@ -111,5 +110,18 @@
     font-size: 0.6875rem;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* The focus ring (the old shared cue; docs/UI.md, U9b). */
+  .room:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .office:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 </style>

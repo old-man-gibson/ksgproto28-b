@@ -120,4 +120,11 @@
       bottom: calc(var(--tap) + var(--space-6) + 2.5rem + env(safe-area-inset-bottom, 0px));
     }
   }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  ul:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
+  }
 </style>

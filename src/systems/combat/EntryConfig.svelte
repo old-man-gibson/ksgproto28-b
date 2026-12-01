@@ -328,7 +328,7 @@
   input[type='number'] {
     min-height: var(--tap);
     padding: 3px 6px;
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -346,7 +346,7 @@
     min-height: var(--tap);
     min-width: var(--tap);
     padding: 0 var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -356,8 +356,13 @@
   }
 
   .tiny:disabled {
-    cursor: default;
-    opacity: 0.5;
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
+    cursor: not-allowed;
+    filter: grayscale(1);
+    opacity: 1;
   }
 
   .add {
@@ -374,5 +379,13 @@
 
   .dim {
     color: var(--color-text-dim);
+  }
+
+  /* The focus ring (the old shared cue; docs/UI.md, U9b). */
+  button:focus-visible,
+  select:focus-visible,
+  input:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 </style>

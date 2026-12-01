@@ -149,8 +149,8 @@
   }
 
   .dialog:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 
   .dialog.wide {
@@ -190,7 +190,7 @@
     gap: var(--space-1);
     height: 1.5rem;
     padding: 0 var(--space-2);
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface);
     color: var(--title-ink);
@@ -202,8 +202,8 @@
   }
 
   .close:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 
   .body {
@@ -217,5 +217,12 @@
   .dialog.fill .body {
     flex: 1 1 auto;
     container: fill-body / inline-size;
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .body:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 </style>

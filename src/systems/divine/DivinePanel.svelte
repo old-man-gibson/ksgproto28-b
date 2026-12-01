@@ -255,7 +255,7 @@
     flex: 1;
     min-width: 140px;
     padding: 3px 8px;
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -295,7 +295,7 @@
     align-items: center;
     gap: 4px;
     padding: 8px 6px 6px;
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface);
     color: var(--color-text);
@@ -358,6 +358,7 @@
     width: 132px;
     color: var(--color-text);
     font: inherit;
+    border-color: var(--edge);
     cursor: pointer;
   }
 
@@ -464,7 +465,7 @@
     align-self: flex-start;
     min-height: 1.7rem;
     padding: 0 8px;
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -474,8 +475,13 @@
   }
 
   .tiny:disabled {
-    cursor: default;
-    opacity: 0.6;
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
+    cursor: not-allowed;
+    filter: grayscale(1);
+    opacity: 1;
   }
 
   .floating {
@@ -488,5 +494,12 @@
 
   .dim {
     color: var(--color-text-dim);
+  }
+
+  /* The focus ring (the old shared cue; docs/UI.md, U9b). */
+  button:focus-visible,
+  input:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 </style>

@@ -379,7 +379,7 @@
   }
 
   .tile {
-    --tint: var(--color-border);
+    --tint: var(--edge);
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -393,8 +393,15 @@
     cursor: grab;
   }
 
+  /* A word not learned yet (it reads Lv N) or one the sentence has no room for. */
   .tile:disabled {
-    cursor: default;
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
+    cursor: not-allowed;
+    filter: grayscale(1);
+    opacity: 1;
   }
 
   .tile.dragging {
@@ -408,10 +415,6 @@
   /* About to fold into its twin: the tile is outlined rather than making room. */
   .tile.fusing {
     box-shadow: 0 0 0 2px var(--color-accent);
-  }
-
-  .tile.locked {
-    opacity: 0.45;
   }
 
   .kind-noun {
@@ -489,7 +492,7 @@
   .act {
     min-height: var(--tap);
     padding: var(--space-2) var(--space-4);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -504,8 +507,13 @@
   }
 
   .act:disabled {
-    cursor: default;
-    opacity: 0.5;
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
+    cursor: not-allowed;
+    filter: grayscale(1);
+    opacity: 1;
   }
 
   .palette {
@@ -513,7 +521,10 @@
     flex-direction: column;
     gap: var(--space-2);
     height: 20rem;
+    padding: var(--ring-reach);
     overflow-y: auto;
+    /* A tile at the box's edge keeps its focus ring (docs/UI.md, U9b). */
+    scroll-padding-block: var(--ring-reach);
   }
 
   .group-head {
@@ -564,5 +575,19 @@
   .tip-line.sub {
     margin-top: 2px;
     color: var(--color-text-dim);
+  }
+
+  /* The focus ring (the old shared cue; docs/UI.md, U9b). */
+  button:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .result:focus-visible,
+  .palette:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 </style>

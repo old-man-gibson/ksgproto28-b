@@ -111,8 +111,8 @@
         {/each}
       </select>
     </label>
-    <label class="rest" class:unset={view.huntRest.at <= 0}>
-      until
+    <label class="rest">
+      <span class:unset={view.huntRest.at <= 0}>until</span>
       <select
         value={view.huntRest.toFull ? 'full' : 'at'}
         disabled={view.huntRest.at <= 0}
@@ -217,8 +217,9 @@
     gap: var(--space-1);
   }
 
-  /* "until" is there with the rule off, greyed: setting the rule moves nothing. */
-  .rest.unset {
+  /* "until" is there with the rule off, greyed: setting the rule moves
+     nothing. The word only; the select carries the disabled look (U9b). */
+  .unset {
     opacity: 0.5;
   }
 
@@ -258,7 +259,7 @@
     box-sizing: border-box;
     min-height: var(--tap);
     padding: 0 var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -290,5 +291,24 @@
   .dim {
     color: var(--color-text-dim);
     font-size: var(--text-sm);
+  }
+
+  /* Disabled (the old shared cue): a dashed edge, no fill, the disabled ink,
+     greyscale, full opacity. */
+  select:disabled {
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
+    cursor: not-allowed;
+    filter: grayscale(1);
+    opacity: 1;
+  }
+
+  /* The focus ring (the old shared cue; docs/UI.md, U9b). */
+  select:focus-visible,
+  input:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 </style>

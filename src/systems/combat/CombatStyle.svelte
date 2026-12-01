@@ -277,7 +277,7 @@
     width: 100%;
     height: 4.5rem;
     padding: var(--space-1);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -286,8 +286,13 @@
   }
 
   .stance:disabled {
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
     cursor: not-allowed;
-    opacity: 0.5;
+    filter: grayscale(1);
+    opacity: 1;
   }
 
   .stance.selected {
@@ -362,7 +367,7 @@
     width: 100%;
     min-height: var(--tap);
     padding: var(--space-1) 2rem var(--space-1) var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -466,5 +471,11 @@
   .tip-line.total {
     margin-top: 2px;
     font-weight: 600;
+  }
+
+  /* The focus ring (the old shared cue; docs/UI.md, U9b). */
+  button:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 </style>

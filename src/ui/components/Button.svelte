@@ -24,7 +24,8 @@
     box-sizing: border-box;
     min-height: var(--tap);
     padding: var(--space-2) var(--space-4);
-    border: var(--border);
+    /* The edge of anything clickable (docs/UI.md, U9b). */
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -51,13 +52,21 @@
       var(--pressed-mark);
   }
 
+  /* The old shared cues (docs/UI.md, U9b). Disabled: a dashed edge, no fill,
+     the disabled ink, greyscale on what the button holds, full opacity. The
+     shape is the cue; nothing moves. */
   button:disabled {
-    opacity: 0.5;
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
     cursor: not-allowed;
+    filter: grayscale(1);
+    opacity: 1;
   }
 
   button:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 </style>

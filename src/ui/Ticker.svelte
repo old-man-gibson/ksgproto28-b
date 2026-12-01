@@ -75,7 +75,10 @@
      collapse and grow when its text arrives. */
   .cell {
     height: 1.25rem;
-    overflow: hidden;
+    /* Clipped at the sides for the ellipsis only; the focus ring of what it
+       holds paints past the side, and above and below (docs/UI.md, U9b). */
+    overflow-x: clip;
+    overflow-clip-margin: var(--ring-reach);
     font-size: var(--text-sm);
     line-height: 1.25rem;
     text-overflow: ellipsis;

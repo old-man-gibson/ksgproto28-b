@@ -340,7 +340,7 @@
     min-width: 0;
     min-height: var(--tap);
     padding: var(--space-2) var(--space-3);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -351,8 +351,8 @@
   }
 
   .bench:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 
   /* One slot for every bench: the bench icons are emoji of different advance widths. */
@@ -386,4 +386,10 @@
     line-height: 1.25rem;
   }
 
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .desc:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
+  }
 </style>

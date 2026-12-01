@@ -37,6 +37,8 @@
     margin: 0;
     padding: var(--space-3);
     overflow-y: auto;
+    /* Focus scrolls a row into view with room for its ring (docs/UI.md, U9b). */
+    scroll-padding-block: var(--ring-reach);
     list-style: none;
     border: var(--border);
     border-radius: var(--radius);
@@ -67,7 +69,8 @@
   }
 
   .name:focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 
   .num {
@@ -82,5 +85,12 @@
     margin: 0;
     font-size: var(--text-sm);
     color: var(--color-text-dim);
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .boons:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 </style>

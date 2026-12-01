@@ -212,8 +212,8 @@
   }
 
   .ware-open:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 
   .ware-top {
@@ -276,7 +276,7 @@
     box-sizing: border-box;
     height: 1.625rem;
     padding: 0 var(--space-2);
-    border: var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
@@ -288,12 +288,17 @@
   }
 
   .small:disabled {
+    border-style: dashed;
+    border-color: var(--text-off);
+    background: transparent;
+    color: var(--text-off);
     cursor: not-allowed;
-    opacity: 0.5;
+    filter: grayscale(1);
+    opacity: 1;
   }
 
   .small:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 </style>

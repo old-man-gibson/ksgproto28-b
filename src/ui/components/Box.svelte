@@ -68,5 +68,14 @@
   .body.scroll {
     overflow-x: hidden;
     overflow-y: auto;
+    /* Focus scrolls a control into view with room for its ring (docs/UI.md, U9b). */
+    scroll-padding-block: var(--ring-reach);
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .body.scroll:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 </style>
