@@ -21,25 +21,48 @@
  *   technique can read, the cooldown count at its widest), so a count losing
  *   a digit or a status taking its place moves nothing.
  *
- * Layout itself is measured in the browser (docs/UI.md, U9b and U9c); these
- * hold the structure that gives it.
+ * UI port U9d: the last boxes U9c's sampling found moving.
+ *
+ * - The map's journey line: fixed columns (the leg under way, the rest of the
+ *   journey, Cancel journey), so a leg's place or a digit of its time moves
+ *   nothing on it.
+ * - The status row's rate chip: each figure in a slot as wide as the widest
+ *   text fmt() writes for a rate (six characters at a rounding edge).
+ * - The Stations row's return button: its label in one grid cell with every
+ *   label it can show as a hidden sizer ("Stay here", "Stop at <place>").
+ * - The battle stage's foe: the picture alone takes the monster's size, in a
+ *   body that keeps the room of the largest; the name and bars keep the slot's.
+ * - The Active Skills buff line: each countdown in a slot as wide as
+ *   "(88m 88s)", two lines always there.
+ *
+ * Layout itself is measured in the browser (docs/UI.md, U9b, U9c and U9d);
+ * these hold the structure that gives it.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Command, Kernel } from '../src/kernel';
 import { COOLDOWN_RANGE } from '../src/systems/arcane/grammar';
+import MapCard from '../src/systems/atlas/MapCard.svelte';
 import CharacterPanel from '../src/systems/attributes/CharacterPanel.svelte';
-import ActiveSkills, { ACTION_WHEN, CLOCK_WHEN, CLOCK_WIDEST, NOT_READY, TECHNIQUE_WHEN } from '../src/systems/combat/ActiveSkills.svelte';
+import ActiveSkills, { ACTION_WHEN, BUFF_WIDEST, CLOCK_WHEN, CLOCK_WIDEST, NOT_READY, TECHNIQUE_WHEN } from '../src/systems/combat/ActiveSkills.svelte';
+import BattleStage from '../src/systems/combat/BattleStage.svelte';
 import CombatPanel, { HUNT_WIDEST, RUNNING } from '../src/systems/combat/CombatPanel.svelte';
 import { statusShort, ticksText, whenText, type StatusState } from '../src/systems/combat/rotationText';
-import { entryPositions, MAX_MASTERY_TIER, POSITIONS, rungThreshold, TECHNIQUE_LIST } from '../src/systems/martial';
+import { sizeOf, WIDE_SLOTS } from '../src/systems/combat/stage';
+import { MIRACLE_LIST } from '../src/systems/divine';
+import { fmt } from '../src/systems/items';
+import { entryPositions, MASTERY_LADDER, MAX_MASTERY_TIER, moveOf, POSITIONS, rungThreshold, TECHNIQUE_LIST } from '../src/systems/martial';
+import { MONSTER_LIST } from '../src/systems/monsters';
 import { PSIONIC } from '../src/systems/psionic/defs';
-import { selectActivity, soleCombatActivity, SPOTS } from '../src/systems/world';
+import { stayLabel } from '../src/systems/stations';
+import StationsRow, { STAY_WIDEST } from '../src/systems/stations/StationsRow.svelte';
+import { selectActivity, soleCombatActivity, SPOTS, travelTo, type WorldState } from '../src/systems/world';
 import Figure from '../src/ui/components/Figure.svelte';
-import { combatOf, huntingGame, inscribe, learn } from './combatHelpers';
+import RateChip, { RATE_WIDEST } from '../src/ui/RateChip.svelte';
+import { combatOf, huntingGame, inscribe, learn, patchFight, stage } from './combatHelpers';
 import { makeGame, patch } from './helpers';
-import { gameAt } from './worldHelpers';
+import { discover, gameAt, patchWorld, setCounters, worldOf } from './worldHelpers';
 
 const page = vi.hoisted(() => ({ kernel: null as Kernel | null }));
 
@@ -48,6 +71,7 @@ vi.mock('../src/ui/game.svelte', () => ({
   viewOf: (system: { id: string }) => page.kernel!.view().systems[system.id],
   onGameEvent: () => () => {},
   game: {
+    paused: false,
     get view() {
       return page.kernel!.view();
     },
@@ -317,5 +341,271 @@ describe('the Active Skills cards: the right-hand slot in a reserved box (UI por
     expect(ruleOf(css, '.mark')).toContain('text-overflow: ellipsis;');
     expect(ruleOf(css, '.when')).toContain('flex: none;');
     expect(ruleOf(css, '.when')).toContain('font-variant-numeric: tabular-nums;');
+  });
+});
+
+// ---- UI port U9d ----
+
+/** A text's characters fit a sizer's when, its digits read as 8s, each is among the sizer's (tabular figures). */
+const shapeFits = (text: string, sizer: string) => {
+  const left = [...sizer];
+  for (const ch of text.replace(/\d/g, '8')) {
+    const i = left.indexOf(ch);
+    if (i < 0) return false;
+    left.splice(i, 1);
+  }
+  return true;
+};
+
+describe('the map’s journey line: fixed columns (UI port U9d)', () => {
+  const css = styleOf('src/systems/atlas/MapCard.svelte');
+
+  /** The journey line of a rendered map card, comments dropped. */
+  const lineOf = (body: string) => {
+    const html = body.replace(/<!--[\s\S]*?-->/g, '');
+    const at = html.indexOf('data-testid="map-journey"');
+    return at < 0 ? '' : html.slice(at, html.indexOf('</div>', at));
+  };
+
+  it('the leg under way, the rest of the journey and Cancel journey each have a column; no part takes another’s width', () => {
+    expect(ruleOf(css, '.journey')).toContain('display: grid;');
+    expect(ruleOf(css, '.journey')).toContain('grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;');
+    expect(ruleOf(css, '.journey')).toContain('height: 1.75rem;');
+    expect(ruleOf(css, '.j-now')).toContain('grid-column: 1;');
+    expect(ruleOf(css, '.j-then')).toContain('grid-column: 2;');
+    expect(ruleOf(css, '.j-cancel')).toContain('grid-column: 3;');
+    // "Not done: ..." while standing: the whole line.
+    expect(css).toMatch(/\n {2}\.j-all \{\s*grid-column: 1 \/ -1;\s*\}/);
+    // A text longer than its column ends in an ellipsis; it never widens the column.
+    expect(css).toMatch(/\.j-now,\s*\.j-then,\s*\.j-all \{[^}]*min-width: 0;[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;/);
+  });
+
+  it('on a walk of several legs the line holds the three parts, each in its column’s element', () => {
+    const k = gameAt(1, 'f17_keeper');
+    setCounters(k, { 'flag:tutorial_done': 1 });
+    discover(k, ...Object.keys(SPOTS).filter((id) => id.startsWith('f17_')));
+    expect(k.dispatch(travelTo({ to: 'f17_west_peak' })).ok).toBe(true);
+    expect(worldOf(k).travelPlan.length).toBeGreaterThan(0);
+    page.kernel = k;
+    const line = lineOf(render(MapCard).body);
+    expect(line).toMatch(/<span class="j-now[^"]*">🥾 En route to [^<]+: \d+s<\/span>/);
+    expect(line).toMatch(/<span class="j-then dim[^"]*">then \d+ more legs? to The West Peak<\/span>/);
+    expect(line).toMatch(/<button type="button" class="small j-cancel[^"]*">Cancel journey<\/button>/);
+    // The last leg: Cancel journey and the rest go, the leg under way keeps its column.
+    for (let i = 0; i < 2000 && worldOf(k).travelPlan.length > 0; i++) k.tick();
+    expect(worldOf(k).travel).not.toBeNull();
+    const last = lineOf(render(MapCard).body);
+    expect(last).toMatch(/<span class="j-now[^"]*">🥾 En route to The West Peak: \d+s<\/span>/);
+    expect(last).not.toContain('j-then');
+    expect(last).not.toContain('Cancel journey');
+  });
+});
+
+describe('the rate chip: each figure in a slot as wide as RATE_WIDEST (UI port U9d)', () => {
+  /** A rate's text: at most four digits and one point, and a suffix letter that has its sizer (or none). */
+  const rateFits = (text: string) => {
+    const m = /^([\d.]+)([A-Za-z]*)$/.exec(text);
+    if (!m) return false;
+    const digits = m[1].replace(/\D/g, '').length;
+    return digits <= 4 && m[1].length - digits <= 1 && (m[2] === '' || RATE_WIDEST.includes(`88.88${m[2]}`));
+  };
+  /** Rates from 0 to under 1e15, with fmt()'s rounding edges in every tier. */
+  const rates = (() => {
+    const out: number[] = [];
+    for (let i = 0; i <= 2000; i++) out.push(i / 2);
+    out.push(0.0004, 0.0005, 0.0123, 0.125, 0.9994, 0.9995, 0.99951, 9.94, 9.95, 9.96, 99.4, 99.5, 999.4, 999.5, 999.6);
+    const edges = [1, 1.005, 1.234, 5, 9.94, 9.949, 9.95, 9.9949, 9.995, 9.9951, 9.999, 99.94, 99.949, 99.95, 99.96, 99.999, 999.4, 999.49, 999.5, 999.6, 999.99];
+    for (let e = 3; e < 15; e++) for (const m of edges) if (m * 10 ** e < 1e15) out.push(m * 10 ** e);
+    return out;
+  })();
+
+  it('fmt() writes six characters at a rounding edge, wider than the old 5ch slot', () => {
+    expect(fmt(9_999)).toBe('10.00K');
+    expect(fmt(99_990)).toBe('100.0K');
+    expect(fmt(9_999_000)).toBe('10.00M');
+  });
+
+  it('every rate under 1e15 fits RATE_WIDEST, and every suffix fmt() writes there has its sizer', () => {
+    const suffixes = new Set<string>();
+    for (const v of rates) {
+      const text = fmt(v);
+      if (!rateFits(text)) expect.fail(`${v} reads "${text}", wider than ${RATE_WIDEST.join(' / ')}`);
+      const s = /[A-Za-z]+$/.exec(text)?.[0];
+      if (s) suffixes.add(s);
+    }
+    expect([...suffixes].sort()).toEqual(['B', 'K', 'M', 'T']);
+    for (const s of suffixes) expect(RATE_WIDEST).toContain(`88.88${s}`);
+    // The check can fail: 1e15 reads "1.00Qa".
+    expect(rateFits(fmt(1e15))).toBe(false);
+  });
+
+  it('draws both figures as Figures with RATE_WIDEST, "–" before the first rate', () => {
+    page.kernel = makeGame({ seed: 1 });
+    const slots = slotsOf(render(RateChip).body);
+    expect(slots).toEqual([
+      { sizers: [...RATE_WIDEST], text: '–', testid: 'rate-gold' },
+      { sizers: [...RATE_WIDEST], text: '–', testid: 'rate-kills' },
+    ]);
+  });
+
+  it('the figures are tabular, in the theme’s figure face; no width of their own', () => {
+    const css = styleOf('src/ui/RateChip.svelte');
+    expect(ruleOf(css, '.n')).toContain('font-variant-numeric: tabular-nums;');
+    expect(ruleOf(css, '.n')).toContain('font-family: var(--font-mono);');
+    expect(ruleOf(css, '.n')).not.toContain('min-width');
+    expect(ruleOf(css, '.n')).not.toContain('display:');
+  });
+});
+
+describe('the Stations row: the return’s button in a slot as wide as its widest label (UI port U9d)', () => {
+  /** The return's button: its sizers and its label. */
+  function stayOf(body: string): { sizers: string[]; label: string } | null {
+    const html = body.replace(/<!--[\s\S]*?-->/g, '');
+    const at = html.indexOf('<span class="stay-label');
+    if (at < 0) return null;
+    const cell = html.slice(at, html.indexOf('</button>', at));
+    const sizers = [...cell.matchAll(/<span class="stay-sizer[^"]*" aria-hidden="true">([^<]*)<\/span>/g)].map((m) => m[1]);
+    const label = /<span class="stay-name[^"]*" data-testid="stations-stay">([^<]*)<\/span>/.exec(cell)?.[1];
+    return label === undefined ? null : { sizers, label };
+  }
+
+  it('the sizers are every label stayLabel() gives: "Stay here", and "Stop at" every place in content or an unknown one', () => {
+    const labels = new Set<string>([stayLabel({ travel: null, discovered: [] } as unknown as WorldState)]);
+    for (const id of Object.keys(SPOTS)) {
+      labels.add(stayLabel({ travel: { to: id }, discovered: [id] } as unknown as WorldState));
+      labels.add(stayLabel({ travel: { to: id }, discovered: [] } as unknown as WorldState));
+    }
+    expect(new Set(STAY_WIDEST)).toEqual(labels);
+    expect(STAY_WIDEST).toEqual(expect.arrayContaining(['Stay here', 'Stop at Unknown place', 'Stop at The Woods Edge']));
+  });
+
+  it('with a return in flight: the same sizers standing and walking, the label one of them', () => {
+    const k = gameAt(1, 'f4_treeline');
+    setCounters(k, { 'flag:tutorial_done': 1 });
+    discover(k, 'f4_woods_edge');
+    patch(k, (s) => (s.knockout.pendingReturn = { target: { spot: 'f4_woods_edge', activity: 'hunt' }, phase: 'return', wins: 0, probes: 0 }));
+    page.kernel = k;
+    const standing = stayOf(render(StationsRow).body)!;
+    expect(standing.label).toBe('Stay here');
+    patchWorld(k, (w) => (w.travel = { from: 'f4_treeline', to: 'f4_woods_edge', ticksLeft: 5, total: 10 }));
+    const walking = stayOf(render(StationsRow).body)!;
+    expect(walking.label).toBe('Stop at The Woods Edge');
+    for (const s of [standing, walking]) {
+      expect(s.sizers).toEqual([...STAY_WIDEST]);
+      expect(s.sizers).toContain(s.label);
+    }
+  });
+
+  it('the label is one grid cell; the sizers are laid out and not drawn', () => {
+    const css = styleOf('src/systems/stations/StationsRow.svelte');
+    expect(ruleOf(css, '.stay-label')).toContain('display: inline-grid;');
+    expect(css).toMatch(/\.stay-sizer,\s*\.stay-name \{[^}]*grid-area: 1 \/ 1;[^}]*text-align: center;[^}]*white-space: nowrap;/);
+    expect(ruleOf(css, '.stay-sizer')).toContain('visibility: hidden;');
+  });
+});
+
+describe('the battle stage: a foe’s picture takes the monster’s size, its name and bars the slot’s (UI port U9d)', () => {
+  const css = styleOf('src/systems/combat/BattleStage.svelte');
+  const sizes = MONSTER_LIST.map((m) => sizeOf(m.id));
+
+  /** Each foe actor of a rendered stage: its style and its picture's parts. */
+  const foesOf = (body: string) =>
+    [...body.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<div class="actor enemy[^"]*" style="([^"]*)" data-testid="stage-foe-(\d)">([\s\S]*?)(?=<div class="actor |<div class="floater|<div class="idle|<div class="banner|$)/g)].map(
+      (m) => ({ style: m[1], slot: Number(m[2]), inner: m[3] }),
+    );
+
+  it('the actor is scaled by its slot only; the picture by the size; the body keeps the room of the largest size in content', () => {
+    expect(ruleOf(css, '.actor')).toContain('transform: translateX(-50%) scale(var(--s, 1));');
+    expect(ruleOf(css, '.pic')).toContain('transform: scale(var(--size, 1));');
+    expect(ruleOf(css, '.pic')).toContain('transform-origin: bottom center;');
+    expect(ruleOf(css, '.pic')).toContain('height: 104px;');
+    expect(ruleOf(css, '.body')).toContain('height: 104px;');
+    const reserve = /height: calc\(104px \* ([\d.]+)\);/.exec(ruleOf(css, '.enemy .body'))?.[1];
+    expect(Number(reserve)).toBe(Math.max(...sizes));
+    expect(new Set(sizes)).toEqual(new Set([0.85, 1, 1.15, 1.3]));
+    expect(css).toMatch(/\.ring:not\(\.on\),\s*\.aura:not\(\.on\) \{\s*display: none;/);
+  });
+
+  it('a formation of four sizes: each foe’s --s is its slot’s, --size its monster’s, and the picture holds the aura and the ring whether drawn or not', () => {
+    const k = huntingGame(7, 'woods_edge');
+    const members = ['goblin', 'hobgoblin', 'goblin_warchief', 'malgeri_brood_queen'];
+    stage(k, members.map((monsterId) => ({ monsterId, level: 5 })));
+    page.kernel = k;
+    const foes = foesOf(render(BattleStage).body);
+    expect(foes.map((f) => f.slot)).toEqual([0, 1, 2, 3]);
+    for (const f of foes) {
+      const id = combatOf(k).fight!.enemies[f.slot]!.defId;
+      expect(f.style, id).toContain(`--s: ${WIDE_SLOTS[f.slot].s};`);
+      expect(f.style, id).toContain(`--size: ${sizeOf(id)};`);
+      expect(f.inner).toMatch(/<div class="body[^"]*"><div class="pic[^"]*"><div class="aura[^"]*"><\/div>/);
+      expect(f.inner).toMatch(/<div class="ring[^"]*"><\/div> <div class="shadow|<div class="ring[^"]*"><\/div><div class="shadow/);
+    }
+    expect(new Set(foes.map((f) => /--size: ([\d.]+);/.exec(f.style)![1]))).toEqual(new Set(['0.85', '1', '1.15', '1.3']));
+  });
+});
+
+describe('the Active Skills buff line: each countdown in a slot as wide as BUFF_WIDEST (UI port U9d)', () => {
+  it('every count under 100 minutes fits the sizer', () => {
+    expect(BUFF_WIDEST).toEqual(['(88m 88s)']);
+    for (let ticks = 0; ticks < 60_000; ticks++) {
+      if (!shapeFits(`(${ticksText(ticks)})`, BUFF_WIDEST[0])) expect.fail(`(${ticksText(ticks)}) is wider than ${BUFF_WIDEST[0]}`);
+    }
+    // The check can fail: "(100m 10s)" needs a fifth digit.
+    expect(shapeFits(`(${ticksText(60_100)})`, BUFF_WIDEST[0])).toBe(false);
+  });
+
+  it('every buff in content lasts under 100 minutes: miracles, and techniques at every rung but the last with the Lasting fork', () => {
+    const miracles = MIRACLE_LIST.flatMap((m) => (m.spec.buff ? [m.spec.buff.duration] : []));
+    expect(miracles.length).toBeGreaterThan(0);
+    for (const d of miracles) expect(d).toBeLessThan(60_000);
+    const buffing = TECHNIQUE_LIST.filter((t) => t.move.buff);
+    expect(buffing.map((t) => t.id).sort()).toEqual(['deflecting_moon', 'sidestep']);
+    for (const def of buffing) {
+      for (let tier = 0; tier < MAX_MASTERY_TIER; tier++) {
+        const held = { executions: tier === 0 ? 0 : rungThreshold(tier), form: 'canonical' as const, path: 'lasting' };
+        expect(moveOf(def, held).buff!.duration, `${def.id} at rung ${tier}`).toBeLessThan(60_000);
+      }
+      // The last rung (10^15 uses) doubles past it: listed in docs/UI.md, U9d.
+      const top = { executions: rungThreshold(MAX_MASTERY_TIER), form: 'canonical' as const, path: 'lasting' };
+      expect(moveOf(def, top).buff!.duration).toBeGreaterThanOrEqual(60_000);
+    }
+    expect(MASTERY_LADDER.length).toBe(4);
+  });
+
+  it('in a fight: each buff’s countdown is a Figure with BUFF_WIDEST at the slot’s start, on every tick', () => {
+    const k = huntingGame(7, 'woods_edge');
+    for (let i = 0; i < 400 && !combatOf(k).fight; i++) k.tick();
+    expect(combatOf(k).fight).not.toBeNull();
+    patchFight(k, (c) => {
+      c.fight!.buffs.push({ name: 'Aegis', mods: [], ticksLeft: 105 }, { name: 'Sidestep', mods: [], ticksLeft: 30 });
+    });
+    page.kernel = k;
+    const texts = new Set<string>();
+    for (let step = 0; step < 6 && combatOf(k).fight?.buffs.length; step++) {
+      const body = render(ActiveSkills).body.replace(/<!--[\s\S]*?-->/g, '');
+      const line = body.slice(body.indexOf('data-testid="fight-buffs"'), body.indexOf('</p>', body.indexOf('data-testid="fight-buffs"')));
+      const buffs = [...line.matchAll(/<span class="buff[^"]*" data-name="([^"]*)">▲ ([^<]*) <span class="slot[^"]*\bstart\b[^"]*">/g)];
+      expect(buffs.length, line).toBe(combatOf(k).fight!.buffs.length);
+      for (const b of buffs) expect(b[2]).toBe(b[1]);
+      for (const s of slotsOf(line)) {
+        expect(s.sizers).toEqual([...BUFF_WIDEST]);
+        expect(shapeFits(s.text, BUFF_WIDEST[0]), s.text).toBe(true);
+        texts.add(s.text);
+      }
+      k.tick(20);
+    }
+    expect([...texts]).toEqual(expect.arrayContaining(['(11s)', '(9s)', '(3s)']));
+  });
+
+  it('two lines of one height, there with no buff; the countdowns tabular', () => {
+    const css = styleOf('src/systems/combat/ActiveSkills.svelte');
+    const source = readFileSync('src/systems/combat/ActiveSkills.svelte', 'utf8');
+    expect(source).toContain('<Figure text="({ticksText(buff.ticksLeft)})" widest={BUFF_WIDEST} align="start" />');
+    expect(ruleOf(css, '.buffs')).toContain('height: 2.8em;');
+    expect(ruleOf(css, '.buffs')).toContain('line-height: 1.4em;');
+    expect(ruleOf(css, '.buffs')).toContain('flex-wrap: wrap;');
+    expect(ruleOf(css, '.buff')).toContain('font-variant-numeric: tabular-nums;');
+    const figure = styleOf('src/ui/components/Figure.svelte');
+    expect(figure).toMatch(/\.start > \.sizer,\s*\.start > \.figure \{\s*text-align: start;/);
   });
 });
