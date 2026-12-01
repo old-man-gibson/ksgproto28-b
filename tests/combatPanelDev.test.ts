@@ -7,6 +7,7 @@
  * replaces that module with one over a kernel the test builds, as
  * `tests/desertPanels.test.ts` does.
  */
+import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Command, Kernel } from '../src/kernel';
@@ -52,5 +53,19 @@ describe('combat panel dev picker', () => {
     expect(body).not.toContain('combat-level');
     expect(body).not.toContain('>Start<');
     expect(body).toContain('>Abandon<');
+  });
+});
+
+describe('the hunt row (UI port U9, box sampling)', () => {
+  it('lays out the hunt button’s line with no hunt at the place, one button tall', () => {
+    // A new game stands on floor 0's first spot: no hunt there. The line is there all the same.
+    const body = html();
+    const row = body.slice(body.indexOf('data-testid="hunt-row"'));
+    expect(row).toContain('data-testid="hunt-slot"');
+    expect(row.indexOf('data-testid="hunt-slot"')).toBeLessThan(row.indexOf('hunt-rest-at'));
+    const css = readFileSync('src/systems/combat/CombatPanel.svelte', 'utf8');
+    const rule = css.slice(css.indexOf('.hunt-slot {'), css.indexOf('}', css.indexOf('.hunt-slot {')));
+    expect(rule).toContain('flex: 0 0 100%;');
+    expect(rule).toContain('min-height: max(var(--tap), calc(2 * var(--space-2) + 1.4em + 2px));');
   });
 });

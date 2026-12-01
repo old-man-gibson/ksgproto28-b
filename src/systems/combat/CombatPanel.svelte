@@ -84,16 +84,20 @@
 
   <!-- The player's own rule between fights. It applies to hunts only: forced fights start regardless. -->
   <div class="hunt-row" data-testid="hunt-row">
-    {#if soleHunt}
-      <Button
-        pressed={huntRunning}
-        disabled={place.recovering || view.forced}
-        title={huntRunning ? 'Running. Click to stop.' : 'Start this hunt.'}
-        onclick={() => run(send(selectActivity({ activity: huntRunning ? null : soleHunt.id })))}
-      >
-        {soleHunt.icon} {soleHunt.name}<span class="run-mark">{huntRunning ? ' · running' : ''}</span>
-      </Button>
-    {/if}
+    <!-- The hunt's own line, laid out whether the place has a hunt or not: the button comes and goes as the
+         player walks, and a row that wrapped with it moved the panel under it (UI port U9's box sampling). -->
+    <div class="hunt-slot" data-testid="hunt-slot">
+      {#if soleHunt}
+        <Button
+          pressed={huntRunning}
+          disabled={place.recovering || view.forced}
+          title={huntRunning ? 'Running. Click to stop.' : 'Start this hunt.'}
+          onclick={() => run(send(selectActivity({ activity: huntRunning ? null : soleHunt.id })))}
+        >
+          {soleHunt.icon} {soleHunt.name}<span class="run-mark">{huntRunning ? ' · running' : ''}</span>
+        </Button>
+      {/if}
+    </div>
     <label class="rest">
       Rest before the next fight when HP is below
       <select
@@ -198,6 +202,13 @@
     align-items: center;
     gap: var(--space-2) var(--space-3);
     font-size: var(--text-sm);
+  }
+
+  /* One button tall (a button's padding, line and border, or the tap size), with or without the button. */
+  .hunt-slot {
+    flex: 0 0 100%;
+    display: flex;
+    min-height: max(var(--tap), calc(2 * var(--space-2) + 1.4em + 2px));
   }
 
   .rest {
