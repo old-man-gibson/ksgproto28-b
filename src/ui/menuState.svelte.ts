@@ -16,6 +16,7 @@
  *   stays open. The old words, with the reason a file was refused.
  */
 import { importLine, RESET_QUESTION, type ImportOutcome } from './saveFile';
+import { savedWord } from './saveWords';
 
 type Done<T = object> = ({ ok: true } & T) | { ok: false; reason: string };
 
@@ -76,7 +77,7 @@ export class MenuState {
     this.line = null;
     const result = this.actions.save();
     this.saved = result.ok
-      ? `${this.actions.persists ? 'Saved' : 'Kept in memory'} at ${this.actions.clock(result.at)}.`
+      ? `${savedWord(this.actions.persists)} at ${this.actions.clock(result.at)}.`
       : `Not saved: ${result.reason}.`;
   }
 

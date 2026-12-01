@@ -13,7 +13,7 @@
   import DevLog from './DevLog.svelte';
   import { MODE } from './env';
   import { msToTime } from './format';
-  import { closeOffline, game, setAsideBrokenSave, stepTicks, stepToLine, togglePause, viewOf } from './game.svelte';
+  import { closeOffline, game, persists, setAsideBrokenSave, stepTicks, stepToLine, togglePause, viewOf } from './game.svelte';
   import Header from './Header.svelte';
   import GlyphText from './icons/GlyphText.svelte';
   import { transportKey } from './keys';
@@ -27,6 +27,7 @@
   import { clearPanelRequest, fulfilPanelRequest, panelRequest } from './panelRequest.svelte';
   import Orrery from './Orrery.svelte';
   import { reveal } from './reveal';
+  import { footerSaveLine, STORAGE_REFUSED_LINE } from './saveWords';
   import { readSky } from './sky';
   import { setTheme, theme, THEMES, themeLabel, type ThemeName } from './theme.svelte';
   import Ticker from './Ticker.svelte';
@@ -228,6 +229,10 @@
         {/snippet}
 
         <div class="content">
+          <!-- The old boot's log line where the browser refuses site data (saveWords.ts). The log is game state here. -->
+          {#if !persists}
+            <div class="notice danger" role="alert" data-testid="storage-refused"><GlyphText text={STORAGE_REFUSED_LINE} /></div>
+          {/if}
           {#if game.loadError}
             <div class="notice danger" role="alert">
               <p><strong>The stored save could not be loaded.</strong> {game.loadError}</p>
@@ -271,8 +276,8 @@
 
   <footer class:dev={DEV}>
     <span>Mode: {MODE}</span>
-    <span class="saved">
-      {#if game.loadError}Not saving{:else if game.savedAt}Saved {new Date(game.savedAt).toLocaleTimeString()}{:else}Not saved yet{/if}
+    <span class="saved" class:memory={!persists} data-testid="footer-saved">
+      {footerSaveLine(game, persists, (at) => new Date(at).toLocaleTimeString())}
     </span>
     <span class="run">Run time <span class="num">{gameTime(game.view.tick)}</span></span>
     <span class="spacer"></span>
@@ -509,6 +514,11 @@
   .saved {
     display: inline-block;
     min-width: 15ch;
+  }
+
+  /* "Kept in memory <time>", where the browser refuses site data, is the longer line: a wider fixed box. */
+  .saved.memory {
+    min-width: 26ch;
   }
 
   .run .num {

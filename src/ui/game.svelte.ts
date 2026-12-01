@@ -38,8 +38,9 @@ const kernel = createKernel({ systems, seed: newSeed(), freezeViews: import.meta
 const storage = browserStorage();
 /**
  * False where the browser refuses site data (`env.ts` falls back to memory):
- * a save lasts until the page closes. The old `storagePersists`; the Menu's
- * Save row says which.
+ * a save lasts until the page closes. The old `storagePersists`; the notice
+ * above the panel, the footer and the Menu's Save row say which
+ * (`saveWords.ts`).
  */
 export const persists = !(storage instanceof MemoryStorage);
 const store = new SaveStore(storage, MODE);
