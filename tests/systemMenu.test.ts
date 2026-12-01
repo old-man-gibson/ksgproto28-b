@@ -126,7 +126,20 @@ describe('the Menu window: the rows', () => {
       export: 'Export: downloads the save as a JSON file.',
       import: 'Import: replaces the current game with a save file.',
       reset: 'Reset: deletes the save and starts a new game. Asks first.',
+      theme: 'Theme: the colours and fonts of the game. Kept in this browser, not in the save.',
     });
+  });
+
+  it('holds the theme row, the old line and the select of every theme (UI port U9; the footer had the select without the line)', () => {
+    // The window draws only while open, which a node render cannot press: the row is read from the component.
+    const source = readFileSync('src/ui/SystemMenu.svelte', 'utf8');
+    const row = source.slice(source.indexOf('{MENU_ROWS.theme}') - 60, source.indexOf('</select>'));
+    expect(row).toContain('<span class="fact">{MENU_ROWS.theme}</span>');
+    expect(row).toContain('aria-label="Theme"');
+    expect(row).toContain('{#each THEMES as name (name)}');
+    expect(row).toContain('onchange={(event) => setTheme(event.currentTarget.value as ThemeName)}');
+    // After the file rows, as the old window (the art pack row between them is U10's).
+    expect(source.indexOf('{MENU_ROWS.theme}')).toBeGreaterThan(source.indexOf('{MENU_ROWS.reset}'));
   });
 
   it('where the browser refuses site data, the Save row says the save does not persist and a save reads as kept in memory (old storageRefused case)', () => {
@@ -185,11 +198,12 @@ describe('the Menu button', () => {
     expect(shown).toMatch(/<input type="file" accept="application\/json" hidden/);
   });
 
-  it('sits at the footer’s right end, after the theme, and waits with it', () => {
+  it('sits at the footer’s right end and waits on floor 0; the theme is in its window, not in the footer', () => {
     const app = readFileSync('src/ui/App.svelte', 'utf8');
     const footer = app.slice(app.indexOf('<footer'), app.indexOf('</footer>'));
     expect(footer).toContain('<SystemMenu waits={during} />');
-    expect(footer.indexOf('<SystemMenu')).toBeGreaterThan(footer.indexOf('class="theme"'));
+    expect(footer.trimEnd().endsWith('<SystemMenu waits={during} />')).toBe(true);
+    expect(footer).not.toContain('<select');
   });
 });
 

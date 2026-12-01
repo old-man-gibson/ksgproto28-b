@@ -29,7 +29,6 @@
   import { reveal } from './reveal';
   import { footerSaveLine, STORAGE_REFUSED_LINE } from './saveWords';
   import { readSky } from './sky';
-  import { setTheme, theme, THEMES, themeLabel, type ThemeName } from './theme.svelte';
   import Ticker from './Ticker.svelte';
   import SystemMenu from './SystemMenu.svelte';
   import { screenNow } from './tutorialScreen';
@@ -50,7 +49,7 @@
    * Floor 0 trims the screen to what the current step uses
    * (`systems/tutorial/focus.ts`, the old `tutorialScreen`): panels arrive as
    * the steps name them, the left rail with the first fight, the Combat
-   * Stats box, the log's Fold and the theme after the tutorial. Null outside
+   * Stats box, the log's Fold and the Menu after the tutorial. Null outside
    * it. Each part reads a primitive derived from it, so a fight on floor 0
    * redraws nothing here unless the screen changed.
    */
@@ -284,16 +283,7 @@
     {#if DEV}
       <a class="link" href="/forge/">Forge</a>
     {/if}
-    <!-- The old Menu held the theme and waited for the end of floor 0; the select keeps its place. -->
-    <label class="theme" class:waits={during} aria-hidden={during ? 'true' : undefined}>
-      <span>Theme</span>
-      <select value={theme.current} onchange={(event) => setTheme(event.currentTarget.value as ThemeName)}>
-        {#each THEMES as name (name)}
-          <option value={name}>{themeLabel(name)}</option>
-        {/each}
-      </select>
-    </label>
-    <!-- The old Menu (Save, Export, Import, Reset), at the footer's right end; it waits for the end of floor 0 too. -->
+    <!-- The old Menu (Save, Export, Import, Reset, the theme), at the footer's right end; it waits for the end of floor 0. -->
     <SystemMenu waits={during} />
   </footer>
 
@@ -535,27 +525,6 @@
 
   .link {
     color: var(--color-accent);
-  }
-
-  .theme {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  /* Laid out, not drawn, not in the tab order. */
-  .theme.waits {
-    visibility: hidden;
-  }
-
-  select {
-    min-height: 1.5rem;
-    padding: 0 var(--space-2);
-    border: var(--border);
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    font: inherit;
   }
 
   .notice {

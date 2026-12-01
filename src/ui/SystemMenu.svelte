@@ -2,14 +2,14 @@
   import Modal from './components/Modal.svelte';
   import { AUTOSAVE_MS, exportSave, importSaveFile, persists, resetGame, save } from './game.svelte';
   import { MENU_ROWS, MenuState, RESET_ASKED } from './menuState.svelte';
+  import { setTheme, theme, THEMES, themeLabel, type ThemeName } from './theme.svelte';
 
   /**
-   * The Menu button and its window: Save, Export, Import and Reset, one fact
-   * line each. Port of the old `ui/SystemMenu.svelte` (UI port U8b); the
-   * presses are `menuState.svelte.ts`. The button sits in the footer, at its
-   * right end. The old window also held the theme (the footer's select here),
-   * the keys (the double speed control's card, U4b), the art pack and the
-   * phone's step buttons (U10).
+   * The Menu button and its window: Save, Export, Import, Reset and the theme,
+   * one fact line each. Port of the old `ui/SystemMenu.svelte` (UI ports U8b,
+   * U9); the presses are `menuState.svelte.ts`. The button sits in the footer,
+   * at its right end. The old window also held the keys (the double speed
+   * control's card, U4b), the art pack and the phone's step buttons (U10).
    *
    * Floor 0: the old button waited for the end of the tutorial (`{#if
    * !screen}`); the floor 0 card offers Import a save instead. Here the
@@ -61,7 +61,7 @@
   class:waits
   aria-hidden={waits ? 'true' : undefined}
   aria-haspopup="dialog"
-  title="Save, export, import and reset"
+  title="Save, export, import, reset and theme"
   data-testid="menu-open"
   onclick={() => menu.show()}
 >
@@ -91,6 +91,19 @@
       <div class="row">
         <span class="fact">{MENU_ROWS.reset}</span>
         <button type="button" class="act danger" data-testid="menu-reset" onclick={() => menu.pressReset()}>Reset</button>
+      </div>
+      <div class="row">
+        <span class="fact">{MENU_ROWS.theme}</span>
+        <select
+          aria-label="Theme"
+          data-testid="menu-theme"
+          value={theme.current}
+          onchange={(event) => setTheme(event.currentTarget.value as ThemeName)}
+        >
+          {#each THEMES as name (name)}
+            <option value={name}>{themeLabel(name)}</option>
+          {/each}
+        </select>
       </div>
       <div class="status" role="status" data-testid="menu-status">
         {#if menu.armed}
@@ -163,6 +176,23 @@
   .act.danger {
     border-color: color-mix(in srgb, var(--color-danger) 50%, var(--color-border));
     color: var(--color-danger);
+  }
+
+  select {
+    flex: none;
+    min-height: 1.5rem;
+    padding: 0 var(--space-2);
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    font-family: var(--font-ui);
+  }
+
+  select:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
   }
 
   .dim {

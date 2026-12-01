@@ -37,6 +37,7 @@ export const MENU_ROWS = {
   export: 'Export: downloads the save as a JSON file.',
   import: 'Import: replaces the current game with a save file.',
   reset: 'Reset: deletes the save and starts a new game. Asks first.',
+  theme: 'Theme: the colours and fonts of the game. Kept in this browser, not in the save.',
 } as const;
 
 /** The status line while Reset waits for its second press. */
