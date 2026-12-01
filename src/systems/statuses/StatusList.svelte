@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Figure from '../../ui/components/Figure.svelte';
   import { viewOf } from '../../ui/game.svelte';
   import statuses from './index';
 
@@ -7,6 +8,10 @@
   const view = $derived(viewOf(statuses));
 
   const dose = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+
+  /** The widest times and stack counts, so the right-aligned figures keep their box (UI port U9b). */
+  const TIME_WIDEST = ['No timer', '888:88'];
+  const STACKS_WIDEST = ['Stacks: 888'];
 
   function clock(seconds: number | null): string {
     if (seconds === null) return 'No timer';
@@ -23,11 +28,11 @@
     <li data-testid="status-{status.id}">
       <div class="row">
         <span class="name">{status.icon} {status.name}</span>
-        <span class="num">{clock(status.seconds)}</span>
+        <span class="num"><Figure text={clock(status.seconds)} widest={TIME_WIDEST} /></span>
       </div>
       <div class="row dim">
         <span class="clip">Dose: {dose(status.intensity)}{#if status.effective !== status.intensity}&nbsp;(now {dose(status.effective)}){/if}</span>
-        <span class="num">Stacks: {status.stacks}</span>
+        <span class="num"><Figure text="Stacks: {status.stacks}" widest={STACKS_WIDEST} /></span>
       </div>
       {#each status.facts as fact, i (i)}
         <p class="fact">{fact}</p>
@@ -71,6 +76,7 @@
 
   .name,
   .clip {
+    flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;

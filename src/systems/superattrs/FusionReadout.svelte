@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { DeepReadonly } from '../../kernel';
+  import Figure from '../../ui/components/Figure.svelte';
   import type { FusedView } from './index';
 
   /**
@@ -17,6 +18,8 @@
   let { fused }: Props = $props();
 
   const one = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  /** The widest value, so the right-aligned figure keeps its box (UI port U9b; as an attribute's). */
+  const VALUE_WIDEST = ['8,888.8'];
 </script>
 
 {#if fused.length > 0}
@@ -25,7 +28,7 @@
       <li data-testid="fused-{sup.id}">
         <div class="row">
           <span class="name">{sup.icon} {sup.name}</span>
-          <span class="num" data-testid="fused-{sup.id}-value">{one(sup.value)}</span>
+          <span class="num"><Figure text={one(sup.value)} widest={VALUE_WIDEST} testid="fused-{sup.id}-value" /></span>
         </div>
         <p class="desc dim">{sup.desc}</p>
         {#each sup.components as part (part.id)}
@@ -64,6 +67,7 @@
   }
 
   .name {
+    flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;

@@ -294,12 +294,15 @@
 <div class="stage" class:fighting={fight.inFight} bind:clientWidth={stageWidth} data-testid="battle-stage" data-scene={scene}>
   <SceneBackdrop {scene} />
 
+  <!-- The place has half the line whatever its name's length, and each part
+       after it a column of its own, so a walk to a place with a longer or a
+       shorter name moves nothing on the line (docs/UI.md, U9b). The old line
+       let the chip and the spacer follow the name's width. -->
   <div class="hud-top">
-    <span class="where">{place.spot.icon} {place.spot.name}</span>
+    <span class="where"><span class="place" data-testid="stage-place">{place.spot.icon} {place.spot.name}</span></span>
     <!-- The log says a forced fight once; this stays up for its whole length. -->
     {#if fight.forced}<span class="forced-chip" data-testid="stage-forced">⚔️ No retreat</span>{/if}
-    <span class="grow"></span>
-    {#if limit > 0}<RaidTrack spot={place.spot.id} />{/if}
+    {#if limit > 0}<span class="raid-slot"><RaidTrack spot={place.spot.id} /></span>{/if}
   </div>
 
   <!-- You -->
@@ -432,37 +435,47 @@
     user-select: none;
   }
 
+  /* Fixed columns: the place's half, the forced fight chip, the free rest,
+     the raid track at the right end. No column follows the place's name. */
   .hud-top {
     position: absolute;
     top: 8px;
     right: 10px;
     left: 10px;
     z-index: 75;
-    display: flex;
+    display: grid;
+    grid-template-columns: 50% auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 8px;
+    column-gap: 8px;
     height: 26px;
   }
 
-  .grow {
-    flex: 1;
-  }
-
+  /* The place's slot: half the line, the name cut with an ellipsis past it.
+     The pill is the name's own run of text (inline), so it hugs the name as
+     before; the vertical padding leaves room for the pill's. */
   .where {
-    flex: none;
-    max-width: 50%;
+    grid-column: 1;
+    min-width: 0;
     overflow: hidden;
-    padding: 3px 9px;
-    border-radius: var(--radius-pill);
-    background: color-mix(in srgb, var(--art-halo) 50%, transparent);
-    color: var(--art-ink);
+    padding: 3px 0;
     font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
+  .place {
+    padding: 3px 9px;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--art-halo) 50%, transparent);
+    color: var(--art-ink);
+  }
+
+  .raid-slot {
+    grid-column: 4;
+  }
+
   .forced-chip {
-    flex: none;
+    grid-column: 2;
     padding: 3px 9px;
     border: 1px solid var(--stage-danger);
     border-radius: var(--radius-pill);
@@ -941,6 +954,11 @@
    * the old stage's own rules.
    */
   @container (max-width: 560px) {
+    /* The place is not drawn here: its column takes no room. */
+    .hud-top {
+      grid-template-columns: 0 auto minmax(0, 1fr) auto;
+    }
+
     .actor,
     .hud {
       width: 96px;

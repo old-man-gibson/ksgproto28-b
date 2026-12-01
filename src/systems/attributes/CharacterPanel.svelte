@@ -1,5 +1,6 @@
 <script lang="ts">
   import Button from '../../ui/components/Button.svelte';
+  import Figure from '../../ui/components/Figure.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
   import clock from '../clock';
   import levels from '../levels';
@@ -27,13 +28,24 @@
   const share = (value: number, max: number) => (max > 0 ? Math.max(0, Math.min(1, value / max)) * 100 : 0);
   const one = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const whole = (value: number) => Math.floor(value).toLocaleString('en-US');
+
+  /**
+   * The widest text each right-aligned figure can show, so its box keeps its
+   * place when the number gains a digit (UI port U9b; the old hidden sizer).
+   * Constants far over a long run (level 44 on floor 17 needs 32,105 XP; the
+   * pools are in the hundreds); a burned mana pool reads below zero.
+   */
+  const XP_WIDEST = ['888,888 / 888,888 XP'];
+  const POOL_WIDEST = ['-88,888.8 / 88,888'];
+  const ATTR_WIDEST = ['8,888.8'];
+  const TRAINED_WIDEST = ['Trained 8,888'];
 </script>
 
 <section class="panel" aria-label="Character">
   <div class="card head">
     <div class="row">
       <span class="title">Level <span class="num" data-testid="character-level">{level.level}</span></span>
-      <span class="dim num">{whole(level.levelXp)} / {whole(level.xpToNext)} XP</span>
+      <span class="dim num"><Figure text="{whole(level.levelXp)} / {whole(level.xpToNext)} XP" widest={XP_WIDEST} /></span>
     </div>
     <div class="bar" role="presentation">
       <div class="fill xp" style:width="{share(level.levelXp, level.xpToNext)}%"></div>
@@ -47,7 +59,7 @@
       <li>
         <div class="row">
           <span class="name">{pool.icon} {pool.name}</span>
-          <span class="num" data-testid="pool-{pool.id}">{one(pool.value)} / {whole(pool.max)}</span>
+          <span class="num"><Figure text="{one(pool.value)} / {whole(pool.max)}" widest={POOL_WIDEST} testid="pool-{pool.id}" /></span>
         </div>
         <div class="bar" role="presentation">
           <div class="fill {pool.id}" style:width="{share(pool.value, pool.max)}%"></div>
@@ -74,11 +86,11 @@
       <li>
         <div class="row">
           <span class="name">{attr.icon} {attr.name}</span>
-          <span class="num" data-testid="attr-{attr.id}">{one(attr.value)}</span>
+          <span class="num"><Figure text={one(attr.value)} widest={ATTR_WIDEST} testid="attr-{attr.id}" /></span>
         </div>
         <div class="row dim">
           <span class="clip">{attr.rank}</span>
-          <span class="num">Trained {attr.level}</span>
+          <span class="num"><Figure text="Trained {attr.level}" widest={TRAINED_WIDEST} /></span>
         </div>
         <div class="bar thin" role="presentation">
           <div class="fill xp" style:width="{share(attr.xp, attr.xpNeeded)}%"></div>
@@ -116,6 +128,7 @@
   }
 
   .title {
+    flex: 1 1 auto;
     font-size: var(--text-lg);
   }
 
@@ -137,6 +150,7 @@
 
   .name,
   .clip {
+    flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
