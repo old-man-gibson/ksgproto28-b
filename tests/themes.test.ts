@@ -7,9 +7,26 @@
  * every surface the theme puts text on. The status colours (ok, warn, danger)
  * are held to 4.5:1 for Iron Threshold only: the older themes were not
  * written against that rule (light `--color-ok` on `--color-bg` is 3.8:1).
+ *
+ * UI port U9 adds gothic (the old build's default theme) and holds the two
+ * ported themes, gothic and Iron Threshold, to the full rule: every text
+ * token 4.5:1 on every surface, the colours of the painted stage on its
+ * ground, the colours content gives (grades, rarities, positions) after the
+ * old `ink()` remap. The rebuild's dark, light and parchment themes keep the
+ * checks above; the stricter ones measure them for information only
+ * (docs/UI.md, U9).
  */
 import { describe, expect, it } from 'vitest';
 import { listFiles, readText } from './helpers';
+import { contrast as contrastOf, deltaE00, remapInk } from './themeColor';
+import { DEFAULT_THEME, THEMES, themeFor, themeLabel } from '../src/ui/theme.svelte';
+import { ink, inkCss } from '../src/ui/ink';
+import { QUALITY_TIER_LIST } from '../src/systems/materials';
+import { RARITIES } from '../src/systems/monsters';
+import { POSITIONS } from '../src/systems/martial';
+import { PSI_AXIS_LIST } from '../src/systems/psionic';
+import { STATUS_LIST } from '../src/systems/statuses';
+import { TALENT_LAP_COLORS } from '../src/systems/skills/talent';
 
 // ---- parsing ----
 
@@ -105,6 +122,284 @@ describe('theme iron: status colours', () => {
     for (const surface of SURFACES) {
       expect(contrast(value('iron', token), value('iron', surface)), `${token} on ${surface}`).toBeGreaterThanOrEqual(MIN);
     }
+  });
+});
+
+// ---- the ported themes: gothic and Iron Threshold (UI port U9) ----
+
+/** Held to every check below. Dark, light and parchment: measured for information only. */
+const PORTED = ['gothic', 'iron'];
+
+/** Every surface a theme puts text on: the panels, the page, the raised cells, the chrome, the title bars. */
+const TEXT_SURFACES = [...SURFACES, '--title-fill'];
+
+/** Every colour the components read as text. */
+const TEXT_TOKENS = [
+  '--color-text',
+  '--color-text-dim',
+  '--color-accent',
+  '--color-ok',
+  '--color-warn',
+  '--color-danger',
+  '--color-xp-ink',
+  '--title-ink',
+  ...['hp', 'stamina', 'mana', 'spirit', 'focus', 'xp'].map((p) => `--pool-${p}-ink`),
+  ...LOG_TOKENS,
+];
+
+/** The stage's own ground (`.stage` in BattleStage.svelte): the art every stage colour is read on. */
+const STAGE_GROUND = '#0b0e12';
+
+/** Colours content gives, drawn through `ink()` (src/ui/ink.ts). */
+const FAMILIES: { id: string; colors: string[]; pairwise: boolean }[] = [
+  { id: 'grades', colors: QUALITY_TIER_LIST.map((t) => t.color), pairwise: true },
+  { id: 'rarities', colors: Object.values(RARITIES).map((r) => r.color), pairwise: true },
+  // A status is told apart by its icon and its name; several share a red (the old rule).
+  { id: 'statuses', colors: STATUS_LIST.map((s) => (s as { color?: string }).color).filter((c): c is string => !!c), pairwise: false },
+  { id: 'psionic axes', colors: PSI_AXIS_LIST.map((a) => a.color), pairwise: true },
+  // The old ANY_POSITION_COLOR with the positions.
+  { id: 'positions', colors: [...Object.values(POSITIONS).map((p) => p.color), '#6b7280'], pairwise: true },
+  { id: 'talent laps', colors: [...TALENT_LAP_COLORS], pairwise: true },
+].map((f) => ({ ...f, colors: [...new Set(f.colors.map((c) => c.toLowerCase()))] }));
+
+const numberOf = (theme: string, name: string) => Number(value(theme, name));
+
+function minPair(colors: string[]): { min: number; pair: string } {
+  let min = Infinity;
+  let pair = '';
+  for (let i = 0; i < colors.length; i++) {
+    for (let j = i + 1; j < colors.length; j++) {
+      const d = deltaE00(colors[i], colors[j]);
+      if (d < min) [min, pair] = [d, `${colors[i]} / ${colors[j]}`];
+    }
+  }
+  return { min, pair };
+}
+
+/** The old floor: a family keeps at least this share of its own smallest step after the remap. */
+const FAMILY_SHARE = 0.4;
+
+/**
+ * A family below the floor, by theme, with the measured value (it must match
+ * within 0.15) and the reason. Iron Threshold's raised surface (#4c3e24) is
+ * lighter than gothic's: 4.5:1 there takes `--ink-lmin` 0.62, which brings the
+ * two grey grades (Refuse, Poor) closer than the floor. Each grade also shows
+ * its letter and its name.
+ */
+const FAMILY_EXCEPTIONS: Record<string, { family: string; measured: number; reason: string }[]> = {
+  iron: [{ family: 'grades', measured: 9.06, reason: '4.5:1 on the raised surface; the badge letter and the name carry the grade' }],
+};
+
+describe.each(PORTED)('theme %s: every text colour on every surface', (theme) => {
+  const v = (name: string) => value(theme, name);
+
+  it.each(TEXT_TOKENS)('%s is at least 4.5:1 on every surface', (token) => {
+    const bad = TEXT_SURFACES.map((s) => [s, contrast(v(token), v(s))] as const).filter(([, k]) => k < MIN);
+    expect(bad.map(([s, k]) => `${token} on ${s}: ${k.toFixed(2)}`)).toEqual([]);
+  });
+
+  it('the stage colours are at least 4.5:1 on the stage ground; a burned mind, a fill, at least 3:1', () => {
+    const bad: string[] = [];
+    for (const token of ['--art-ink', '--stage-ink', '--stage-accent', '--stage-ok', '--stage-ok-text', '--stage-danger']) {
+      const k = contrast(v(token), STAGE_GROUND);
+      if (k < MIN) bad.push(`${token}: ${k.toFixed(2)}`);
+    }
+    const burn = contrast(v('--stage-manaburn'), STAGE_GROUND);
+    if (burn < 3) bad.push(`--stage-manaburn: ${burn.toFixed(2)}`);
+    expect(bad).toEqual([]);
+  });
+
+  it('the Arcane word tints edge a tile at 3:1 on the raised surface, and are five colours', () => {
+    const kinds = ['noun', 'verb', 'adverb', 'target', 'conjunction'].map((k) => `--kind-${k}`);
+    const bad = kinds.filter((k) => contrast(v(k), v('--color-surface-raised')) < 3).map((k) => `${k}: ${contrast(v(k), v('--color-surface-raised')).toFixed(2)}`);
+    expect(bad).toEqual([]);
+    expect(new Set(kinds.map((k) => v(k).toLowerCase())).size).toBe(5);
+  });
+
+  it('a moon disc: the rim at 3:1 on the grounds it is drawn on, the lit part at 3:1 on the dark part', () => {
+    for (const ground of ['--chrome-fill', '--frame-fill', '--color-surface', '--color-bg']) {
+      expect(contrast(v('--moon-rim'), v(ground)), `rim on ${ground}`).toBeGreaterThanOrEqual(3);
+    }
+    expect(contrast(v('--moon-lit'), v('--moon-dark'))).toBeGreaterThanOrEqual(3);
+  });
+
+  it('a district name on the map (its tint at 55% over the text, MapPlan .dname) is at least 4.5:1 on the map ground', () => {
+    const mixed = (a: string, b: string, share: number) =>
+      '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * share + parseInt(b.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('');
+    const bad: string[] = [];
+    for (const d of 'abcdefghi') {
+      const k = contrast(mixed(v(`--district-${d}`), v('--color-text'), 0.55), v('--map-ground'));
+      if (k < MIN) bad.push(`--district-${d}: ${k.toFixed(2)}`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('the pool fills are at least 3:1 on the bar track (--color-bg)', () => {
+    const fills = ['hp', 'stamina', 'mana', 'spirit', 'focus', 'xp', 'skill'].map((p) => `--pool-${p}`);
+    const bad = fills.filter((f) => contrast(v(f), v('--color-bg')) < 3).map((f) => `${f}: ${contrast(v(f), v('--color-bg')).toFixed(2)}`);
+    expect(bad).toEqual([]);
+  });
+
+  it('the remap bounds are numbers with lmin below lmax', () => {
+    for (const [lo, hi] of [['--ink-lmin', '--ink-lmax'], ['--sel-ink-lmin', '--sel-ink-lmax']]) {
+      const [a, b] = [numberOf(theme, lo), numberOf(theme, hi)];
+      expect(a >= 0 && b <= 1 && a < b, `${lo}=${a} ${hi}=${b}`).toBe(true);
+    }
+  });
+
+  it.each(FAMILIES.map((f) => f.id))('%s, inked, are at least 4.5:1 on every surface and on the pressed fill', (id) => {
+    const family = FAMILIES.find((f) => f.id === id)!;
+    const [lmin, lmax] = [numberOf(theme, '--ink-lmin'), numberOf(theme, '--ink-lmax')];
+    const [slmin, slmax] = [numberOf(theme, '--sel-ink-lmin'), numberOf(theme, '--sel-ink-lmax')];
+    const bad: string[] = [];
+    for (const c of family.colors) {
+      for (const s of TEXT_SURFACES) {
+        const k = contrastOf(remapInk(c, lmin, lmax), v(s));
+        if (k < MIN) bad.push(`${c} on ${s}: ${k.toFixed(2)}`);
+      }
+      const k = contrastOf(remapInk(c, slmin, slmax), v('--pressed-fill'));
+      if (k < MIN) bad.push(`${c} pressed: ${k.toFixed(2)}`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it.each(FAMILIES.filter((f) => f.pairwise).map((f) => f.id))('%s keep their spacing after the remap', (id) => {
+    const family = FAMILIES.find((f) => f.id === id)!;
+    const floor = minPair(family.colors).min * FAMILY_SHARE;
+    const [lmin, lmax] = [numberOf(theme, '--ink-lmin'), numberOf(theme, '--ink-lmax')];
+    const after = minPair(family.colors.map((c) => remapInk(c, lmin, lmax)));
+    const exception = FAMILY_EXCEPTIONS[theme]?.find((e) => e.family === id);
+    if (exception) {
+      expect(after.min, `${id}: ${after.pair}`).toBeLessThan(floor);
+      expect(Math.abs(after.min - exception.measured), `${id} measured ${after.min.toFixed(2)}`).toBeLessThanOrEqual(0.15);
+    } else {
+      expect(after.min, `${id}: ${after.pair}, floor ${floor.toFixed(2)}`).toBeGreaterThanOrEqual(floor);
+    }
+  });
+});
+
+describe('theme gothic: the old values', () => {
+  it('keeps the old gothic surfaces, text, accent, pools and remap bounds', () => {
+    const v = (name: string) => value('gothic', name).toLowerCase();
+    expect([v('--color-bg'), v('--color-surface'), v('--color-surface-raised'), v('--color-border')]).toEqual(['#110e0b', '#1a1511', '#241d16', '#4a3c2c']);
+    expect([v('--color-text'), v('--color-text-dim'), v('--color-accent'), v('--color-danger'), v('--color-warn')]).toEqual(['#ddd1b6', '#a69779', '#c9a45c', '#e8695b', '#e3b04b']);
+    expect(['hp', 'stamina', 'mana', 'spirit', 'focus', 'xp', 'skill'].map((p) => v(`--pool-${p}`))).toEqual(['#b0362c', '#7f9f4f', '#5279b0', '#8a66b8', '#c8762f', '#569f85', '#9c84c0']);
+    expect([numberOf('gothic', '--ink-lmin'), numberOf('gothic', '--sel-ink-lmin')]).toEqual([0.42, 0.48]);
+  });
+
+  it('the -ink tokens are the old remap of the fills (0.42 + 0.58 l)', () => {
+    for (const p of ['hp', 'stamina', 'mana', 'spirit', 'focus', 'xp']) {
+      const fill = value('gothic', `--pool-${p}`);
+      const expected = remapInk(fill, 0.42, 1);
+      expect(deltaE00(value('gothic', `--pool-${p}-ink`), expected), `--pool-${p}-ink`).toBeLessThan(1);
+    }
+  });
+});
+
+describe('the theme list', () => {
+  it('gothic is the theme of a browser with no stored pick; a stored pick wins (old lib/theme.ts)', () => {
+    expect(DEFAULT_THEME).toBe('gothic');
+    expect(themeFor(null)).toBe('gothic');
+    expect(themeFor('')).toBe('gothic');
+    expect(themeFor('registry')).toBe('gothic');
+    for (const name of THEMES) expect(themeFor(name)).toBe(name);
+  });
+
+  it('lists gothic first, then the four themes the rebuild had; names gothic and Iron Threshold', () => {
+    expect([...THEMES]).toEqual(['gothic', 'dark', 'light', 'parchment', 'iron']);
+    expect(THEMES.map(themeLabel)).toEqual(['Gothic', 'dark', 'light', 'parchment', 'Iron Threshold']);
+  });
+
+  it('every listed theme has its tokens and every block is a listed theme (dark is the base block)', () => {
+    expect([...THEME_NAMES].sort()).toEqual([...THEMES].sort());
+  });
+});
+
+describe('ink(): the old remap of colours content gives', () => {
+  it('writes the remap as relative colour syntax over the theme bounds', () => {
+    expect(inkCss('#e8b84b')).toBe('oklch(from #e8b84b calc(var(--ink-lmin) + l * (var(--ink-lmax) - var(--ink-lmin))) calc(c * var(--ink-lmax)) h)');
+  });
+
+  it('passes a token and a missing colour through; without relative colour syntax (a test in node) the colour as given', () => {
+    expect(ink('var(--color-border)')).toBe('var(--color-border)');
+    expect(ink(undefined)).toBeUndefined();
+    expect(ink(null)).toBeUndefined();
+    expect(ink('#4caf7d')).toBe('#4caf7d');
+  });
+
+  it('at the bounds 0 and 1 draws the colour as content gives it (the dark, light and parchment themes)', () => {
+    for (const c of FAMILIES.flatMap((f) => f.colors)) expect(remapInk(c, 0, 1), c).toBe(c);
+  });
+});
+
+describe('components: the U9 leftovers stay fixed', () => {
+  const svelte = listFiles('src').filter((f) => f.endsWith('.svelte'));
+  const styleOf = (file: string) => readText(file).match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
+
+  it('a colour content gives reaches a style or an SVG paint through ink() (the painted stage aside)', () => {
+    const bad: string[] = [];
+    for (const file of svelte.filter((f) => !f.endsWith('BattleStage.svelte'))) {
+      for (const m of readText(file).matchAll(/(style:[\w-]+|fill|stroke|stop-color)=\{([^}]*)\}/g)) {
+        if (/\.color\b|tierColour\(|rarityColor\(|ANY_(POSITION_)?COLOR/.test(m[2]) && !/\bink\(/.test(m[2])) bad.push(`${file}: ${m[0]}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('the helpers that hand a content colour to a style call ink()', () => {
+    const helpers: [string, RegExp][] = [
+      ['src/systems/martial/MartialPlanner.svelte', /const colorOf = [^\n]*ink\(/],
+      ['src/systems/combat/ActiveSkills.svelte', /const posColor = [^\n]*ink\(/],
+      ['src/systems/skills/SkillsPanel.svelte', /const posColor = [^\n]*ink\(/],
+      ['src/systems/skills/SkillsPanel.svelte', /function entryColor[^}]*ink\(/],
+      ['src/systems/combat/CombatStyle.svelte', /const forcedColor = [^\n]*ink\(/],
+      ['src/systems/cooking/KitchenPanel.svelte', /function tintOf[^}]*return ink\(QUALITY_TIERS/],
+      ['src/systems/runecarving/RunesPanel.svelte', /function tintOf[^}]*return ink\(QUALITY_TIERS/],
+      ['src/systems/cooking/GradeLedger.svelte', /const tierInk = [^\n]*ink\(/],
+    ];
+    for (const [file, pattern] of helpers) expect(readText(file), file).toMatch(pattern);
+  });
+
+  it('a pool colour read as text reads its -ink token', () => {
+    const bad: string[] = [];
+    for (const file of svelte) {
+      for (const m of readText(file).matchAll(/(?<![-\w])color:\s*var\(--pool-(hp|stamina|mana|spirit|focus|xp|skill)\)/g)) bad.push(`${file}: ${m[0]}`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('the stage, the raid track and the Arcane panel set no colour token on themselves', () => {
+    for (const file of ['src/systems/combat/BattleStage.svelte', 'src/systems/combat/RaidTrack.svelte']) {
+      expect(styleOf(file), file).not.toMatch(/--(stage|art)-[a-z-]+\s*:/);
+    }
+    expect(styleOf('src/systems/arcane/ArcanePanel.svelte')).not.toMatch(/--kind-[a-z]+\s*:/);
+    for (const token of ['--stage-accent', '--stage-ok', '--stage-ok-text', '--stage-danger', '--stage-manaburn', '--stage-ink', '--art-ink', '--art-halo', '--kind-adverb']) {
+      expect(token in ROOT_TOKENS, token).toBe(true);
+    }
+  });
+
+  it('the Chromosome board draws the old --xp marks in --color-xp, their text in --color-xp-ink', () => {
+    const css = styleOf('src/systems/mutagens/ChromosomePanel.svelte');
+    const rule = (selector: string) => css.slice(css.indexOf(`${selector} {`), css.indexOf('}', css.indexOf(`${selector} {`)));
+    expect(rule('.socket.picking circle')).toContain('stroke: var(--color-xp)');
+    expect(rule('.cap-trait')).toContain('border-color: var(--color-xp);');
+    expect(rule('.cap-trait')).toContain('color: var(--color-xp-ink)');
+    expect(rule('.split.capped')).toContain('color: var(--color-xp-ink)');
+    expect(rule('.centre-node')).toContain('color: var(--color-xp-ink)');
+    expect(rule('.grants')).toContain('color: var(--color-xp-ink)');
+  });
+
+  it('the heat track draws a window in its pool fill and its words in the -ink token (old --c, --c-ink)', () => {
+    const source = readText('src/systems/cooking/HeatTrack.svelte');
+    expect(source).toContain("before: 'var(--pool-focus-ink)'");
+    expect(source).toContain("after: 'var(--pool-hp-ink)'");
+    const css = styleOf('src/systems/cooking/HeatTrack.svelte');
+    expect(css).not.toMatch(/color:\s*var\(--c\)/);
+    expect(css.match(/color:\s*var\(--c-ink\)/g)?.length).toBe(2);
+  });
+
+  it('the moon disc draws its rim in --moon-rim', () => {
+    expect(readText('src/ui/components/MoonDisc.svelte')).toContain('stroke="var(--moon-rim)"');
   });
 });
 
