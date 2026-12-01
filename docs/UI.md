@@ -1472,6 +1472,195 @@ screenshots.
   both in an 18 x 16 box, the card foot 26 px either way, the ware window's
   price line the same.
 
+### U9d The last boxes that moved
+
+- Added 2026-12-01 after U9c. The boxes U9c's sampling found moving outside
+  its two figures, and the buff line no seed's fight had cast.
+- Old sources: `MapCard.svelte` 576 to 593 and 873 to 929 (the journey line
+  and its narrow rule), `JobStrip.svelte` 51, 52 and 187 to 202 (the rate
+  figures), `StationsRow.svelte` 45 to 49 and 122 to 152 (the return and its
+  button), `lib/navigation.ts` 448 (`stayLabel`), `lib/BattleStage.svelte`
+  246 to 252, 317 and 448 to 456 (the foe's size), `panels/CombatPanel.svelte`
+  1141 to 1147 and 2011 to 2014 (the buff line).
+- Rebuild: `atlas/MapCard.svelte`, `src/ui/RateChip.svelte`,
+  `stations/StationsRow.svelte`, `combat/BattleStage.svelte`,
+  `combat/ActiveSkills.svelte`, `src/ui/components/Figure.svelte` (`align`),
+  `tests/reservedBoxes.test.ts`.
+- The comparison. Each line: the old build, the rebuild before U9d, the mark.
+  1. The map's journey line. Old, at desktop width: a wrapping flex row;
+     "🥾 En route to X — 12s", "then N more legs to Y" and Cancel journey
+     each as wide as its text, so Cancel moved with the leg's place and the
+     time's digits. The old narrow tab (`@container tab (max-width: 559px)`)
+     held the line: two rows cut with an ellipsis, Cancel in a column of its
+     own beside both. Before: the desktop row on one line of 1.75 rem; over
+     three walks between the Hamlet Gates and the West Peak, Cancel's left
+     edge ranged over 59 px (gothic, 693 to 752), 57 (Iron Threshold) and 60
+     (dark, light, parchment). Ported: the old narrow rule's columns on one
+     line: the leg under way in the first half, the rest of the journey in
+     the second, Cancel journey in a third column. Cancel keeps its column in
+     every state: laid out, hidden and disabled while no legs remain to
+     cancel (this port's own sampling found the halves growing from 296 to
+     343 px on the last leg without it). Each text ends in an ellipsis past
+     its half. At 1,440 px the halves are 296 px (gothic), 282 (Iron
+     Threshold) and 292 (dark, light, parchment); the widest "🥾 En route to
+     <place>: 8m 88s" over every place in content measures 252, 269 and
+     285 px, the widest "then 88 more legs to <place>" 234, 255 and 272 px,
+     so nothing in content is cut with a leg under 10 minutes.
+  2. The status row's rate chip. Old: each figure an inline block of
+     `min-width: 5ch`, right-aligned, on the comment "fmt() writes at most 5
+     characters". fmt writes six at a rounding edge ("10.00K" from 9,995,
+     "100.0K" from 99,950), so the gold figure grew and "gold/min ·" and the
+     kills figure after it moved. Before: the same rule (U2); U9c saw it once
+     in dark (8 px). Ported: each figure a `Figure` whose sizers are "88.88"
+     with each suffix fmt writes under 1e15 (K, M, B, T), right-aligned,
+     tabular. The slot is 40 px (gothic, "88.88M"), 34 (Iron Threshold) and
+     46 (dark, light, parchment); "10.00K" measures 37, 31 and 46. A test
+     holds every rate under 1e15 to the sizers.
+  3. The Stations row's return button. Old: "Stay here" standing, "Stop at
+     <place>" walking (old `stayLabel`), a button as wide as its label after
+     the 34 em line, so the button and what follows it moved with the label.
+     Before: the same (U2); in the knockout cycle at the Hamlet Gates the
+     button went from 63 to 148 px (gothic; 69 to 156 Iron Threshold, 71 to
+     164 the others) and the box after it from x 936 to 1021 (85 to 93 px by
+     theme). Ported: the label in one grid cell with every label it can show
+     as a hidden sizer ("Stay here", "Stop at" each of the 200 places in
+     content, "Stop at Unknown place"), centred: the button is 187 px
+     (gothic), 200 (Iron Threshold) and 211 (dark, light, parchment) in every
+     state. The return's line keeps 441, 408 and 423 px; every common form
+     fits ("At The Quartermaster’s Cage: the return ends at the first win."
+     305, 328 and 348 px); the longest forms ("Hunting X for N wins or …,
+     then Y") end in an ellipsis, as they did at the old 34 em.
+  4. The battle stage's foe. Old: the whole foe scaled by its slot and by
+     the monster's size class (`--s: at.s * sizeOf(m)`: 0.85 small and tiny,
+     1.15 large, 1.3 huge and gargantuan; 16, 39 and 8 of the 131 monsters in
+     content), its name, level, three bars, condition chips and picture
+     together; the aura and the rarity ring came and went with the monster.
+     Before: the same. Measured against the stage over the Hamlet Gates and
+     floor 6 fights, the front slot drew the name and bars at three sizes and
+     places (the HP bar at y 100, 120.5 and 141 px and 152, 132 and 112 px
+     wide for the Slime Regent at 1.15, a legionary at 1 and a witch doctor
+     at 0.85), the second slot at two, in every theme. The boxes U9c's
+     sampler counted as moved in the foe body were the aura taking the
+     sprite's place in the order of the body's parts. Not only the picture
+     changed, so the box is held: the actor is scaled by its slot only
+     (`--s`); the picture (`.pic`: aura, sprite, ring, shadow) by the size
+     class from its floor (`--size`), in a body that keeps the room of the
+     largest class (1.3 x 104 px); the aura and the ring stay in the
+     picture's markup, drawn or not.
+  5. The Active Skills buff line. Old: drawn only while a buff ran (the line
+     came and went), each buff "▲ name (12s)" as wide as its text, so a
+     countdown losing a digit moved the buffs after it. Before: one line
+     always there (U4), the same buffs. Sampled here for the first time: a
+     seed with Sidestep learned (on a hit, 3 s) and the Rite of the Aegis
+     prepared (self, 30 s), both cast by the game's own rules, moved nothing
+     while the counts kept their digits ("(30s)" to "(13s)" before the fight
+     ended, "(3s)" to "(0s)"); with two more buffs seeded into the open
+     fight (a Ward of 80 s and a Mend of 25 s; state only, counted down by
+     the game), 9 moves per theme: "▲ Ward (1m 10s)" to "(1m 9s)" took the box
+     from 89 to 82 px in gothic (93 to 86 Iron Threshold, 98 to 91 the
+     others) and moved every buff after it. Ported: each countdown in a
+     `Figure` as wide as "(88m 88s)", at the slot's start (`align="start"`),
+     tabular figures: 50 px (gothic), 56 (the others); the line keeps two
+     rows, so the buffs one row held before still show.
+- Differences kept, for the user to confirm:
+  - The journey line: the rest of the journey starts at the line's half,
+    not after the leg's text ("🥾 En route to The Old Path: 2s" ends at about
+    165 px of gothic's 296 px half); Cancel journey stands at the line's end.
+  - The rate chip: each figure's slot is as wide as "88.88" and its widest
+    suffix letter; the words after it stand a few px further right than at
+    the old 5 ch.
+  - The Stations row: the return's button is as wide as its widest label
+    (187 to 211 px) with "Stay here" centred in it; while a return is in
+    flight the stations after it start past the row's visible width (before,
+    about 100 px of them showed; the row scrolls sideways).
+  - The battle stage: every foe's name and bars stand 31.2 px times the
+    slot's scale higher above its floor (the room of a huge monster's
+    picture), so over a monster of size 1 there is room between the bars and
+    the picture; the bars of a large or huge monster are drawn at the slot's
+    size (the old drew them 1.15 or 1.3 times as large).
+  - The buff line: each buff keeps room for "(88m 88s)" after its count; the
+    line is two rows tall (18 px more under the cards; at 1,440 px the
+    stance column beside it is taller with the seeds' two to four cards, so
+    the panel keeps its height).
+- Not held, named:
+  - A buff that ends or starts moves the buffs after it in the line (the
+    list changes, as a condition's rows in U9b).
+  - A countdown of 100 minutes or more widens its slot: a technique buff at
+    mastery rung 15 (10^15 uses) with the Lasting fork, or an arcane Ward
+    with stacked clock adverbs and hits.
+  - Found by this port's sampling, for the user to place (all on the
+    Location panel, all from a change of place, none per tick or per fight):
+    the Activities row wraps to a second line at a place with more
+    activities, and while walking with "On arrival at X:" and the end's
+    activities (44 to 96 px in gothic), so the Ascent panel and everything
+    below it move 52 px in a knockout cycle (carried to the Mountain Base,
+    the walk back to the Hamlet Gates); a station's Go button carries the
+    leg time from where the player stands ("8.6 s" or "10 s"), so its width
+    changes by 3 px and the stations after it shift; the panel's own box
+    changes height with the place's sections (the Workbenches are not drawn
+    while walking). The Stations row's first element after the return is the
+    caption "Stations" standing and the note "Stations open on arrival."
+    walking: two elements at one place (x 1059 both), which the sampler
+    counts as one box by its position in the row.
+- Measurement: as U9c (a box counts as moved when its offsets and its
+  sub-pixel rect both change), plus a foe's parts by their client rect
+  against the stage's own box (a transform moves no offset sum; the panel
+  scrolls), frames of the arrival animation apart; each named box against
+  its first sample in a theme, with the range of its left edge and width; a
+  buff by name between consecutive samples with the same list.
+- The browser check (Edge headless, its own profile, 1,440 x 900), all five
+  themes: the dev server (5602, `--strictPort`), the build without
+  `src/assets/licensed/` (5603, `vite preview --strictPort` of a worktree of
+  the branch, no font or image in its `dist`), and main for the before
+  (5604, a worktree of `edbf88f` with the art copied in). Box sampling every
+  200 ms over U9b's six screens on its two seeds, U9c's runs (floor 17's
+  hunt, walks across four of its spots with the hunt started at each, floor
+  6's forced fight, a knockout from 3 HP and the next hunt) and U9d's: a
+  load and a fight that casts buffs (45 s, the first rate after the load),
+  two walks of several legs with the Location panel in view, a knockout at
+  the Hamlet Gates from 3 HP through the recovery, the walk back, the next
+  fight and the next knockout (up to 120 s), floor 6's arrivals. 34 windows
+  and 1,648 to 1,687 samples of 824 to 840 boxes per theme with the art,
+  1,686 to 1,729 of 806 to 821 without. Per theme and build: the leg under
+  way, the rest of the journey and Cancel journey 190 to 247 samples (45 to
+  47 texts of the leg, 13 of the rest), 0 moves, one left edge and one width
+  each; the stay button 227 to 252 samples ("Stay here", "Stop at The Hamlet
+  Gates"), 0 moves, one width; the rate figures 1,648 to 1,729 samples (146
+  to 155 texts, 7 first rates after a load), 0 moves (no rate at a
+  six-character edge came up; "10.00K" is no wider than the slot, measured
+  above); the foe slots, 23 to 28 monsters through the front slot and 7 to
+  14 through the others, one drawn box per part (name, HP bar, action bar,
+  last action) in every slot, 27 to 35 picture sizes in the front slot; the
+  buff line 85 to 100 pairs of samples with the same list (10 or 11 list
+  changes), 0 moves. With two longer buffs seeded into the open fight: 0
+  moves per theme on both builds (78 to 85 pairs, through "(1m 10s)" to
+  "(1m 9s)", "(10s)" to "(9s)" and "(1m 0s)" to "(60s)" to "(59s)"),
+  against 9 per theme on main. Moved: 346 to 358 boxes per theme with the
+  art, 33 to 361 without, all on the Location panel at a change of place
+  (the list under "Not held, named"): the knockout windows (170 to 182;
+  main 172 to 184, the two fewer the held stay button and the box after it;
+  most are the Ascent panel's parts moving with the Activities row; in Iron
+  Threshold without the art the row did not wrap, 6 and 18) and the walks
+  (3: the panel's box height, the Stations row's first element); U9b's
+  screens and U9c's runs moved the same 3 boxes in 4 of their windows over
+  the ten theme and build runs, and nothing else. The totals are above
+  U9c's (18 to 30 per theme) because U9d samples the Location panel through
+  a knockout cycle. Offset-only differences: the hunt label's 1 px of U9c
+  (a disabled button's filter). A Brood Queen (1.3) staged in the open fight
+  by a seed patch: its bars at the slot's size and place (the HP bar at y 89
+  of the stage against 79 on main, 132 px wide against 172), the picture's
+  top at the last-action line's foot; the second slot's name, drawn under
+  the queen's bars on main, is clear. Hit-tests: elementFromPoint at the
+  centre and four inset corners of each control U9d changed: Cancel journey
+  (three rounds in a walk), the stay button (both labels), the rate chip's
+  card trigger (three rounds), each foe's card trigger (three rounds).
+  Cancel journey, the stay button and the rate chip 0 covered in every theme
+  on both builds. The foe triggers: the second slot's lower corners lie
+  under the front foe's picture at 1 to 5 points per theme (16 with the art
+  over five themes, 6 without), the same points on main (15): the
+  formation's overlap, which U9d does not change (the picture is drawn
+  where the old drew it).
+
 ### U10 Phone, tablet and Android
 
 - Held by D3: confirm with the user before it starts.
@@ -1539,6 +1728,11 @@ screenshots.
 - Left from U9, also in U10: gothic at phone width. It has no phone rule
   (Iron Threshold restores the tap size and the text sizes under 640 px);
   the base tap size (2.75rem) applies. Checked at 1,440 px only (D3).
+- Left from U9d, also in U10: a foe's actor is 31.2 px times its slot's
+  scale taller than before (the room of a huge monster's picture): at the
+  old 250 px phone stage, the back rank's bars against the top line. The
+  journey line's halves, the stay button (as wide as its widest label, 187
+  to 211 px at 1,440) and the buff line's two rows at phone width.
 - Left from U6, U0 and U7c, also in U10: the overlay stack of U7c
   (`src/ui/overlays.ts`) is the one the phone's back button closes (old
   `lib/androidBack.ts`). Not on it: the Wuxin panel's pick and drag and
@@ -1624,3 +1818,4 @@ panel and evolution pick; Knockout dialog (shorter, same role).
 | 2026-12-01 | U9 | `ui-u9` | Themes: gothic beside Iron Threshold (D4) and the six theme leftovers of U0, U4, U6, U7, U7b and U8b, compared line by line in section 2, U9 (19 lines). Gothic (`b8a744c`): the old `src/themes/gothic.css` under the rebuild's token names in `src/ui/tokens.css` (the surfaces, text, accent, status, pool, log and map colours; the pool fills' text forms, the old remap at 0.42; Cinzel and EB Garamond at 16.5 px with lining tabular figures through `font-feature-settings`); `src/ui/theme.svelte.ts`: gothic first and the theme of a browser with no stored pick, the boot storing nothing and a stored pick winning (the old `lib/theme.ts`; `themeFor`); `src/ui/art.ts` registers the ten old `@fontsource` files (Cinzel 400 and 500, EB Garamond 400, 400 italic and 600, latin and latin-ext) from `src/assets/licensed/gothic/`, git-ignored, when gothic is on, as Iron Threshold's fonts; without them Georgia and the serif. The shapes as tokens the components read (`91f82ad`): `--frame-inset` (the double frame), `--pressed-mark` (the bar under a selected button: the shared Button and the shell's pressed controls), `--display-weight` (Cinzel's 500 on the display-font titles), `--radius-pill` and `--radius-round` (square chips and pills; the stage's shadow, ring and aura and the dots keep their literal radius). The leftovers (`b10d162`): the moon rim (`--moon-rim`, Iron Threshold `#9babb2`, 4.92:1 on the chrome; it was 1.67:1, the dark part 1.30:1); the stage and the raid track read `--stage-*` and `--art-*` from the tokens (the old aliases in gothic, swatches in Iron Threshold) instead of setting the old base values on themselves; the Arcane tints `--kind-*` (Iron Threshold's verb was the noun's colour); the old `ink()` (`src/ui/ink.ts`) at every old site: positions, grades, rarities, the provision window, the talent and endowment bars, the psionic axes, a forcing condition (bounds 0.42 and 0.48 gothic, 0.62 and 0 to 0.42 on the pressed fill Iron Threshold, 0 and 1 the base: the colour as given); the heat track's words in the pool `-ink` tokens; the Chromosome board's old `--xp` marks (`--color-xp`, `--color-xp-ink`); a skill's XP bar in `--pool-skill`; "any position" in the old `#6b7280` (Active Skills and the entry config window drew `#8a8f98`). The Menu's theme row (`73eaa55`): the old line and the select in the Menu window after Reset; the footer has no select (`tests/systemMenu.test.ts`). Tests (`1c1464b`): `tests/themes.test.ts` (233; 111 on main): every text token of gothic and Iron Threshold at 4.5:1 on every surface, the stage, the moon rim, the tints, the district names, the fills on the track, the colours content gives after the remap with the old spacing floor (Iron Threshold's grades pinned at 9.06 ΔE00, Refuse and Poor; Poor and Common 9.27), the theme list and default, lints for the leftovers (each shown to fail with its leftover put back); `tests/themeColor.ts` (the old colour maths); `tests/gothicArt.test.ts` (7). Box sampling found the Combat panel's hunt row (U4) wrapping with the hunt button, so the panel under it moved 43 px (Iron Threshold) or 52 px (gothic) at each arrival and departure; the button has its own line (`f76eb93`, a test in `tests/combatPanelDev.test.ts`). The browser check found two Iron Threshold texts under 4.5:1, fixed in its tokens: a district name in the raised surface's tint (3.99:1; `--district-h` `#ab947a`, 7.27:1) and the hunt's "running" mark at 0.8 on the pressed fill (4.41:1; `--pressed-ink` `#2e222f`, 5.55:1). No `.ts` file under `src/systems/` or `src/kernel/` changed (only `.svelte` panels and `src/ui/`): view cost and speed not run. `tests/outcomeDigests.ts` unchanged. `npm run verify` (`VITEST_MAX_FORKS=4`) passed: svelte-check 0 errors and 0 warnings in 1,048 files, unit 4,577 passed (179 files, 1 skipped, 4 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14 (the three outcome digests as recorded), the build. Browser: Edge headless, its own profile (`cookies` 1 pre-written; started with background networking, component updates and sync off: without them Edge here set the profile's cookie default to block about 10 s after start and refused `localStorage` to every later document), 1,440 x 900, the dev server (5602, `--strictPort`) and the build without `src/assets/licensed/` (5603, `vite preview --strictPort` of a worktree of `1c1464b`, no font file in its `dist`). Every panel of eight seeds (John's floors 6 and 17, the Alembic, the Kitchen, the culture bench, the Rune Table, the spellcrafting table, a teacher) in each theme, 170 panel views: 44,083 text elements per theme, contrast from the computed colours over the backgrounds under each (emoji, text over art and disabled controls apart); the hit-test of every control in view at each scroll step (15,090 gothic, 15,500 Iron Threshold). Under 4.5:1 then: gothic 30, Iron Threshold 59: the old build's opacity dims (condition stacks 0.75, a psionic quantity at zero 0.42, a sealed rung 0.7, a hidden skill row 0.65, a Chromosome route's hops 0.5 and its base label 0.75, the Arcane tier numeral 0.75), the rest select's "until" while off, and in Iron Threshold the two fixed above; covered controls 11 per theme, every one a row inside a closed fold (laid out on request, not drawn; the harness then skipped them). After the fixes, floors 6 and 17 (42 views per theme): gothic 4, Iron Threshold 23 under, all of those kinds; 0 covered. Box sampling every 200 ms on six screens over a hunt with a knockout, the walk home and back and fights, both themes, floors 6 and 17: 712 samples, 15,034 boxes; before the hunt row fix 693 moved, after it 33, each a box whose own content changed (the Character panel's right-aligned figures, the Active Skills cooldowns, the hunt button's name at another place, the stage's place label and the line beside it on a walk, a foe slot while one foe leaves and the next arrives), nothing laid out under them. The switch through the Menu: 13 checks, 0 failed (no stored pick: gothic, nothing stored at boot, Garamond at 16.5 px; the row and the line; each of the five themes applied and stored; the stored pick wins after a reload; the gothic faces registered and loaded; Escape closes the window). The build without the art: gothic by default, no face registered, the fallback stacks, Iron Threshold without its frame and fonts, every panel of floor 17 in both themes, no page error. The forge opens in gothic (it shares the pick), its text at 4.5:1. Follow-up (2026-12-01), the user kept the dark, light and parchment themes (`5e3f702` and the commits after it): each now meets every check gothic and Iron Threshold meet and carries the leftovers' fixes (the changes, theme by theme, in section 2, U9: dark's danger, remap 0.48, focus, XP marks, Arcane tints and moon rim; light's ok and warn, remap 0 to 0.55, focus, XP marks, tints, districts d and h, moon rim; parchment's warn, remap 0 to 0.5, the same); `tests/themes.test.ts` holds all five themes to every check (361 cases). The browser check of the three: every panel of the eight seeds, 170 views each (43,959, 43,968 and 43,959 text elements; 15,076, 15,092 and 15,075 controls in view, 0 covered); under 4.5:1 only the kinds found in gothic and Iron Threshold (the old build's opacity dims, the inactive "until" label) and, in light and parchment, the raid track's label on the Location panel (3.50 and 3.83:1: the art halo's 55 % over a light panel is mid-grey), fixed with `--art-veil` 85 % in the two and checked again on floor 6 (not listed after). Box sampling in each of the three over floors 6 and 17: 353, 352 and 352 samples of 7,498 boxes, 14 changed in each, the same kinds as above (own content), nothing under them. The switch through all five in the Menu: 14 checks, 0 failed. `npm run verify` (`VITEST_MAX_FORKS=4`) on `56d4038` passed: svelte-check 0 errors and 0 warnings in 1,048 files, unit 4,705 passed (179 files, 1 skipped, 4 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14 (the three outcome digests as recorded), the build. Not checked: phone width (D3), the old build side by side, the old colour-vision check between the bars (not ported). |
 | 2026-12-01 | U9b | `ui-u9b` | Shared cues and two moving boxes, compared line by line in section 2, U9b (6 lines). The cues (`43ba23a`): `--ring`, `--ring-w`, `--ring-offset`, `--ring-inset`, `--ring-reach`, `--edge` and `--text-off` in all five themes (values and contrast in U9b line 4); the focus ring on every control of the 65 components that draw one (115 ring rules: 70 outside, 45 inside, 39 of them on the 46 boxes that scroll, which Chromium makes tab stops when they hold no control); the map pins, the Chromosome sockets and connections and the royale field draw it in `--ring` (they drew the accent); the disabled look in 34 rules (was opacity 0.4 to 0.6 in 30); `--edge` in 91 declarations (was `--color-border`); one-line strips paint the ring past their clip (`overflow-clip-margin`), scroll boxes keep its reach (`scroll-padding`), the Stations row scrolls a control into view on keyboard focus. The boxes (`56ab547`): `src/ui/components/Figure.svelte` (the old hidden sizer) for the Character panel's level XP, pools, attributes and training, the fused value and a condition's time and stacks; the stage's top line on fixed grid columns. The colour-vision check between bars listed under U11. Tests: `tests/themes.test.ts` (395; 361 on main): the ring, `--edge` and `--text-off` per theme (greyscaled too), lints over every component (each control and each box that scrolls is ringed, every focus outline is the ring, the disabled look, no opacity dims, the edges; exceptions listed with reasons), each lint shown to fail with its leftover put back; `tests/cueLint.ts`; `tests/reservedBoxes.test.ts` (8); `tests/tutorialScreen.test.ts` reads the Button's 1 px edge in `--edge`. No `.ts` file under `src/systems/` or `src/kernel/` changed (`.svelte` panels, `src/ui/`): view cost and speed not run. `tests/outcomeDigests.ts` unchanged. `npm run verify` (`VITEST_MAX_FORKS=4`) on the final tree passed: svelte-check 0 errors and 0 warnings in 1,051 files, unit 4,747 passed (180 files, 1 skipped, 4 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14 (the three outcome digests as recorded), the build; `43ba23a` alone in a worktree without `src/assets/licensed/`: svelte-check clean, unit 4,732 passed and 4 failed in `tests/shopWares.test.ts` (the gold icon falls back to the emoji text without the art; main `da7b7d5` fails the same 4 there). Browser: Edge headless, its own profile, 1,440 x 900, the dev server (5602, `--strictPort`) and the build without `src/assets/licensed/` (5603, `vite preview --strictPort` of a worktree of `56ab547`, no font or image in its `dist`). The cue check, every panel of the eight seeds in each theme (170 views): Tab through each panel's controls and the shell's, 1,444 to 1,448 focused per theme, every one focus-visible and ringed (1,268 to 1,272 outlines in `--ring`, 176 drawn rings), 0 cut after the fixes (before them 15 to 24 cut per theme and 6 scroll boxes with the browser's ring, each fixed and checked again); 179 disabled controls per theme in the look, their ink at worst 4.59 gothic, 5.10 Iron Threshold, 4.50 dark, 4.54 light, 4.53 parchment, the same greyscaled; about 13,240 control edges per theme, those in `--edge` at worst 4.41, 4.38, 3.50, 3.01 and 3.01, the others the listed rule-colour lines, tints, the accent and the ok colour. Hit-tests and text contrast (U9's audit): 15,066 to 15,436 controls in view per theme, 0 covered; under 4.5:1 only U9's kept dims (gothic 30, Iron Threshold 49, dark 22, light 32, parchment 32) and the psionic wheel's locked axis labels (the old 0.45). Box sampling every 200 ms on six screens over floors 17 and 6 (fights, knockouts, the walks home and back): about 409 samples of about 7,650 boxes per theme, 5 moved in each, all U9's known own-content changes (the hunt button's name, the Active Skills cooldowns); named: the pool figures (HP 107 to 111 text changes), XP, the attributes and their training, a condition's time and stacks, 0 moves; the stage's place slot 0 moves over 3 to 5 place changes, the forced chip and raid slot 0; a condition's rows shift inside the list's box when a condition above them comes or goes. A forced walk run: 1 walk (the map card refuses a walk mid-fight). The switch through the Menu: 13 checks, 0 failed. The build on 5603 (floor 17, 21 panels, each theme): no licensed face registered, 0 covered, 192 controls focused and ringed, 0 cut. Not checked: phone width (D3), the forge page (dev only), the old build side by side. |
 | 2026-12-01 | U9c | `ui-u9c` | Tests without the art and the last two moving figures of U9b's sampling, compared line by line in section 2, U9c (4 lines). The art (`5e8807a`): `tests/shopWares.test.ts` failed 4 tests in any checkout without `src/assets/licensed/`: its text reader dropped the coin's `<img>` with its `alt` and kept the emoji fallback as text, and expected the price with no coin. The code was right (the old `GlyphText` fallback); the test reads an image as its `alt` now, the price lines expect "<price> 🪙" in both checkouts, and a new assertion holds the coin's glyph box in either form. Main `386b165` without the folder failed only those 4, the whole chain run with and without the Facet core. The boxes (`4cd7437`): the hunt button's label is one grid cell with every hunt in content and " · running" as hidden sizers (78), so the button keeps one width at every spot, running or not (240 px gothic, 256 Iron Threshold, 261 dark, light and parchment; the widest is "⚔️ Fight Through the Tunnels · running", not the longest by characters); the Active Skills slot is a `Figure` with sizers fixed for the card's kind (a technique: every status text from content and "⟳ 8m 88s"; a working and the body's tool: "off" and the clock; an ability's action: "off", "not ready", "ready"), with the old `.line2` rules back (the slot never shrinks, tabular figures, the cost gives way with an ellipsis and fills the line up to the slot). Tests: `tests/reservedBoxes.test.ts` (16; 8 on main): the hunt sizers from content and their place at two spots, running or not; every status a technique can read at every rung fits; every count under 10 min fits the clock's sizer and every cooldown in content is under 10 min; a fight of 400 ticks keeps each card's sizers; the CSS; with the clock's sizer narrowed, the running mark left out of the hunt sizers and technique cards given the clock's sizers, 4 of the new cases fail. No `.ts` file under `src/systems/` or `src/kernel/` changed (two `.svelte` panels and tests): view cost and speed not run. `tests/outcomeDigests.ts` unchanged. `npm run verify` (`VITEST_MAX_FORKS=4`): the main checkout on the final tree passed: svelte-check 0 errors and 0 warnings in 1,051 files, unit 4,755 passed (180 files, 1 skipped, 4 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14 (the three outcome digests as recorded), the build; a worktree of `4cd7437` without `src/assets/licensed/` and without the Facet core, as CI: svelte-check clean, unit 4,583 passed (178 files, 3 skipped, 108 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14, the build; the same worktree with the Facet core: unit 4,752 passed, 7 skipped. Browser: Edge headless, its own profile, 1,440 x 900, the dev server (5602, `--strictPort`) and the build without the folder (5603, `vite preview --strictPort` of the worktree); a box counts as moved when its offsets and its sub-pixel rect both change (a disabled button's filter shifts the offsets of what it holds by 1 px; section 2, U9c). Box sampling over floor 17's hunt and walks across four of its spots, floor 6's forced fight and a knockout, all five themes, both builds: the hunt button 0 moves (373 to 418 samples per theme, 8 or 9 names), each Active Skills slot 0 moves (about 600 samples, 12 or 13 texts), the cost boxes 0; 16 to 30 moved boxes per theme, all outside the two figures (the map's journey line, the stage's foe body; once the rate chip, once the Stations row). U9b's six screens: 2 moved per theme (4 in dark), U9b's run 5. Hit-tests of the hunt row and the Active Skills cards: 0 covered, both builds. The shop: the coin the picture with `alt` 🪙 with the art and the emoji without, an 18 x 16 box both ways, in all 15 places on the page and in the ware window. Not checked: phone width (D3; the hunt button is 240 to 261 px wide), the forge page, the old build side by side, a buff on the Active Skills buff line (no seed's fight cast one). |
+| 2026-12-01 | U9d | `ui-u9d` | The last boxes U9c's sampling found moving, and the buff line, compared line by line in section 2, U9d (5 lines). The holds (`06f7b4b`, `80c956d`, `3adde13`, `027be73`): the map's journey line on fixed columns (the leg under way, the rest of the journey, Cancel journey in a column it keeps in every state, hidden and disabled with no legs to cancel; on main Cancel's left edge ranged over 57 to 60 px per theme); the rate chip's figures in `Figure` slots as wide as "88.88" with each suffix fmt writes under 1e15 (fmt writes six characters at a rounding edge, one more than the old 5 ch); the Stations row's return button with every label it can show as hidden sizers ("Stay here", "Stop at" each of the 200 places and an unknown one; 187 to 211 px wide); the battle stage's foe scaled by its slot only and its picture alone by the size class, in a body that keeps the room of the largest (1.3 x 104 px), so the name and bars keep one size and place per slot (on main the front slot drew them at three); each buff countdown in a start-aligned `Figure` as wide as "(88m 88s)" on a line of two rows (`Figure` gains `align`). Tests (`871091a`, `80c956d`): `tests/reservedBoxes.test.ts` 31 (16 on main), each new case shown to fail with its hold taken back. No `.ts` file under `src/systems/` or `src/kernel/` changed (six `.svelte` files: four panels, two `src/ui/` components; the test): view cost and speed not run. `tests/outcomeDigests.ts` unchanged. `npm run verify` (`VITEST_MAX_FORKS=4`) at `80c956d`: the main checkout passed: svelte-check 0 errors and 0 warnings in 1,051 files, unit 4,770 passed (180 files, 1 skipped, 4 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14 (the three outcome digests as recorded), the build; a worktree without `src/assets/licensed/` and without the Facet core, as CI: svelte-check clean, unit 4,598 passed (178 files, 3 skipped, 108 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14, the build. Browser: Edge headless, its own profile, 1,440 x 900, all five themes, the dev server (5602, `--strictPort`), the build without the art (5603, `vite preview --strictPort` of a worktree) and main as the before (5604): box sampling every 200 ms over U9b's six screens, U9c's runs and U9d's (a fight that casts buffs, walks with the Location panel in view, a knockout cycle with the Stations row's return, floor 6's arrivals; 1,648 to 1,729 samples per theme and build): the journey line's parts, Cancel journey, the stay button and the rate figures 0 moves at one left edge and width; each foe slot one drawn box per part over 23 to 28 monsters in the front slot; the buffs 0 moves (9 per theme on main with seeded longer buffs). Still moving, all on the Location panel at a change of place, the same on main: the Activities row (a second line at a place with more activities or while walking; the Ascent panel and what follows move 52 px), a station's Go button (the leg time from where the player stands), the panel's box height; 346 to 358 moved boxes per theme with the art, 33 to 361 without, most of them the Ascent panel's parts; U9b's screens and U9c's runs otherwise 0. Hit-tests of Cancel journey, the stay button and the rate chip's and each foe's card trigger: 0 covered but the second foe's lower corners under the front foe's picture, the same points on main. Not checked: phone width (D3; the 250 px phone stage against the taller foe is U10's), the forge page, the old build side by side, a rate at a six-character edge in play, a buff count of 100 minutes or more, a huge monster in a sampled fight (staged once by a seed patch). |
