@@ -48,6 +48,17 @@
   export const CLOCK_WHEN: readonly string[] = ['off', CLOCK_WIDEST];
   /** An ability's action: switched off, not ready, ready. */
   export const ACTION_WHEN: readonly string[] = ['off', NOT_READY, 'ready'];
+
+  /**
+   * A buff's countdown at its widest, digits as 8s: every count under 100
+   * minutes. Content's buffs last 3 s (Sidestep, Deflecting Moon) and 30 s
+   * (the Aegis, Perfect Lunge); a technique's grows twofold per mastery rung
+   * past the ladder (rung 5 at 100,000 uses) and by 1.6 with the Lasting fork,
+   * an arcane Ward with its clock adverbs and hits. The countdown sits at the
+   * start of a slot this wide, so a digit lost moves no buff after it (UI port
+   * U9d). Not the buff's own length: the view publishes the ticks left only.
+   */
+  export const BUFF_WIDEST: readonly string[] = ['(88m 88s)'];
 </script>
 
 <script lang="ts">
@@ -399,9 +410,12 @@
 
   {#if configId}<EntryConfig id={configId} onclose={() => (configId = null)} />{/if}
 
-  <!-- Buffs on you in this fight. One line, always there. -->
+  <!-- Buffs on you in this fight. Two lines, always there: each buff keeps room for its countdown at its widest
+       (BUFF_WIDEST), so the second line holds what the first had room for before (UI port U9d). -->
   <p class="small buffs" data-testid="fight-buffs">
-    {#each fight.buffs as buff, i (i)}<span class="buff">▲ {buff.name} ({ticksText(buff.ticksLeft)})</span>{/each}
+    {#each fight.buffs as buff, i (i)}<span class="buff" data-name={buff.name}
+        >▲ {buff.name} <Figure text="({ticksText(buff.ticksLeft)})" widest={BUFF_WIDEST} align="start" /></span
+      >{/each}
   </p>
 </section>
 
@@ -634,17 +648,22 @@
     color: var(--color-warn);
   }
 
+  /* Two lines of one height, there with no buff too: a buff that comes or goes moves nothing below. */
   .buffs {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
-    height: 1.4em;
+    column-gap: var(--space-2);
+    row-gap: 0;
+    height: 2.8em;
     margin: var(--space-2) 0 0;
     overflow: hidden;
+    line-height: 1.4em;
   }
 
+  /* The countdown's slot is as wide as BUFF_WIDEST; tabular figures, so a count is as wide as its sizer's shape. */
   .buff {
     color: var(--color-ok);
+    font-variant-numeric: tabular-nums;
   }
 
   .dim {
