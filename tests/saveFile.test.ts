@@ -10,14 +10,37 @@
  * import leaves the running game and the stored save as they were: each case
  * compares the state hash (`digestOf`, the hash of `tests/outcomeDigests.ts`)
  * and the stored text before and after.
+ *
+ * The trial is the first place two kernels run in one page, and the systems
+ * keep module state: identity-keyed caches, the open practice scope, the
+ * Facet core's attached documents. A trial that throws mid-tick leaves that
+ * state where its kernel set it. So each refusal is also run beside a control
+ * game: the same game, built and run on before the import, so the trial
+ * cannot touch it. The running game must follow it: the state hash and the
+ * published view at the import, after one tick and after 200.
  */
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { createKernel, MemoryStorage, SaveStore, storageKey, type Kernel, type SaveEnvelope } from '../src/kernel';
+import { beforeAll, describe, expect, it } from 'vitest';
+import {
+  createKernel,
+  MemoryStorage,
+  orderSystems,
+  SaveStore,
+  storageKey,
+  TPS,
+  type AnySystem,
+  type Kernel,
+  type SaveEnvelope,
+} from '../src/kernel';
 import { systems } from '../src/systems';
+import { isPracticeFight, type CombatState } from '../src/systems/combat';
+import { CORE, grantFacet, switchFacet } from '../src/systems/facet';
 import { skipTutorial, type TutorialView } from '../src/systems/tutorial';
+import { selectActivity, travelTo, type WorldState } from '../src/systems/world';
 import { exportFileName, importLine, importSaveText, readSaveFile, resetSave, saveFileText, type SaveDesk } from '../src/ui/saveFile';
 import { digestOf } from './budgetRuns';
+import { slice } from './helpers';
+import { runJohn } from './john';
 
 const KEY = storageKey('test');
 
@@ -39,6 +62,36 @@ const hash = (kernel: Kernel): string => digestOf(kernel.save(0)).state;
 const storedHash = (storage: MemoryStorage): string => digestOf(JSON.parse(storage.getItem(KEY)!) as SaveEnvelope).state;
 const fixture = (id: string, version: number): unknown => JSON.parse(readFileSync(`tests/fixtures/${id}/v${version}.json`, 'utf8'));
 const envelopeOf = (kernel: Kernel): SaveEnvelope => JSON.parse(saveFileText(kernel.save(1_000))) as SaveEnvelope;
+
+/** Ticks the running game and its control run on after the import. */
+const RUN_ON = 200;
+const MARKS = ['at the import', 'after 1 tick', `after ${RUN_ON} ticks`];
+interface Course {
+  hashes: string[];
+  views: string[];
+}
+
+/** The state hash and the published view now, after one tick and after `RUN_ON` ticks. */
+function course(kernel: Kernel): Course {
+  const out: Course = { hashes: [], views: [] };
+  const mark = () => {
+    out.hashes.push(hash(kernel));
+    out.views.push(JSON.stringify(kernel.view()));
+  };
+  mark();
+  kernel.tick(1);
+  mark();
+  kernel.tick(RUN_ON - 1);
+  mark();
+  return out;
+}
+
+/** The running game went the control's way: each hash and each view alike. */
+function sameCourse(running: Course, control: Course): void {
+  expect(running.hashes).toEqual(control.hashes);
+  // A view is up to hundreds of kilobytes: compared as text, named by its mark.
+  MARKS.forEach((mark, i) => expect(running.views[i] === control.views[i], `the view ${mark}`).toBe(true));
+}
 
 describe('Export', () => {
   it('names the file after this build and the UTC date, as the old name had the date', () => {
@@ -159,13 +212,16 @@ describe('Import', () => {
     },
   ];
 
-  it.each(refused)('refuses $name, and the running game and the stored save stay as they were', ({ text, reason }) => {
+  it.each(refused)('refuses $name; the game and the stored save stay as they were, and the game runs on as its control', ({ text, reason }) => {
+    const file = text();
+    // The control first, so the trial cannot touch it: the same game, run on with no import.
+    const control = course(played(5, 400));
     const running = played(5, 400);
     const desk = deskOf(running);
     expect(desk.store.write(running.save(2_000)).ok).toBe(true);
     const before = { hash: hash(running), stored: desk.storage.getItem(KEY), tick: running.tickCount };
 
-    const outcome = importSaveText(desk, text(), 9_000);
+    const outcome = importSaveText(desk, file, 9_000);
     expect(outcome.ok).toBe(false);
     if (outcome.ok) return;
     expect(outcome.reason).toMatch(reason);
@@ -177,8 +233,7 @@ describe('Import', () => {
     // The old words, and the reason.
     expect(importLine(outcome)).toBe(`❌ Could not read that save file: ${outcome.reason}.`);
     // The game goes on as if nothing was asked.
-    running.tick(10);
-    expect(running.tickCount).toBe(before.tick + 10);
+    sameCourse(course(running), control);
   });
 
   it('reads the file before it reads the save: an old build save is named before the envelope is checked', () => {
@@ -219,6 +274,174 @@ describe('Import', () => {
     expect(storage.getItem(`${KEY}.broken.11000`)).toBe('{"format": 1, broken');
     expect(storedHash(storage)).toBe(hash(exported));
     expect(desk.store.locked).toBeNull();
+  });
+});
+
+/**
+ * The same comparison from states where the systems' module state is live,
+ * with trial files that throw in the middle of a tick, after other systems
+ * ticked in the trial kernel. The states are John's (seed 42, Skip tutorial)
+ * through floor 17, as `scripts/view-cost.ts` builds its own. The festival
+ * runs on floors 15 and 16: its state is the close of floor 15, the run in
+ * its days before the royale.
+ */
+describe('a refused import beside a control game, from states where module state is live', () => {
+  type JohnState = 'floor6' | 'floor15' | 'floor17';
+  const john: Partial<Record<JohnState, string>> = {};
+  beforeAll(() => {
+    runJohn({
+      seed: 42,
+      weapon: 'skip',
+      through: 17,
+      onRecord: (seg, _t, k) => {
+        if ((seg === 'floor6' || seg === 'floor15' || seg === 'floor17') && john[seg] === undefined) john[seg] = JSON.stringify(k.save(0));
+      },
+    });
+  }, 180_000);
+
+  const state = (name: JohnState): string => {
+    const text = john[name];
+    if (text === undefined) throw new Error(`John did not close ${name}`);
+    return text;
+  };
+  const loaded = (text: string): Kernel => {
+    const kernel = createKernel({ systems, seed: 1, validateContent: false });
+    const result = kernel.load(JSON.parse(text) as SaveEnvelope);
+    if (!result.ok) throw new Error(result.error);
+    return kernel;
+  };
+  type Slices = Record<string, { version: number; data: Record<string, unknown> }>;
+  const edited = (text: string, edit: (slices: Slices) => void): string => {
+    const env = JSON.parse(text) as { slices: Slices };
+    edit(env.slices);
+    return JSON.stringify(env);
+  };
+  /** `text` after the game's own commands: Facet abilities on, `id` held, 300 ticks run. */
+  const holding = (text: string, id: string): string => {
+    const kernel = loaded(text);
+    expect(kernel.dispatch(switchFacet({ on: true }))).toEqual({ ok: true });
+    expect(kernel.dispatch(grantFacet({ id }))).toEqual({ ok: true });
+    kernel.tick(300);
+    return JSON.stringify(kernel.save(0));
+  };
+
+  /** The post on The Sand, hit, by the game's own commands: a practice fight. Then its combat style taken out. */
+  function practiceFile(): string {
+    const kernel = played(4, 100);
+    expect(kernel.dispatch(travelTo({ to: 'the_sand' }))).toEqual({ ok: true });
+    const world = () => slice<WorldState>(kernel, 'world');
+    for (let i = 0; i < 600 && (world().travel || world().travelPlan.length > 0); i++) kernel.tick(TPS);
+    expect(world().spot).toBe('the_sand');
+    expect(kernel.dispatch(selectActivity({ activity: 'hunt' }))).toEqual({ ok: true });
+    for (let i = 0; i < 60 && !slice<CombatState>(kernel, 'combat').fight; i++) kernel.tick(10);
+    kernel.tick(30);
+    expect(isPracticeFight(slice<CombatState>(kernel, 'combat').fight)).toBe(true);
+    return edited(JSON.stringify(kernel.save(0)), (slices) => (slices.combat.data.style = null));
+  }
+
+  /** The systems with a tick, in tick order. */
+  const TICKERS = orderSystems(systems)
+    .filter((s) => s.tick)
+    .map((s) => s.id);
+
+  /** A maker of trial kernels whose systems write their id to `ticked` as each one's tick starts. */
+  function watchedTrial(ticked: string[]): () => Kernel {
+    const watched = systems.map((s): AnySystem => {
+      const tick = s.tick;
+      if (!tick) return s;
+      return {
+        ...s,
+        tick: (ctx: Parameters<typeof tick>[0]) => {
+          ticked.push(s.id);
+          return tick(ctx);
+        },
+      } as AnySystem;
+    });
+    return () => createKernel({ systems: watched, validateContent: false });
+  }
+
+  interface TrialFile {
+    name: string;
+    text: () => string;
+    reason: RegExp;
+    /** The system whose tick threw in the trial; null when the file was refused before a kernel ran. */
+    threwIn: string | null;
+  }
+  const NEWER: TrialFile = {
+    name: 'a floor 17 save with a slice of a newer build',
+    text: () => edited(state('floor17'), (slices) => (slices.world.version = 2)),
+    reason: /^slice "world" is at version 2; this build reads up to 1$/,
+    threwIn: null,
+  };
+  const FESTIVAL: TrialFile = {
+    name: 'a floor 17 save holding a festival run with nothing in it',
+    text: () => edited(state('floor17'), (slices) => (slices.festival.data.run = {})),
+    reason: /^the game cannot run on this save: /,
+    threwIn: 'festival',
+  };
+  const PRACTICE: TrialFile = {
+    name: 'a practice fight with no combat style',
+    text: practiceFile,
+    reason: /^the game cannot run on this save: /,
+    threwIn: 'combat',
+  };
+
+  /** The control first, then the running game, the refused import, and the two courses compared. */
+  function refusedBeside(start: string, file: TrialFile): void {
+    const text = file.text();
+    const control = course(loaded(start));
+    const running = loaded(start);
+    const ticked: string[] = [];
+    const desk: SaveDesk = { kernel: running, store: new SaveStore(new MemoryStorage(), 'test'), trial: watchedTrial(ticked) };
+
+    const outcome = importSaveText(desk, text, 9_000);
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) return;
+    expect(outcome.reason).toMatch(file.reason);
+    // Where the trial stopped: every system before the one that threw had ticked.
+    const upTo = file.threwIn === null ? 0 : TICKERS.indexOf(file.threwIn) + 1;
+    expect(ticked).toEqual(TICKERS.slice(0, upTo));
+    sameCourse(course(running), control);
+  }
+
+  it('starts from live states: a fight on floor 6, the festival run on floor 15, a hunt and a fight on floor 17', () => {
+    const at = (name: JohnState) => (JSON.parse(state(name)) as { slices: Slices }).slices;
+    expect(at('floor6').combat.data.fight).not.toBeNull();
+    expect(at('floor15').festival.data.run).not.toBeNull();
+    expect(at('floor17').world.data.activity).toBe('hunt');
+    expect(at('floor17').combat.data.fight).not.toBeNull();
+    // Combat opens the practice scope and practice, next in the order, closes it: a throw in combat's tick leaves it open.
+    expect(TICKERS.indexOf('practice')).toBe(TICKERS.indexOf('combat') + 1);
+    expect(TICKERS.indexOf('practice')).toBeLessThan(TICKERS.indexOf('festival'));
+  });
+
+  const STARTS: { name: string; text: () => string }[] = [
+    { name: "floor 6, in the great hall's fight", text: () => state('floor6') },
+    { name: "floor 15, the festival's run under way", text: () => state('floor15') },
+    { name: 'floor 17, hunting, a fight on', text: () => state('floor17') },
+  ];
+  for (const start of STARTS) {
+    for (const file of [NEWER, FESTIVAL, PRACTICE]) {
+      it(`from ${start.name}: refuses ${file.name}, and the game runs on as its control`, () => {
+        refusedBeside(start.text(), file);
+      });
+    }
+  }
+
+  describe.skipIf(!CORE)('with a Facet ability held', () => {
+    let solar: string | undefined;
+    const holdingSolar = (): string => (solar ??= holding(state('floor17'), 'solar_charge'));
+    const ZENKAI: TrialFile = {
+      name: 'a floor 17 save holding Zenkai and a festival run with nothing in it',
+      text: () => edited(holding(state('floor17'), 'zenkai'), (slices) => (slices.festival.data.run = {})),
+      reason: /^the game cannot run on this save: /,
+      threwIn: 'festival',
+    };
+    for (const file of [ZENKAI, FESTIVAL, PRACTICE]) {
+      it(`from floor 17 holding Solar Charge: refuses ${file.name}, and the game runs on as its control`, () => {
+        refusedBeside(holdingSolar(), file);
+      });
+    }
   });
 });
 
