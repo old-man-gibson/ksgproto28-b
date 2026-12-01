@@ -1,4 +1,57 @@
+<script module lang="ts">
+  import { entryPositions, POSITIONS, TECHNIQUE_LIST } from '../martial';
+  import { EVENT_SHORT, statusShort, type StatusState } from './rotationText';
+
+  /**
+   * The right-hand slot of a card ("when does this go off?") is as wide as
+   * the widest text the card can read (`Figure.svelte`, the old build's
+   * hidden sizer), so a count losing a digit or a status taking its place
+   * moves nothing (UI port U9c). The sizers are fixed for the card's kind:
+   * none reads the fight, the tick or the ledger.
+   */
+
+  /** The cooldown count at its widest, digits as 8s: the longest cooldown in content is 2 min (a miracle), so one minute digit. */
+  export const CLOCK_WIDEST = '⟳ 8m 88s';
+
+  /** An ability's action that cannot act now (old `blocked`). */
+  export const NOT_READY = 'not ready';
+
+  /** Every way in a technique has at its last rung: its declared ways and every position a rung opens. */
+  const waysInAtTop = (id: string) => entryPositions(TECHNIQUE_LIST.find((t) => t.id === id)!, { executions: Number.MAX_SAFE_INTEGER, form: 'canonical' });
+  const iconOf = (id: string) => POSITIONS[id]?.icon ?? id;
+  const STATES = ['wielded', 'grounded', 'sheathed', 'impaled', 'readied'] as const;
+
+  /**
+   * A technique card's texts besides its clock (`whenText`, `statusShort`),
+   * from content: switched off, primed, held by the player's conditions,
+   * the five weapon states, every family a technique needs in hand, every
+   * trigger it can wait for, every run of ways in. A ways-in run at an
+   * earlier rung is a start of the run at the last one, never wider.
+   */
+  const technique: StatusState[] = [
+    { kind: 'off' },
+    { kind: 'primed' },
+    { kind: 'gated' },
+    ...STATES.map((needs) => ({ kind: 'state' as const, needs })),
+    ...[...new Set(TECHNIQUE_LIST.flatMap((t) => (t.family ? [t.family] : [])))].map((family) => ({ kind: 'unarmed' as const, family })),
+    { kind: 'trigger' },
+    ...[...new Set([...Object.keys(EVENT_SHORT), ...TECHNIQUE_LIST.flatMap((t) => [t.trigger?.event, ...t.from.map((e) => e.trigger?.event)])])]
+      .filter((event): event is string => !!event)
+      .map((event) => ({ kind: 'trigger' as const, event })),
+    ...TECHNIQUE_LIST.map((t) => {
+      const from = waysInAtTop(t.id);
+      return { kind: 'position' as const, from: from === 'any' ? [] : from };
+    }),
+  ];
+  export const TECHNIQUE_WHEN: readonly string[] = [...new Set([...technique.map((s) => statusShort(s, iconOf)), CLOCK_WIDEST])];
+  /** A working or the body's tool: switched off, or its clock. */
+  export const CLOCK_WHEN: readonly string[] = ['off', CLOCK_WIDEST];
+  /** An ability's action: switched off, not ready, ready. */
+  export const ACTION_WHEN: readonly string[] = ['off', NOT_READY, 'ready'];
+</script>
+
 <script lang="ts">
+  import Figure from '../../ui/components/Figure.svelte';
   import Tip from '../../ui/components/Tip.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
   import facet from '../facet';
@@ -14,7 +67,7 @@
   import { triggerLine } from '../../ui/triggerPicker';
   import { ink } from '../../ui/ink';
   import EntryConfig from './EntryConfig.svelte';
-  import { rankNote, stepTarget, ticksText, tuned, visibleIds, whenText, statusLong, type StatusState } from './rotationText';
+  import { rankNote, stepTarget, ticksText, tuned, visibleIds, whenText, statusLong } from './rotationText';
 
   /**
    * The Combat panel's Active Skills list: every active in the order the
@@ -65,7 +118,7 @@
   function cardOf(id: string): Card | null {
     if (id.startsWith('facet:')) {
       const act = held.flatMap((h) => h.actions).find((a) => a.id === id);
-      return act ? { id, icon: act.icon, name: act.name, mark: '✦', cost: '', blocked: act.ready ? undefined : 'not ready' } : null;
+      return act ? { id, icon: act.icon, name: act.name, mark: '✦', cost: '', blocked: act.ready ? undefined : NOT_READY } : null;
     }
     if (id.startsWith('grimoire:')) {
       const spell = book.find((s) => s.id === id);
@@ -116,6 +169,9 @@
     }
     return null;
   }
+
+  /** The sizers of a card's right-hand slot, by its kind (see the module script). */
+  const whenWidest = (card: Card): readonly string[] => (card.tech ? TECHNIQUE_WHEN : card.cooldown !== undefined ? CLOCK_WHEN : ACTION_WHEN);
 
   const visible = $derived(visibleIds(fight.actives, fight.triggers));
   const cards = $derived(visible.flatMap((id) => cardOf(id) ?? []));
@@ -326,7 +382,11 @@
             <div class="line2 small">
               <span class="mark dim">{card.mark}{card.cost ? ` ${card.cost}` : ''}</span>
               <span class="when dim" class:primed={status?.kind === 'primed'}>
-                {card.blocked && !off ? card.blocked : whenText(status, cd, off, card.cooldown, undefined, posIcon)}
+                <Figure
+                  text={card.blocked && !off ? card.blocked : whenText(status, cd, off, card.cooldown, undefined, posIcon)}
+                  widest={whenWidest(card)}
+                  testid="when-{card.id}"
+                />
               </span>
               <!-- When this card fires: its own control, since a click on the name opens its details. -->
               <button type="button" class="cog" aria-label="Configure {card.name}" title="When should this fire?" onclick={() => (configId = card.id)}>⚙</button>
@@ -550,11 +610,24 @@
     overflow: hidden;
   }
 
-  .when {
-    margin-left: auto;
+  /* What it costs (a technique's reps) fills the line up to the slot and
+     gives way with an ellipsis (the old `.line2 .mark`): its box keeps its
+     width when the count gains a digit. */
+  .mark {
+    flex: 1 1 0;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* When it goes off: the old `.line2 .when`, never shrunk, in a slot as
+     wide as the widest text the card can read (UI port U9c). */
+  .when {
+    flex: none;
+    margin-left: auto;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
   .when.primed {

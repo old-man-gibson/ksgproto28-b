@@ -1,3 +1,26 @@
+<script module lang="ts">
+  import { soleCombatActivity, SPOTS } from '../world';
+
+  /** The hunt button's mark while the hunt runs (old `CombatPanel.svelte` 664). */
+  export const RUNNING = ' · running';
+
+  /**
+   * Every text the hunt button can show: the sole hunt of every spot in
+   * content, each with the running mark. They are the hidden sizers of the
+   * button's one grid cell (the old build's hidden sizer, as
+   * `Figure.svelte`), so the button keeps one width at every spot, running
+   * or not, and nothing in it moves on a walk (UI port U9c).
+   */
+  export const HUNT_WIDEST: readonly string[] = [
+    ...new Set(
+      Object.values(SPOTS).flatMap((spot) => {
+        const hunt = soleCombatActivity(spot);
+        return hunt ? [`${hunt.icon} ${hunt.name}${RUNNING}`] : [];
+      }),
+    ),
+  ];
+</script>
+
 <script lang="ts">
   import Button from '../../ui/components/Button.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
@@ -5,7 +28,7 @@
   import martial from '../martial';
   import MartialPlanner from '../martial/MartialPlanner.svelte';
   import { MONSTER_LIST } from '../monsters';
-  import world, { selectActivity, soleCombatActivity, SPOTS } from '../world';
+  import world, { selectActivity } from '../world';
   import ActiveSkills from './ActiveSkills.svelte';
   import BattleStage from './BattleStage.svelte';
   import CombatStyle from './CombatStyle.svelte';
@@ -94,7 +117,12 @@
           title={huntRunning ? 'Running. Click to stop.' : 'Start this hunt.'}
           onclick={() => run(send(selectActivity({ activity: huntRunning ? null : soleHunt.id })))}
         >
-          {soleHunt.icon} {soleHunt.name}<span class="run-mark">{huntRunning ? ' · running' : ''}</span>
+          <span class="hunt-label">
+            {#each HUNT_WIDEST as sizer (sizer)}<span class="hunt-sizer" aria-hidden="true">{sizer}</span>{/each}
+            <span class="hunt-name" data-testid="hunt-name"
+              >{soleHunt.icon} {soleHunt.name}{#if huntRunning}<span class="run-mark">{RUNNING}</span>{/if}</span
+            >
+          </span>
         </Button>
       {/if}
     </div>
@@ -223,12 +251,27 @@
     opacity: 0.5;
   }
 
-  /* The button keeps its width running or not. */
+  /* The hunt's name in a slot as wide as the widest text the button can show,
+     running mark included (the hidden sizers): one width at every spot,
+     running or not (UI port U9c). The name starts at the slot's start, the
+     mark follows it, as the old button read. */
+  .hunt-label {
+    display: inline-grid;
+  }
+
+  .hunt-sizer,
+  .hunt-name {
+    grid-area: 1 / 1;
+    text-align: start;
+    white-space: nowrap;
+  }
+
+  .hunt-sizer {
+    visibility: hidden;
+  }
+
   .run-mark {
-    display: inline-block;
-    min-width: 5.5em;
     opacity: 0.8;
-    text-align: left;
   }
 
   .grow {
