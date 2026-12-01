@@ -37,10 +37,10 @@ the art, which is the panel fill colour, lies under the content.
 
 `src/ui/tokens.css`. Every colour of the `iron` block is a Resurrect 64
 swatch; `tests/themes.test.ts` checks that, and checks 4.5:1 for body and
-muted text on every surface of every theme. Since UI port U9 it holds Iron
-Threshold and gothic to 4.5:1 for every text token on every surface (the
-title bar included), the stage colours on the stage's ground and the colours
-content gives after the remap.
+muted text on every surface of every theme. Since UI port U9 it holds all
+five themes to 4.5:1 for every text token on every surface (the title bar
+included), the stage colours on the stage's ground and the colours content
+gives after the remap.
 
 New tokens, defined for all themes:
 
@@ -57,8 +57,7 @@ New tokens, defined for all themes:
 - `--radius-round`: the radius of dots that are round by shape.
 
 Added for UI port U9 (gothic and the theme leftovers, `docs/UI.md` U9), defined
-for all themes; the base values keep the dark, light and parchment themes as
-they were:
+for all themes (the dark, light and parchment values in `docs/UI.md`, U9):
 
 - `--pool-hp-ink` to `--pool-xp-ink`: a pool colour read as text (the old
   `-ink` tokens). Iron Threshold: the nearest swatch at 4.5:1 on the three
@@ -85,6 +84,9 @@ they were:
 - `--frame-inset`, `--pressed-mark`, `--radius-pill`, `--display-weight`,
   `--font-features`, `--scrollbar-colors`: gothic's shapes, type and
   scrollbars. Iron Threshold keeps the base values.
+- `--art-veil`: the share of the art halo a chip over art lays under its
+  text (the raid track, which also stands on the Location panel). 55 %; 85 %
+  in the light and parchment themes. Iron Threshold keeps the base value.
 
 Changed in U9 after the browser check of every panel: `--pressed-ink`
 `#3e3546` to `#2e222f` (the hunt button's "running" mark, the pressed ink at
