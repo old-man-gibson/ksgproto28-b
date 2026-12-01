@@ -40,10 +40,17 @@ afterEach(() => {
   page.kernel = null;
 });
 
-/** What a reader sees: comments and tags dropped, whitespace folded. */
+/**
+ * What a reader gets: comments and tags dropped, an image read as its `alt`,
+ * whitespace folded. A glyph (`GlyphText`) is the picture with the emoji as
+ * its `alt` when the art is on disk and the emoji as text when it is not (the
+ * old fallback), so the text is the same in a checkout without
+ * `src/assets/licensed/` (UI port U9c).
+ */
 const textOf = (html: string) =>
   html
     .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<img\b[^>]*?\balt="([^"]*)"[^>]*>/g, ' $1 ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -133,7 +140,7 @@ describe('the Shop panel (the old counter)', () => {
   it('the head: the shop, the person, stranger prices and the gold on you; Say hello while not greeted', () => {
     at('granary_kitchens', 40);
     const text = textOf(render(ShopPanel).body);
-    expect(text).toContain('The Larder Door');
+    expect(text).toContain('🪙 The Larder Door');
     expect(text).toContain('stranger prices — say hello · 40 gold on you');
     expect(text).toContain('🤝 Say hello');
   });
@@ -145,16 +152,20 @@ describe('the Shop panel (the old counter)', () => {
     expect(text).not.toContain('Say hello');
   });
 
-  it('a card per ware: icon, name, the count held, the facts, the price, Buy and ×5', () => {
+  it('a card per ware: icon, name, the count held, the facts, the price and its coin, Buy and ×5', () => {
     const k = at('granary_kitchens', 1000);
     patch(k, (slices) => {
       (slices.materials as { stock: Record<string, Record<string, number>> }).stock.raw_meat = { c: 2, b: 5 };
     });
     const line = lineOf(k, 'head_chef', 'raw_meat');
     const text = textOf(card('head_chef', 'raw_meat'));
-    expect(text).toBe(`${line.icon} ${line.name} have 2 quality Fair ${line.price} Buy ×5`);
+    expect(text).toBe(`${line.icon} ${line.name} have 2 quality Fair ${line.price} 🪙 Buy ×5`);
+    // The coin is a glyph box: the picture with the art on disk, the emoji as text without it (the old fallback).
+    expect(card('head_chef', 'raw_meat').replace(/<!--[\s\S]*?-->/g, '')).toMatch(
+      new RegExp(`<span class="ware-price num[^"]*">${line.price} <span class="glyph[^"]*"[^>]*>(?:<img [^>]*alt="🪙"[^>]*>|🪙)</span>`),
+    );
     // Not held: the "have" line keeps its place, empty.
-    expect(textOf(card('head_chef', 'wild_onion'))).toMatch(/^🧅 Fair Wild Onion quality Fair \d+ Buy ×5$/);
+    expect(textOf(card('head_chef', 'wild_onion'))).toMatch(/^🧅 Fair Wild Onion quality Fair \d+ 🪙 Buy ×5$/);
     expect(card('head_chef', 'raw_meat')).not.toContain('disabled');
   });
 
@@ -169,9 +180,9 @@ describe('the Shop panel (the old counter)', () => {
 
   it('the Rack: an item card tells slot and quality, and its rune slots while runecarving is open', () => {
     at('wrights_gate', 500, BOSS);
-    expect(textOf(card('ward_outfitter', 'iron_breastplate'))).toMatch(/^🎽 Iron Breastplate slot Chest quality — \d+ Buy$/);
+    expect(textOf(card('ward_outfitter', 'iron_breastplate'))).toMatch(/^🎽 Iron Breastplate slot Chest quality — \d+ 🪙 Buy$/);
     at('wrights_gate', 500, { ...BOSS, 'flag:unlock_runecarving': 1 });
-    expect(textOf(card('ward_outfitter', 'iron_breastplate'))).toMatch(/^🎽 Iron Breastplate slot Chest quality — runes 0–4 \d+ Buy$/);
+    expect(textOf(card('ward_outfitter', 'iron_breastplate'))).toMatch(/^🎽 Iron Breastplate slot Chest quality — runes 0–4 \d+ 🪙 Buy$/);
   });
 
   it('a held item is counted in the pack', () => {
@@ -205,7 +216,7 @@ describe('the ware window (the old window)', () => {
     expect(text).toContain(`Stats ${def.mods.map((m) => describeMod(m)).join(' ')}`);
     expect(text).toContain(`Requires 🔒 ${condsText(def.requirements)}`);
     expect(text).toContain('Tags metal heavy');
-    expect(text).toMatch(new RegExp(`${line.price} · 12 on you · have 1 Buy$`));
+    expect(text).toMatch(new RegExp(`${line.price} 🪙 · 12 on you · have 1 Buy$`));
   });
 
   it('a weapon tells its wield; requirements met read ✔; rune slots stay out while runecarving is shut', () => {
@@ -244,7 +255,7 @@ describe('the ware window (the old window)', () => {
     const text = textOf(render(WareWindow, { props: props(salve, { gold: 3 }) }).body);
     expect(text).toContain('quality Fair (sold at this grade only)');
     expect(text).toContain(`On use ${restoreText({ resource: 'hp', flat: 25, ofMax: 0.1 })} cooldown 10s`);
-    expect(text).toContain(`${salve.price} · 3 on you · have 0`);
+    expect(text).toContain(`${salve.price} 🪙 · 3 on you · have 0`);
     const html = render(WareWindow, { props: props(salve, { gold: 3 }) }).body;
     expect(html.match(/disabled/g)).toHaveLength(2);
     const meat = lineOf(at('granary_kitchens', 50), 'head_chef', 'raw_meat');
