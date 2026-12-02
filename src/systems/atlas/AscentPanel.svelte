@@ -34,14 +34,13 @@
   /**
    * Standing: the ladder here, if any. Walking (the view has no tower then):
    * the ladder where the player last stood (`standing.svelte.ts`, recorded
-   * with the panel on screen or not), whose room the panel keeps, not drawn
-   * (UI ports U9e, U9f).
+   * with the panel on screen or not; on a page loaded during the walk, at
+   * the leg's start), whose room the panel keeps, not drawn (UI ports U9e,
+   * U9f, U9g).
    */
   const kept = $derived.by(() => {
-    if (!view.travel) {
-      noteStanding(viewOf);
-      return sectionHere;
-    }
+    noteStanding(viewOf);
+    if (!view.travel) return sectionHere;
     const at = lastStanding().ladder;
     return at?.towerHere ? towerSection(at, at.towerHere, bandIsOpen) : null;
   });

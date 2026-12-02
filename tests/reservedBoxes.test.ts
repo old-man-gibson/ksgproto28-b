@@ -60,7 +60,11 @@
  * - The Stations row: two lines, the return or the caption, then the
  *   stations in slots of one width by the same rule.
  *
- * Layout itself is measured in the browser (docs/UI.md, U9b to U9f); these
+ * UI port U9g: a page loaded during a walk (U9f's sampling).
+ *
+ * - A page loaded during a walk keeps the room of the leg under way's start.
+ *
+ * Layout itself is measured in the browser (docs/UI.md, U9b to U9g); these
  * hold the structure that gives it.
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -71,7 +75,7 @@ import { ARCANE_WORD_LIST } from '../src/systems/arcane/defs';
 import { composeArcane, COOLDOWN_RANGE, MAX_STACK, splitWordId } from '../src/systems/arcane/grammar';
 import { maxSentenceWords } from '../src/systems/arcane/legal';
 import MapCard from '../src/systems/atlas/MapCard.svelte';
-import { noteStanding } from '../src/systems/atlas/standing.svelte';
+import { lastStanding, noteStanding } from '../src/systems/atlas/standing.svelte';
 import { legTime } from '../src/systems/atlas/route';
 import CharacterPanel from '../src/systems/attributes/CharacterPanel.svelte';
 import ActiveSkills, { ACTION_WHEN, BUFF_WIDEST, CLOCK_WHEN, CLOCK_WIDEST, NOT_READY, TECHNIQUE_WHEN } from '../src/systems/combat/ActiveSkills.svelte';
@@ -807,7 +811,10 @@ describe('the Location panel: the Workbenches and the Ascent panel keep their ro
     expect(record).toMatch(
       /\nexport function recordStanding\(read: ViewOf\): void \{\n {2}\$effect\.root\(\(\) => \{\n {4}\$effect\.pre\(\(\) => \{\n {6}noteStanding\(read\);\n {4}\}\);\n {2}\}\);\n\}\n$/,
     );
-    expect(record).toMatch(/export function noteStanding\(read: ViewOf\): void \{\n {2}const w = read\(world\);\n {2}if \(w\.travel\) return;\n/);
+    // Standing: the record is where the player stands (the walking branch: UI port U9g, below).
+    expect(record).toMatch(
+      /export function noteStanding\(read: ViewOf\): void \{\n {2}const w = read\(world\);\n {2}if \(!w\.travel\) \{\n {4}walking = false;\n {4}last = standingAt\(read, w\.spot\.id\);\n {4}return;\n {2}\}\n/,
+    );
     // Started once, by the Location panel's module: the page loads it at its start (src/systems/panels.ts), the panel shown or not.
     const location = readFileSync('src/systems/world/LocationPanel.svelte', 'utf8');
     const moduleScript = /^<script module lang="ts">\n([\s\S]*?)<\/script>\n/.exec(location)?.[1];
@@ -841,6 +848,45 @@ describe('the Location panel: the Workbenches and the Ascent panel keep their ro
       expect(part).toMatch(/class="[^"]*\baway\b/);
       expect(part).toMatch(/\binert(="")?/);
     }
+  });
+
+  it('a page loaded during a walk keeps the room of the leg under way’s start; the later legs keep it (UI port U9g)', () => {
+    // The record standing elsewhere, as a page that saw the player stand there holds it.
+    standingAt('f17_base');
+    noteStanding(viewOf);
+    expect(lastStanding().spot).toBe('f17_base');
+    // A page whose first look is a walk from the Granary Kitchens (loaded during it): the room is the leg's start's.
+    const k = standingAt('granary_kitchens');
+    expect(k.dispatch(travelTo({ to: 'granary_gate' })).ok).toBe(true);
+    noteStanding(viewOf);
+    expect(lastStanding().spot).toBe('granary_kitchens');
+    const benches = benchesOf(render(LocationPanel).body)!;
+    expect(benches.buttons).toEqual(['cooking']);
+    for (const part of [benches.head, benches.list]) expect(part).toMatch(/class="[^"]*\baway\b/);
+    // From the tower's foot, two legs to the Kitchens, the page's first look on the first: the foot's room on both.
+    standingAt('granary_kitchens');
+    noteStanding(viewOf);
+    const j = standingAt('ascent_foot');
+    discover(j, 'granary_gate');
+    discover(j, 'granary_kitchens');
+    expect(j.dispatch(travelTo({ to: 'granary_kitchens' })).ok).toBe(true);
+    noteStanding(viewOf);
+    expect(lastStanding().spot).toBe('ascent_foot');
+    expect(ascentOf(render(LocationPanel).body)).toMatch(/class="ascent[^"]*\baway\b/);
+    for (let i = 0; i < 10_000 && worldOf(j).spot === 'ascent_foot'; i++) j.tick();
+    expect(worldOf(j).spot).toBe('granary_gate');
+    expect(worldOf(j).travel).not.toBeNull();
+    noteStanding(viewOf);
+    expect(lastStanding().spot).toBe('ascent_foot');
+    expect(ascentOf(render(LocationPanel).body)).toMatch(/class="ascent[^"]*\baway\b/);
+    expect(benchesOf(render(LocationPanel).body)).toBeNull();
+    // Standing again: the record is the place.
+    arrive(j);
+    noteStanding(viewOf);
+    expect(lastStanding().spot).toBe('granary_kitchens');
+    // The walking branch as written: a walk's first look takes the leg's start unless the record is already there.
+    const record = readFileSync('src/systems/atlas/standing.svelte.ts', 'utf8');
+    expect(record).toMatch(/ {2}if \(!walking && last\.spot !== w\.spot\.id\) last = standingAt\(read, w\.spot\.id\);\n {2}walking = true;\n\}\n/);
   });
 
   it('a change of place keeps the panel’s height; the room left at its end goes back once that cannot pull the frame’s scroll back (UI port U9f)', () => {
@@ -1148,3 +1194,4 @@ describe('the conditions: a row, a chip, a foe’s icon keeps its place while it
     expect(readFileSync('src/ui/icons/ArtIcon.svelte', 'utf8')).toContain('style:width="{size}px"');
   });
 });
+

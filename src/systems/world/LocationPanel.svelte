@@ -57,13 +57,13 @@
 
   /**
    * Standing: the benches here. Walking: the ones where the player last stood
-   * (`standing.svelte.ts`, recorded with the panel on screen or not), whose
-   * room the section keeps, not drawn (UI ports U9e, U9f).
+   * (`standing.svelte.ts`, recorded with the panel on screen or not; on a
+   * page loaded during the walk, at the leg's start), whose room the section
+   * keeps, not drawn (UI ports U9e, U9f, U9g).
    */
   const keptBenches = $derived.by(() => {
-    if (view.travel) return lastStanding().benches;
     noteStanding(viewOf);
-    return benchesHere;
+    return view.travel ? lastStanding().benches : benchesHere;
   });
 
   // The Activities box (UI port U9e): two rows of buttons in every state. It scrolls only when its row is taller;
