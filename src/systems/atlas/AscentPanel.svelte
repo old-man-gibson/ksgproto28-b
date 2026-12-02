@@ -3,7 +3,7 @@
   import { viewOf } from '../../ui/game.svelte';
   import festival from '../festival';
   import ladder, { floorsInBand, type BandDef } from '../ladder';
-  import world, { SPOTS } from '../world';
+  import world from '../world';
   import { bandIsOpen, mapRequest, setBandOpen } from './ladder.svelte';
   import { lastStanding, noteStanding } from './standing.svelte';
   import { floorRange, MARK_ICON, regionOfTower, towerSection, type StopView } from './stops';
@@ -52,10 +52,11 @@
    * page, boxes take their height as their least height, so a term that
    * goes (the dark room's door opening, a floor cleared) leaves its room
    * empty and moves no box after it:
-   * - each card and each band, while the ladder is drawn for one floor (a
-   *   walk between two places of a floor keeps it): a band that folds by
-   *   itself (its lockout's line gone) keeps its room too. The room goes
-   *   back at a change of floor, the panel not drawn during the ride;
+   * - each card and each band, while the panel is open: at a change of place
+   *   and at a change of floor too (a ride draws the panel again on arrival,
+   *   and giving the room back there moved the bands under it), and a band
+   *   that folds by itself (its lockout's line gone) keeps its room. The
+   *   panel opened again starts from the ladder's own heights;
    * - the panel's box, while a section after it is laid out (a kept section
    *   is; the Sky readout at desktop width is not), so the Sea and Festival
    *   readouts and the Workbenches under it keep their place.
@@ -63,14 +64,6 @@
    * height at once. A box that grows still moves the boxes after it.
    */
   let box = $state<HTMLElement | null>(null);
-
-  /** The floor (the area) of the place the ladder is drawn for: where the player stands, or the record's place walking. */
-  function drawnFloor(): string {
-    const spot = view.travel ? lastStanding().spot : view.spot.id;
-    return SPOTS[spot]?.areaId ?? spot;
-  }
-  /** The floor the panel's cards were last drawn for. */
-  let drawnFor: string | null = null;
 
   /** A section after the panel is laid out. */
   function laidOutAfter(el: HTMLElement): boolean {
@@ -91,16 +84,13 @@
     void kept;
     untrack(() => {
       if (!box) return;
-      const parts = [...box.querySelectorAll<HTMLElement>('.rung, .band')];
-      if (drawnFloor() === drawnFor) holdAt(parts);
-      else for (const el of parts) el.style.minHeight = '';
+      holdAt([...box.querySelectorAll<HTMLElement>('.rung, .band')]);
       if (laidOutAfter(box)) holdAt([box]);
     });
   });
   $effect(() => {
     void kept;
     untrack(() => {
-      drawnFor = drawnFloor();
       if (box?.style.minHeight && !laidOutAfter(box)) box.style.minHeight = '';
     });
   });
@@ -115,18 +105,16 @@
   }
 
   /**
-   * The floor the forfeit note was drawn for (UI port U9g): a win ends the
-   * attempt on the arena, and the note's room stays, not drawn, until a
-   * change of floor, so the bands under it keep their place.
+   * The tower the forfeit note was drawn in (UI port U9g): when the attempt
+   * ends (a win on the arena, a forfeit, a knockout) the note's room stays
+   * in that tower's ladder, not drawn, while the panel is open, so the bands
+   * under it keep their place.
    */
-  let noteFor = $state<string | null>(null);
+  let noteTower = $state<string | null>(null);
   $effect(() => {
-    if (kept?.inFestival) noteFor = drawnFloor();
+    if (kept?.inFestival) noteTower = kept.tower.id;
   });
-  const noteRoom = $derived.by(() => {
-    void kept;
-    return noteFor !== null && noteFor === drawnFloor();
-  });
+  const noteRoom = $derived(!!kept && noteTower === kept.tower.id);
 
   /** The band header's second line: its floors, unless the name says it, and its order. */
   function bandSub(band: BandDef): string {
@@ -269,7 +257,7 @@
     font-size: var(--text-sm);
   }
 
-  /* The attempt ended on this floor: the note's room, not drawn, until a change of floor. */
+  /* The attempt ended: the note's room, not drawn, while the panel is open. */
   .forfeit-note.off {
     visibility: hidden;
   }

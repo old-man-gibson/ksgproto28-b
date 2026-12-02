@@ -417,6 +417,16 @@
     align-content: flex-start;
   }
 
+  /* The row's first line is a button tall in every state (UI port U9g): a dim line alone ("No activity here.", "On
+     the road to an unknown place.") stands centred where it stands beside buttons ("On arrival at" with the end's
+     activities). Before, a walk from a place with no activity to one with some moved the line down by half a button.
+     The strut takes no width: the gap after it is taken back. */
+  .acts-box > .acts::before {
+    content: '';
+    height: var(--act-h);
+    margin-inline-end: calc(-1 * var(--space-2));
+  }
+
   .acts-box.over {
     overflow-y: auto;
     /* Room for a focused button's ring when it is scrolled into view, and a pixel more: the scroll stops at a whole

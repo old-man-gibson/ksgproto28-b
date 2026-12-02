@@ -782,6 +782,18 @@ describe('the Location panel: the Activities box keeps two rows of buttons in ev
     expect(button).toContain('border: 1px solid var(--edge);');
   });
 
+  it('a dim line alone stands where it stands beside buttons: the row’s first line is a button tall (UI port U9g)', () => {
+    // Before U9g "No activity here." sat at the row's top and "On arrival at" was centred on the line of the end's
+    // buttons: a walk from a place with no activity to one with some moved it down by half a button (13 px in gothic).
+    const strut = ruleOf(css, '.acts-box > .acts::before');
+    expect(strut).toContain("content: '';");
+    expect(strut).toContain('height: var(--act-h);');
+    // No width: the gap after it is taken back, so the first item starts at the row's start.
+    expect(strut).toContain('margin-inline-end: calc(-1 * var(--space-2));');
+    expect(ruleOf(css, '.acts')).toContain('gap: var(--space-2);');
+    expect(ruleOf(css, '.acts')).toContain('align-items: center;');
+  });
+
   it('standing at eight activities or none, walking to a known place or an unknown one: the row is the box’s one child', () => {
     const k = standingAt('f17_base');
     discover(k, 'f17_path');
@@ -1367,28 +1379,24 @@ describe('the Location panel’s sections between the Activities card and the Wo
     expect(source).toMatch(/\{:else if onField && royale && plan\}\n {6}<div class="card" data-testid="festival-field">\n {8}<RoyaleFieldReadout [^\n]*\/>\n {6}<\/div>\n {4}\{\/if\}\n {2}<\/div>\n\{\/if\}\n/);
   });
 
-  it('the Ascent panel: each card and band keeps its least height while the player stands at one place, the panel’s box while a section after it is laid out; the player’s own fold gives the room back at once', () => {
+  it('the Ascent panel: each card and band keeps its least height while the panel is open, a change of floor included; the panel’s box while a section after it is laid out; the player’s own fold gives the room back at once', () => {
     const source = readFileSync('src/systems/atlas/AscentPanel.svelte', 'utf8');
     expect(source).toContain('for (let n = el.nextElementSibling; n; n = n.nextElementSibling) if (n.getClientRects().length) return true;');
     // Every height read, then every least height written: one layout.
     expect(source).toMatch(
       /function holdAt\(els: HTMLElement\[\]\) \{\n {4}const heights = els\.map\(\(el\) => el\.getBoundingClientRect\(\)\.height\);\n {4}els\.forEach\(\(el, i\) => \{\n {6}const least = `\$\{heights\[i\]\}px`;\n {6}if \(el\.style\.minHeight !== least\) el\.style\.minHeight = least;\n {4}\}\);\n {2}\}/,
     );
-    // The floor the ladder is drawn for: the place's area standing, the record's walking (a walk on one floor keeps the room).
+    // Before a change of the ladder: the cards and bands held at every change, a change of floor included (before,
+    // their room went back at a ride's arrival and the bands under a card moved up by it: 36 px after the royale's
+    // climb in gothic); the box while a section follows.
     expect(source).toMatch(
-      /function drawnFloor\(\): string \{\n {4}const spot = view\.travel \? lastStanding\(\)\.spot : view\.spot\.id;\n {4}return SPOTS\[spot\]\?\.areaId \?\? spot;\n {2}\}/,
-    );
-    // Before a change of the ladder: the cards and bands held while drawn for one floor, given back at a change of floor; the box while a section follows.
-    expect(source).toMatch(
-      /\$effect\.pre\(\(\) => \{\n {4}void kept;\n {4}untrack\(\(\) => \{\n {6}if \(!box\) return;\n {6}const parts = \[\.\.\.box\.querySelectorAll<HTMLElement>\('\.rung, \.band'\)\];\n {6}if \(drawnFloor\(\) === drawnFor\) holdAt\(parts\);\n {6}else for \(const el of parts\) el\.style\.minHeight = '';\n {6}if \(laidOutAfter\(box\)\) holdAt\(\[box\]\);\n {4}\}\);\n {2}\}\);/,
+      /\$effect\.pre\(\(\) => \{\n {4}void kept;\n {4}untrack\(\(\) => \{\n {6}if \(!box\) return;\n {6}holdAt\(\[\.\.\.box\.querySelectorAll<HTMLElement>\('\.rung, \.band'\)\]\);\n {6}if \(laidOutAfter\(box\)\) holdAt\(\[box\]\);\n {4}\}\);\n {2}\}\);/,
     );
     expect(source).toMatch(
-      /\$effect\(\(\) => \{\n {4}void kept;\n {4}untrack\(\(\) => \{\n {6}drawnFor = drawnFloor\(\);\n {6}if \(box\?\.style\.minHeight && !laidOutAfter\(box\)\) box\.style\.minHeight = '';/,
+      /\$effect\(\(\) => \{\n {4}void kept;\n {4}untrack\(\(\) => \{\n {6}if \(box\?\.style\.minHeight && !laidOutAfter\(box\)\) box\.style\.minHeight = '';\n {4}\}\);\n {2}\}\);/,
     );
-    // The floor of a place: every place of a floor shares it, two floors do not.
-    expect(SPOTS.f15_hall.areaId).toBe(SPOTS.f15_dark_room.areaId);
-    expect(SPOTS.f11_yard.areaId).toBe(SPOTS.f11_roadstead.areaId);
-    expect(SPOTS.f15_hall.areaId).not.toBe(SPOTS.f16_arena.areaId);
+    // Nothing else gives room back: the box with no section after it, and the player's own fold (the box and the bands).
+    expect(source.match(/\.style\.minHeight = ''/g)).toHaveLength(3);
     // The player's own fold: the box and the bands take their heights at once.
     expect(source).toMatch(
       /if \(box && open !== bandIsOpen\(bandId, foldable\)\) \{\n {6}box\.style\.minHeight = '';\n {6}for \(const el of box\.querySelectorAll<HTMLElement>\('\.band'\)\) el\.style\.minHeight = '';\n {4}\}/,
@@ -1401,11 +1409,11 @@ describe('the Location panel’s sections between the Activities card and the Wo
     expect(ruleOf(styleOf('src/systems/atlas/AscentPanel.svelte'), '.rung')).toContain('box-sizing: border-box;');
   });
 
-  it('the Ascent panel: the forfeit note’s room stays on the floor it was drawn for after the attempt ends, not drawn, until a change of floor', () => {
+  it('the Ascent panel: the forfeit note’s room stays in the tower it was drawn in after the attempt ends, not drawn, while the panel is open', () => {
     const source = readFileSync('src/systems/atlas/AscentPanel.svelte', 'utf8');
-    expect(source).toContain('let noteFor = $state<string | null>(null);');
-    expect(source).toMatch(/\$effect\(\(\) => \{\n {4}if \(kept\?\.inFestival\) noteFor = drawnFloor\(\);\n {2}\}\);/);
-    expect(source).toMatch(/const noteRoom = \$derived\.by\(\(\) => \{\n {4}void kept;\n {4}return noteFor !== null && noteFor === drawnFloor\(\);\n {2}\}\);/);
+    expect(source).toContain('let noteTower = $state<string | null>(null);');
+    expect(source).toMatch(/\$effect\(\(\) => \{\n {4}if \(kept\?\.inFestival\) noteTower = kept\.tower\.id;\n {2}\}\);/);
+    expect(source).toContain('const noteRoom = $derived(!!kept && noteTower === kept.tower.id);');
     expect(source).toMatch(/\{#if section\.inFestival \|\| noteRoom\}\n {6}<p class="forfeit-note" class:off=\{!section\.inFestival\}>/);
     expect(ruleOf(styleOf('src/systems/atlas/AscentPanel.svelte'), '.forfeit-note.off')).toContain('visibility: hidden;');
   });
