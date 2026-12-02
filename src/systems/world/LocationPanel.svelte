@@ -1,22 +1,18 @@
 <script module lang="ts">
-  import type { DeepReadonly } from '../../kernel';
-  import type { FeatureView } from '../atlas';
+  import { viewOf } from '../../ui/game.svelte';
+  import { recordStanding } from '../atlas/standing.svelte';
 
-  /**
-   * The benches the panel drew when the player last stood somewhere. The old
-   * drew the place's sections only while standing; a walk keeps their room,
-   * not drawn, so the panel keeps its height and what follows keeps its place
-   * from the first leg to the arrival (UI port U9e). Page memory, not game
-   * state, kept while the panel is on screen: a panel opened, or a page
-   * loaded, during a walk keeps no room.
-   */
-  let standingBenches: readonly (DeepReadonly<FeatureView> & { bench: string })[] = [];
+  // Where the player last stood (`standing.svelte.ts`): recorded at every publish from the page's start, the panel
+  // on screen or not, so a panel opened during a walk keeps the room of the place's sections (UI port U9f). The page
+  // loads this module at its start (`src/systems/panels.ts`).
+  recordStanding(viewOf);
 </script>
 
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { untrack } from 'svelte';
+  import type { DeepReadonly } from '../../kernel';
   import Button from '../../ui/components/Button.svelte';
-  import { send, viewOf } from '../../ui/game.svelte';
+  import { send } from '../../ui/game.svelte';
   import { openPanelNow } from '../../ui/panelRequest.svelte';
   import { targetNow } from '../../ui/tutorialScreen';
   import atlas, { BENCH_PANELS } from '../atlas';
@@ -31,6 +27,7 @@
   import SkyPanel from '../weather/SkyPanel.svelte';
   import AscentPanel from '../atlas/AscentPanel.svelte';
   import MapCard from '../atlas/MapCard.svelte';
+  import { benchesAt, lastStanding, noteStanding } from '../atlas/standing.svelte';
   import StationsRow from '../stations/StationsRow.svelte';
   import world, { cancelPlan, getSpot, selectActivity, setIntent, spotActivities } from './index';
 
@@ -55,25 +52,18 @@
     lastReason = result.ok ? null : (result.reason ?? 'refused');
   }
 
-  /**
-   * The benches at the spot the room shows (old `visibleBenches`: a bench
-   * behind a shut shutter stays out), each with a panel that works it. A
-   * button opens that panel at the bench (UI port U7c).
-   */
-  const benchesHere = $derived(
-    (viewOf(atlas).features[view.spot.id] ?? []).filter(
-      (f): f is typeof f & { bench: string } => f.kind === 'bench' && !!f.bench && !!BENCH_PANELS[f.bench],
-    ),
-  );
+  /** The benches at the spot the room shows (`benchesAt`). A button opens the bench's panel at the bench (UI port U7c). */
+  const benchesHere = $derived(benchesAt(viewOf(atlas).features, view.spot.id));
 
-  /** Standing: the benches here. Walking: the ones drawn where the walk began, whose room the section keeps, not drawn. */
+  /**
+   * Standing: the benches here. Walking: the ones where the player last stood
+   * (`standing.svelte.ts`, recorded with the panel on screen or not), whose
+   * room the section keeps, not drawn (UI ports U9e, U9f).
+   */
   const keptBenches = $derived.by(() => {
-    if (!view.travel) standingBenches = benchesHere;
-    return standingBenches;
-  });
-  // Off screen the panel draws nothing to keep: the memory ends with it.
-  onMount(() => () => {
-    standingBenches = [];
+    if (view.travel) return lastStanding().benches;
+    noteStanding(viewOf);
+    return benchesHere;
   });
 
   // The Activities box (UI port U9e): two rows of buttons in every state. It scrolls only when its row is taller;
@@ -97,6 +87,58 @@
   $effect(() => {
     void actsPlace;
     if (actsBox) actsBox.scrollTop = 0;
+  });
+
+  /**
+   * The room the place's sections leave at a change of place (UI port U9f).
+   * The Workbenches close the panel; when they leave at an arrival, a frame
+   * scrolled to the panel's end loses that much height, its scroll is pulled
+   * back, and every box in view is drawn lower. Before a change of place
+   * reaches the page the panel takes its height as its least height. The
+   * room left empty at its end is given back once that cannot pull the
+   * frame's scroll back: at once when the frame does not reach it, else when
+   * the player scrolls up from it.
+   */
+  let panelEl = $state<HTMLElement | null>(null);
+  $effect.pre(() => {
+    void actsPlace;
+    untrack(() => {
+      if (panelEl) panelEl.style.minHeight = `${panelEl.offsetHeight}px`;
+    });
+  });
+
+  /** The box that scrolls the panel: its nearest ancestor that scrolls; null for the window. */
+  function frameOf(el: HTMLElement): HTMLElement | null {
+    for (let n = el.parentElement; n; n = n.parentElement) if (/(auto|scroll)/.test(getComputedStyle(n).overflowY)) return n;
+    return null;
+  }
+
+  /** Give the held room back when the frame's scroll stays where it is without it. */
+  function giveBack() {
+    const panel = panelEl;
+    if (!panel || !panel.style.minHeight) return;
+    // The content's end: its last box laid out (a kept section is; the Sky readout at desktop width is not).
+    let last = panel.lastElementChild;
+    while (last && !last.getClientRects().length) last = last.previousElementSibling;
+    const extra = last ? panel.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom : 0;
+    const frame = frameOf(panel);
+    const top = frame ? frame.scrollTop : scrollY;
+    const height = frame ? frame.scrollHeight : document.documentElement.scrollHeight;
+    const shown = frame ? frame.clientHeight : innerHeight;
+    if (top > Math.max(0, height - extra - shown) + 0.5) return;
+    panel.style.minHeight = '';
+  }
+
+  $effect(() => {
+    void actsPlace;
+    untrack(giveBack);
+  });
+  $effect(() => {
+    const panel = panelEl;
+    if (!panel) return;
+    const frame: HTMLElement | Window = frameOf(panel) ?? window;
+    frame.addEventListener('scroll', giveBack, { passive: true });
+    return () => frame.removeEventListener('scroll', giveBack);
   });
 
   /** A skill's level, 0 while it is not held (old `gs.skills[id]?.level ?? 0`). */
@@ -146,7 +188,7 @@
 
 </script>
 
-<section class="panel" aria-label="Location">
+<section class="panel" aria-label="Location" bind:this={panelEl}>
   <div class="card head">
     <div class="place-row">
       <p class="place" data-testid="location-place">
@@ -214,8 +256,20 @@
     </div>
   </div>
 
+  <!-- First of the place's sections (UI port U9f): the ladder stands at every place of a floor, and the sections below
+       it come and go with the place (the Sea readout on floor 11, the Festival readout, Shadow clones' row of the
+       place's activities). Nothing above it changes height at a change of place. The old drew it at the panel's end. -->
+  <AscentPanel />
+
+  <CloneActivities />
+  <SeaPanel />
+  <FestivalPanel />
+  <SkyPanel />
+
   <!-- The benches standing here, as the old Location panel's 🛠️ Workbenches: furniture of the place, not drawn while
-       walking. A walk keeps the room of the ones drawn where it began, laid out and not drawn (UI port U9e). -->
+       walking. A walk keeps the room of the ones where the player last stood, laid out and not drawn (UI port U9e).
+       Last in the panel (UI port U9f): benches that come or go at an arrival move no box after them, and the room
+       they leave is held at the panel's end (`panelEl`). The old drew them above the place's other sections. -->
   {#if keptBenches.length}
     {@const away = !!view.travel}
     <h2 class:away inert={away}>🛠️ Workbenches</h2>
@@ -231,13 +285,6 @@
       {/each}
     </div>
   {/if}
-
-  <CloneActivities />
-  <SeaPanel />
-  <FestivalPanel />
-  <SkyPanel />
-
-  <AscentPanel />
 </section>
 
 <style>

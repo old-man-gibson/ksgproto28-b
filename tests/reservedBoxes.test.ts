@@ -71,6 +71,7 @@ import { ARCANE_WORD_LIST } from '../src/systems/arcane/defs';
 import { composeArcane, COOLDOWN_RANGE, MAX_STACK, splitWordId } from '../src/systems/arcane/grammar';
 import { maxSentenceWords } from '../src/systems/arcane/legal';
 import MapCard from '../src/systems/atlas/MapCard.svelte';
+import { noteStanding } from '../src/systems/atlas/standing.svelte';
 import { legTime } from '../src/systems/atlas/route';
 import CharacterPanel from '../src/systems/attributes/CharacterPanel.svelte';
 import ActiveSkills, { ACTION_WHEN, BUFF_WIDEST, CLOCK_WHEN, CLOCK_WIDEST, NOT_READY, TECHNIQUE_WHEN } from '../src/systems/combat/ActiveSkills.svelte';
@@ -89,6 +90,7 @@ import StationsRow, { STAY_WIDEST, TIME_MARKS, TIME_WIDEST } from '../src/system
 import { selectActivity, soleCombatActivity, SPOTS, travelTo, type WorldState, type WorldView } from '../src/systems/world';
 import LocationPanel from '../src/systems/world/LocationPanel.svelte';
 import Figure from '../src/ui/components/Figure.svelte';
+import { viewOf } from '../src/ui/game.svelte';
 import RateChip, { RATE_WIDEST } from '../src/ui/RateChip.svelte';
 import { combatOf, huntingGame, inscribe, learn, patchFight, stage } from './combatHelpers';
 import { ask, makeGame, patch } from './helpers';
@@ -798,14 +800,85 @@ describe('the Location panel: the Workbenches and the Ascent panel keep their ro
     expect(ruleOf(styleOf('src/systems/atlas/AscentPanel.svelte'), '.ascent.away')).toContain('visibility: hidden;');
   });
 
-  it('the memory is the page’s while the panel is on screen: a panel opened during a walk keeps no room', () => {
-    // Module memory (it outlives one render), ended when the panel leaves the screen. A server render never mounts.
+  it('where the player last stood is recorded on every publish from the page’s start, the panel on screen or not; the panels keep no memory of their own (UI port U9f)', () => {
+    // The record runs at the page's every publish (a server render runs no effect: the panels also note it when drawn).
+    // It reads the page's views handed in: a system's .ts file does not import the UI (tests/structure.test.ts).
+    const record = readFileSync('src/systems/atlas/standing.svelte.ts', 'utf8');
+    expect(record).toMatch(
+      /\nexport function recordStanding\(read: ViewOf\): void \{\n {2}\$effect\.root\(\(\) => \{\n {4}\$effect\.pre\(\(\) => \{\n {6}noteStanding\(read\);\n {4}\}\);\n {2}\}\);\n\}\n$/,
+    );
+    expect(record).toMatch(/export function noteStanding\(read: ViewOf\): void \{\n {2}const w = read\(world\);\n {2}if \(w\.travel\) return;\n/);
+    // Started once, by the Location panel's module: the page loads it at its start (src/systems/panels.ts), the panel shown or not.
     const location = readFileSync('src/systems/world/LocationPanel.svelte', 'utf8');
-    expect(location).toMatch(/<script module lang="ts">[\s\S]*?\n {2}let standingBenches: [^=]+= \[\];\n<\/script>/);
-    expect(location).toMatch(/onMount\(\(\) => \(\) => \{\s*standingBenches = \[\];\s*\}\);/);
-    const ascent = readFileSync('src/systems/atlas/AscentPanel.svelte', 'utf8');
-    expect(ascent).toMatch(/<script module lang="ts">[\s\S]*?\n {2}let standingSection: TowerSection \| null = null;\n<\/script>/);
-    expect(ascent).toMatch(/onMount\(\(\) => \(\) => \{\s*standingSection = null;\s*\}\);/);
+    const moduleScript = /^<script module lang="ts">\n([\s\S]*?)<\/script>\n/.exec(location)?.[1];
+    expect(moduleScript?.replace(/^ *\/\/.*\n/gm, '')).toBe(
+      "  import { viewOf } from '../../ui/game.svelte';\n  import { recordStanding } from '../atlas/standing.svelte';\n\n  recordStanding(viewOf);\n",
+    );
+    expect(readFileSync('src/systems/atlas/AscentPanel.svelte', 'utf8')).not.toContain('<script module');
+    for (const file of ['src/systems/world/LocationPanel.svelte', 'src/systems/atlas/AscentPanel.svelte']) {
+      const source = readFileSync(file, 'utf8');
+      expect(source, file).not.toContain('onMount');
+      expect(source, file).toContain('noteStanding(viewOf);');
+      expect(source, file).toContain('lastStanding()');
+    }
+  });
+
+  it('a panel drawn first during a walk keeps the room of where the player last stood', () => {
+    const k = standingAt('ascent_foot');
+    // The record at the publish before the walk: the panel is not drawn.
+    noteStanding(viewOf);
+    expect(k.dispatch(travelTo({ to: 'granary_gate' })).ok).toBe(true);
+    const walking = ascentOf(render(LocationPanel).body)!;
+    expect(walking).toMatch(/class="ascent[^"]*\baway\b/);
+    expect(walking).toMatch(/\binert(="")?/);
+    arrive(k);
+    standingAt('granary_kitchens');
+    noteStanding(viewOf);
+    expect(page.kernel!.dispatch(travelTo({ to: 'granary_gate' })).ok).toBe(true);
+    const benches = benchesOf(render(LocationPanel).body)!;
+    expect(benches.buttons).toEqual(['cooking']);
+    for (const part of [benches.head, benches.list]) {
+      expect(part).toMatch(/class="[^"]*\baway\b/);
+      expect(part).toMatch(/\binert(="")?/);
+    }
+  });
+
+  it('a change of place keeps the panel’s height; the room left at its end goes back once that cannot pull the frame’s scroll back (UI port U9f)', () => {
+    // Measured in the browser (docs/UI.md, U9f): leaving Kystel's Anvil with the frame scrolled to its end.
+    const source = readFileSync('src/systems/world/LocationPanel.svelte', 'utf8');
+    expect(source).toContain('<section class="panel" aria-label="Location" bind:this={panelEl}>');
+    expect(source).toContain("const actsPlace = $derived(`${view.spot.id}:${view.travel ? 'walk' : 'stand'}`);");
+    // Before the change reaches the page: the panel's height is its least height.
+    expect(source).toMatch(/\$effect\.pre\(\(\) => \{\n {4}void actsPlace;\n {4}untrack\(\(\) => \{\n {6}if \(panelEl\) panelEl\.style\.minHeight = `\$\{panelEl\.offsetHeight\}px`;/);
+    // Given back where the frame's scroll stays without it: after each change, and at each scroll of the frame.
+    expect(source).toContain('while (last && !last.getClientRects().length) last = last.previousElementSibling;');
+    expect(source).toContain('const extra = last ? panel.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom : 0;');
+    expect(source).toContain('if (top > Math.max(0, height - extra - shown) + 0.5) return;');
+    expect(source).toMatch(/void actsPlace;\n {4}untrack\(giveBack\);/);
+    expect(source).toContain("frame.addEventListener('scroll', giveBack, { passive: true });");
+  });
+
+  it('the Ascent panel first of the place’s sections, the Workbenches last (UI port U9f): at the three ladder places with benches', () => {
+    const source = readFileSync('src/systems/world/LocationPanel.svelte', 'utf8');
+    const markup = source.slice(source.lastIndexOf('</script>'), source.indexOf('<style>'));
+    // The Activities card, the Ascent panel, the sections that come and go with the place, the benches.
+    expect(markup).toMatch(
+      /\n {6}<\/div>\n {4}<\/div>\n {2}<\/div>\n\n {2}<!--[^]*?-->\n {2}<AscentPanel \/>\n\n {2}<CloneActivities \/>\n {2}<SeaPanel \/>\n {2}<FestivalPanel \/>\n {2}<SkyPanel \/>\n\n {2}<!--[^]*?-->\n {2}\{#if keptBenches\.length\}[^]*?\n {2}\{\/if\}\n<\/section>\n/,
+    );
+    for (const [spot, benches] of [
+      ['f15_hall', ['cooking']],
+      ['f15_workshop', ['alchemy', 'forging']],
+      ['f17_hamlet_forge', ['forging']],
+    ] as const) {
+      standingAt(spot);
+      const html = bare(render(LocationPanel).body);
+      expect(benchesOf(html)?.buttons, spot).toEqual(benches);
+      const ascent = html.indexOf('data-testid="ascent-panel"');
+      expect(ascent, spot).toBeGreaterThan(0);
+      expect(html.indexOf('🛠️ Workbenches</h2>'), spot).toBeGreaterThan(ascent);
+      // Nothing after them in the panel.
+      expect(html.slice(html.indexOf('data-testid="location-benches"')), spot).toMatch(/^[^]*?<\/button>\s*<\/div>\s*<\/section>\s*$/);
+    }
   });
 
   it('the Workbenches: drawn standing; walking, the benches of the place left keep their room, not drawn and inert; gone on arrival where none stand', () => {

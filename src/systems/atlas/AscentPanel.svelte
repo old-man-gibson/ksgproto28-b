@@ -1,23 +1,10 @@
-<script module lang="ts">
-  import type { TowerSection } from './stops';
-
-  /**
-   * The section the panel drew when the player last stood somewhere. The old
-   * drew the ladder only while standing; a walk keeps its room, not drawn, so
-   * the Location panel keeps its height from the first leg to the arrival (UI
-   * port U9e). Page memory, not game state, kept while the panel is on
-   * screen: a panel opened, or a page loaded, during a walk keeps no room.
-   */
-  let standingSection: TowerSection | null = null;
-</script>
-
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { viewOf } from '../../ui/game.svelte';
   import festival from '../festival';
   import ladder, { floorsInBand, type BandDef } from '../ladder';
   import world from '../world';
   import { bandIsOpen, mapRequest, setBandOpen } from './ladder.svelte';
+  import { lastStanding, noteStanding } from './standing.svelte';
   import { floorRange, MARK_ICON, regionOfTower, towerSection, type StopView } from './stops';
 
   /**
@@ -44,16 +31,21 @@
       : null,
   );
 
-  /** Standing: the ladder here, if any. Walking (the view has no tower then): the one drawn where the walk began. */
+  /**
+   * Standing: the ladder here, if any. Walking (the view has no tower then):
+   * the ladder where the player last stood (`standing.svelte.ts`, recorded
+   * with the panel on screen or not), whose room the panel keeps, not drawn
+   * (UI ports U9e, U9f).
+   */
   const kept = $derived.by(() => {
-    if (!view.travel) standingSection = sectionHere;
-    return standingSection;
+    if (!view.travel) {
+      noteStanding(viewOf);
+      return sectionHere;
+    }
+    const at = lastStanding().ladder;
+    return at?.towerHere ? towerSection(at, at.towerHere, bandIsOpen) : null;
   });
   const away = $derived(!!view.travel);
-  // Off screen the panel draws nothing to keep: the memory ends with it.
-  onMount(() => () => {
-    standingSection = null;
-  });
 
   /** The band header's second line: its floors, unless the name says it, and its order. */
   function bandSub(band: BandDef): string {
