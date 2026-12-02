@@ -2118,6 +2118,303 @@ screenshots.
   on the build without the art and drew the kept controls back (5 points
   refused), a race of the harness.
 
+### U9g A page loaded during a walk, the sections under the Ascent panel
+
+- Added 2026-12-02 after U9f. The user's word on 2026-12-01: "I don't want
+  any jumps, so fix those." U9f's two "Not held, named" (a page loaded
+  during a walk; the sections between the Ascent panel and the Workbenches)
+  and what U9f did not check (drawn scrollbars, keyboard focus in the boxes
+  U9e and U9f made scroll, the Location panel's end). A box held still
+  costs room kept empty, a box that scrolls, or a label cut short; each
+  cost is listed below for the user to confirm. What is drawn and what is
+  hidden follow the old rules; only room is kept.
+- Old sources: `panels/LocationPanel.svelte` 280 to 304 (the clone buttons
+  after each gathering or job button, and the "Here" line, in the standing
+  strip), 367 to 375 (the map card, the Festival panel, the destination
+  preview while walking) and 391 (the Sea panel in the place's card);
+  `panels/FestivalPanel.svelte` 69 to 145; `panels/SeaPanel.svelte` 48 to
+  133; `MapCard.svelte` 468 to 490 (the toggle line, the region switch on a
+  line of its own under it); `panels/AscentPanel.svelte` 200 to 205 (the
+  forfeit note).
+- Rebuild: `atlas/standing.svelte.ts`, `atlas/AscentPanel.svelte`,
+  `world/LocationPanel.svelte`, `facet/CloneActivities.svelte`,
+  `sea/SeaPanel.svelte`, `sea/SeaReadout.svelte`,
+  `festival/FestivalReadout.svelte`, `atlas/MapCard.svelte`,
+  `stations/StationsRow.svelte`, `tests/reservedBoxes.test.ts`.
+- The comparison. Each line: the old build, the rebuild before U9g, the mark.
+  Sizes in gothic.
+  1. A page loaded during a walk. Old: walking, the destination preview and
+     none of the place's sections, loaded or not; at the arrival the place's
+     card and sections came. Before (U9f): the record of where the player
+     last stood started with the page and held nothing until the player
+     stood; a page loaded during a walk kept no room, and at the arrival the
+     place's sections came under the Activities card and the panel grew at
+     its end (1,123 to 1,838 px, Hamlet Square to Kystel's Anvil). Ported: a
+     walk's first look takes the leg under way's start (the world view's
+     spot while walking) unless the record is there already; `standingAt`
+     reads that spot's benches and ladder from the published views. Later
+     looks during the walk keep it. A page loaded during a walk keeps the
+     room of the leg's start's sections, laid out, not drawn, inert, as a
+     panel open since the first leg; at the arrival the place's own take it.
+  2. The Shadow clones' row. Old: a "Clone" button after each gathering or
+     job activity's button and a "Here" line under them, in the standing
+     strip; nothing while walking. Before (U9f): a section under the Ascent
+     panel, drawn walking too, its buttons wrapping (six at the Mountain
+     Base, in two rows): its height followed the place (258 to 154 px, the
+     Mountain Base to Hamlet Square) and moved the readouts and Workbenches
+     under it. Ported: right under the Activities card, above the Ascent
+     panel; the buttons in a box one button row tall at every place ("No
+     job or gathering here." in it where none), more scroll inside, the
+     gutter kept; the status line one line; walking, kept, not drawn, inert.
+  3. The Sea readout. Old: one card in the place's card, standing only: the
+     side, crates won, the convoy block at a water, the battery and its
+     hold, the port price on the merchants' side. Before (U9f): one card
+     under the Ascent panel, drawn walking too; the convoy block came and
+     went with the place (458 to 664 px, the Yard to the Roadstead), the
+     sign control at a berth (361 to 309 px, the Merchant Berth to the
+     Quay); a section drawn under it would have moved with it. Ported: the
+     harbor's card (what every harbor place shows: one height for a side),
+     then a berth's sign row and a water's convoy card after it, in boxes of
+     their own; nothing after them, so their coming and going moves no box;
+     walking, kept, not drawn, inert.
+  4. The harbor card's side words at a berth's sign press. Old
+     (`panels/SeaPanel.svelte` 51 to 65): the side's words alone under the
+     side's line; when a side was picked the words for none gave way to the
+     side's, and the lines under them moved with the change. Before (U9f,
+     and on this branch until `24f86d6`): the same; in gothic the words for
+     none are one line (18 px) and the merchants' two (36 px): the press
+     moved the 9 boxes under them 18 px down (the crates' two lines, the
+     battery's heading, its line, its hold and the hold's four items), the
+     card 309.5 to 457.8 px. Ported: the side's words in one cell with the
+     words for none and every side's, laid out, not drawn, hidden from
+     assistive technology: the cell is as tall as the longest at every
+     width. At the press the card grows only at its end, by the merchants'
+     port price, as the sign row after it goes.
+  5. The Festival readout. Old: one card, drawn walking or standing while
+     an attempt holds the player: the phase's lines (the dark room's
+     counts, the preparation's clock, enter button and the field's preview,
+     the royale's field), the door's paragraph last. Before (U9f): one card
+     whose height followed the phase (227 to 575 px at the dark room's door,
+     575 to 226 px at the royale ride's start, 1,191 px on the field).
+     Ported: two boxes. The attempt's card one height in every phase (what
+     every phase shows first, then every phase's lines in one cell, only
+     the phase's own drawn); after it the preparation's card or the royale
+     field's card, none in the dark room, on the climb or at the end;
+     nothing after them. The enter row is one line, its note cut at the
+     row's end; each section of the field's preview one line, cut (the
+     title holds it).
+  6. The Ascent panel. Old: at the panel's end, drawn standing; its cards
+     as tall as their terms. Before (U9f): first of the place's sections; a
+     card that lost a term moved the bands under it and every section after
+     the panel (643 to 607 px at the dark room's door: band 6's cards 91 to
+     54 px, the bands under them 36 px up). Ported: before a change of the
+     ladder's reads reaches the page, each card and band takes its height
+     as its least height, while the panel is open, a change of place or of
+     floor included; the panel's box too while a section after it is laid
+     out. The forfeit note's room stays, not drawn, in the tower it was
+     drawn in after the attempt ends. The player's own fold of a band gives
+     the room back at once; the panel opened again starts from the ladder's
+     own heights.
+  7. The Location panel's hold. Before (U9f): the panel's height held as its
+     least height at a change of place. Ported: also at a change of the
+     festival attempt's phase or its end, and of the harbor side picked at
+     a berth (the sign row goes).
+  8. The map card's title. Old: the toggle line on its own, the region
+     switch under it: a title of another width moved nothing. Before (U9b
+     to U9f): the region tabs on the title's line, after it: a ride or walk
+     to an area with another name moved them (the title 340 to 256 px, the
+     first tab's x 701 to 617). Ported: the title in a slot of one width
+     (22rem, at most half the line), cut at its end; the tabs at one x.
+  9. The Activities row's dim line. Before (U9e to U9f): "No activity
+     here." alone stood at the row's top, "On arrival at" beside the end's
+     buttons centred on their line: a walk from the dark room's door to the
+     Hall moved it 13 px down. Ported: the row's first line is a button
+     tall in every state (a strut of no width).
+  10. The boxes that scroll, with a drawn scrollbar and the keyboard
+     (U9f's unchecked): the Stations row's drawn scrollbar (10 px in Edge on
+     Windows) stood 2 px under the buttons and cut the bottom of every
+     focus ring, and the first station's ring had no room at the row's
+     start (4 px cut). Ported: under the buttons a ring's reach and a thin
+     scrollbar's room (the row 70 px, 2 px taller); the box reaches a ring's
+     reach past the row's start with as much padding. The Activities box in
+     Iron Threshold: a button is not a whole number of pixels tall, and a
+     focused button scrolled into view lost 0.6 px of its ring; the scroll
+     padding is a pixel past the ring's reach.
+  11. The Sky readout. Old: the forecast in the header weather chip's card.
+     Before and ported: drawn at phone width only (U8b); at desktop width it
+     is not laid out, takes no room and moves nothing. Its phone width is
+     U10's (D3).
+- Differences kept, for the user to confirm:
+  - A page loaded during a walk keeps the room of the leg under way's
+    start, not of the place the walk began at (the page did not see it).
+  - The Shadow clones' row stands above the Ascent panel, one button row
+    tall: at the Mountain Base the six buttons scroll inside it; where a
+    place has none, "No job or gathering here." fills the row. The gutter is
+    kept: where the browser draws scrollbars the row is narrower by it.
+  - The Sea readout is up to three boxes: the harbor's card, then a berth's
+    sign row or a water's convoy card (the old drew the convoy block above
+    the battery, in one card).
+  - The harbor card's side words keep the room of the longest of the five
+    (36 px in gothic at 1,440 px, 50 to 55 px in the other themes and
+    without the art): the words for none and a shorter side's leave room
+    empty under them (18 px in gothic for the words for none).
+  - The Festival readout is two cards; the attempt's card keeps the room of
+    its tallest phase, empty in a shorter one; the enter row's note and each
+    section of the field's preview are cut at one line (the title holds
+    the whole text).
+  - The Ascent panel: a card or band that loses a term keeps its room,
+    empty, while the panel is open; so does the forfeit note's room after
+    an attempt ends; the panel's box keeps its height while a section after
+    it is laid out. The room goes back when the panel is opened again.
+  - The map's title stands in a slot of 22rem (at most half the line): a
+    short title leaves room empty, a longer one is cut at the slot's end.
+  - "No activity here." stands 13 px lower than before, centred on a
+    button's line.
+  - The Stations row is 70 px, 2 px taller than U9f's.
+  - The frame's scrollbar thumb changes length when the Location panel's
+    held room at its end goes back (no box moves).
+- Not held, named:
+  - A box that grows still moves the boxes after it. In the Ascent panel a
+    card that gains a term (the festival's refusal or forfeit words at the
+    attempt's start in the dark room, a lockout's line after a lost
+    attempt, a floor's clear terms when it opens) or the forfeit note at
+    the attempt's start moves the bands under it and the sections after the
+    panel. Not sampled in a state where one comes. Holding it needs every
+    card at the height of its longest term list, or cards of one height
+    whose terms scroll.
+  - An arrival at a place with no ladder, or with another tower's: the
+    Ascent panel goes or changes and the sections under it take its place.
+    Not sampled.
+- Measurement: as U9f (a box counts as moved when its offsets and its
+  sub-pixel rect both change; named boxes against their first sample in a
+  theme), with every moved box listed and sorted: place (its start moved),
+  size only (its start kept, its end moved), empty (no area before or
+  after: a box that came or went). Boxes laid out and not drawn (the room
+  kept during a walk) are not counted.
+- The browser check (Edge headless, its own profile, 1,440 x 900), all five
+  themes: the dev server (5602, `--strictPort`) and the build without
+  `src/assets/licensed/` (5603, `vite preview --strictPort` of a worktree of
+  the branch, no font or image in its `dist`). Box sampling every 200 ms
+  over U9f's 51 windows and 16 for U9g at `8cdab1f`: the dark room's last
+  wave won, with the clone row and without (the door opens, the Festival
+  readout turns to the preparation); from the dark room's door to the
+  Hall; the climb into the royale from the readout's button to the field;
+  walks each way between floor 15's Hall and Ration Stores (the clone row
+  and the Festival readout in the preparation), floor 11's Merchant Berth
+  and Quay, one way from the Yard to the Roadstead, the Roadstead to the
+  Quay and floor 17's Mountain Base to Hamlet Square (the clone row); a
+  page loaded during four walks (the Ration Stores to the Hall, the Quay
+  to the Roadstead, Hamlet Square to Kystel's Anvil, the Merchant Berth to
+  the Quay); a berth's sign press (its window in this run ended at the
+  press: below). 67 windows a theme; 2,899 to 2,917 samples of 947 to 952
+  boxes a theme with the art, 2,953 to 2,985 of 936 or 937 without.
+  Moved: 103 or 104 drawn boxes a theme with the art, 105 or 106 without.
+  None changed place but U9f's countdown of the second
+  buff row without the art (2 a theme: a buff ended and another took the
+  row between two samples; by name no buff moved, 169 to 179 pairs of
+  samples with the same list a theme, 16 or 17 list changes, 0 moves).
+  The rest kept their start, every theme on both builds:
+  - 42: the Location panel's box and its holder at their end, in the 21
+    windows whose change of place, phase or side changes the panel's
+    height; nothing is drawn after them.
+  - 42: the map column's seven stop rows on floor 6's ladder, in the walks
+    between the Merchant Berth and the Quay and the page loaded on one: a
+    row's ride time (17 px) goes while the player walks and comes back at
+    the arrival, and the row's name box takes its width; the rows keep
+    their boxes.
+  - 5 or 6: the Stations row's caption, its text's box in the caption's
+    slot (355 to 120 px wide in gothic), at a walk's start or end and at
+    the end of a knockout return (U9f's).
+  - 4: the Activities row's dim line, its text's box ("No activity here."
+    against "On arrival at"), from the row's start.
+  - 4: the Sea readout's end: a water's convoy card (458 to 686 px in
+    gothic, the Yard to the Roadstead and the Roadstead to the Quay), a
+    berth's sign row (361 to 309 px, the Merchant Berth to the Quay and
+    back); nothing is drawn after them.
+  - 3: the Festival readout's end: the preparation's card comes at the
+    door (250 to 609 px, with the clone row and without) and goes at the
+    royale ride's start; nothing is drawn after it.
+  - 2: the map's stop detail: a line at its end comes (36 px) at a ride's
+    or a walk's start.
+  - 1: the map's title, its box in the slot of one width (340 to 256 px
+    at the ride to the arena); the tabs keep their x.
+- The sign press, sampled again at `24f86d6` after a harness fix (below),
+  all five themes on both builds: 4 boxes changed size a theme, none changed
+  place: the harbor card and the readout at their end (gothic with the
+  art: the card 328 to 458 px by the merchants' port price, the readout
+  380 to 458 px as the sign row goes) and the Location panel's box and
+  holder at their end. The side's words' cell kept one height through the
+  press in every theme on both builds: 44.4 px in gothic with the art (two
+  lines and the cell's margin), 58.4 in Iron Threshold, 62.6 in dark,
+  light, parchment and in gothic without the art.
+- Floor 11's Sea windows again at `24f86d6` (the four walks and the two
+  pages loaded during a walk), all five themes on both builds: the same
+  boxes as at `8cdab1f` changed size, none changed place. With no side the
+  words for none keep the longest words' room, 18.2 px more in gothic with
+  the art (the readout 361 to 380 px at the Merchant Berth, 309 to 328 at
+  the Quay, offsets rounded).
+- The frame watch, through U9f's eight arrivals with the frame scrolled to
+  its end, every theme on both builds: the frame's scroll and the
+  Activities box's place in the viewport did not change; at the two
+  arrivals at a bench place from a place without (the Hall from the Ration
+  Stores, Kystel's Anvil from Hamlet Square) only the scroll height grew
+  (gothic with the art: 1,788 to 1,929 px at the Hall, 1,715 to 1,856 at
+  the Anvil).
+- Drawn scrollbars and keyboard focus (U9f's unchecked): Edge without
+  `--hide-scrollbars`, so it draws its 10 px scrollbars, all five themes on
+  both builds. Seven boxes that scroll: the Activities box with eight
+  buttons and with one row, the Stations row, the clone row's box, the
+  fight's buff box, the rail's condition chips, the Character panel's
+  condition list. In each: which bar is drawn and its room, as loaded,
+  with its items copied until it scrolls, and with one item; then Tab
+  through every control in it, the focused control scrolled into view
+  inside its box, its focus ring whole on every side (inside the box's
+  visible rect, clear of the scrollbar), no box outside it moved. 69 focus
+  stops a theme on each build (40 in the copied lists), 0 problems, 0
+  moves. The first run's parchment rail had no chip to focus (the fight's
+  conditions had ended); run again, 12 stops, 0 problems. Before
+  `37a3547`: the Stations row's scrollbar cut 2 px off the bottom of every
+  ring and the first station's ring 4 px at the row's start; in Iron
+  Threshold the Activities box cut 0.6 px off a ring scrolled into view.
+- The Location panel's end (U9f's unchecked): from the panel to the frame
+  no border, background, shadow, outline or padding marks the panel's end
+  in any theme (the panel and its content none; the body 8 px of padding;
+  the frame's own border and inset shadow stand at the frame's edge). The
+  held room after the last section shows as the frame's own background.
+- Hit-tests: elementFromPoint at the centre and four inset corners of every
+  control U9g moved or changed, each scrolled into view (the clone row's
+  buttons in their box, the Sea readout's sign and sail controls, the
+  Festival readout's controls, the Activities, Workbenches and Ascent panel
+  controls, the stations, the map's title toggle and region tabs):
+  standing at, walking from (paused) and arrived after the Mountain Base
+  to the path, the Roadstead to the Quay, the Hall to the Ration Stores in
+  the preparation, the Merchant Berth to the Quay, and on the royale
+  field. 195 controls and 970 points a theme on each build, 0 covered;
+  walking, the kept room's 51 controls take no click and are inert. U9f's
+  rounds on the branch: 130 controls and 650 points a theme, 0 covered, 28
+  inert; U9e's: 88 controls and 435 or 440 points, 0 covered, 27 inert.
+  At `24f86d6` the U9g rounds again: the same counts, 0 covered, 51 inert,
+  every theme on both builds.
+- What the sampling found and U9g held: the Ascent panel's least heights
+  went back at a change of floor (after the royale's climb the band that
+  had lost the dark room's line took its own height; 103 boxes 36 px up;
+  `8cdab1f`); the Activities row's dim line moved 13 px on the walk from
+  the dark room's door to the Hall (`8cdab1f`); the harbor card's side
+  words at a sign press (`24f86d6`, item 4). The harness's sign window
+  first stopped at the press (it ended a window on an action's result
+  other than a walk's), so the first full runs saw no sample after it;
+  fixed, it samples until 3 s after the side shows.
+- Not reached in a browser, named: the Ascent panel's growth (a term gained
+  at the dark room's attempt start, a lockout's line, a floor's clear
+  terms) and an arrival at a place with no ladder or another tower's (both
+  under "Not held, named"); the dark room's attempt start (the arrival in
+  the dark room), the royale's end (a win, a loss, a knockout, a forfeit)
+  and day ten's forced ride; the clone row's status line changing (a clone
+  sent, refused or blocked; one line of fixed height); the sail press and
+  a convoy leg's end (the convoy card's lines change text at one height);
+  a sign press with another side than the merchants (the same cell); the
+  phone width (D3), the Sky readout's only width.
+
 ### U10 Phone, tablet and Android
 
 - Held by D3: confirm with the user before it starts.
@@ -2288,3 +2585,4 @@ panel and evolution pick; Knockout dialog (shorter, same role).
 | 2026-12-01 | U9d | `ui-u9d` | The last boxes U9c's sampling found moving, and the buff line, compared line by line in section 2, U9d (5 lines). The holds (`06f7b4b`, `80c956d`, `3adde13`, `027be73`): the map's journey line on fixed columns (the leg under way, the rest of the journey, Cancel journey in a column it keeps in every state, hidden and disabled with no legs to cancel; on main Cancel's left edge ranged over 57 to 60 px per theme); the rate chip's figures in `Figure` slots as wide as "88.88" with each suffix fmt writes under 1e15 (fmt writes six characters at a rounding edge, one more than the old 5 ch); the Stations row's return button with every label it can show as hidden sizers ("Stay here", "Stop at" each of the 200 places and an unknown one; 187 to 211 px wide); the battle stage's foe scaled by its slot only and its picture alone by the size class, in a body that keeps the room of the largest (1.3 x 104 px), so the name and bars keep one size and place per slot (on main the front slot drew them at three); each buff countdown in a start-aligned `Figure` as wide as "(88m 88s)" on a line of two rows (`Figure` gains `align`). Tests (`871091a`, `80c956d`): `tests/reservedBoxes.test.ts` 31 (16 on main), each new case shown to fail with its hold taken back. No `.ts` file under `src/systems/` or `src/kernel/` changed (six `.svelte` files: four panels, two `src/ui/` components; the test): view cost and speed not run. `tests/outcomeDigests.ts` unchanged. `npm run verify` (`VITEST_MAX_FORKS=4`) at `80c956d`: the main checkout passed: svelte-check 0 errors and 0 warnings in 1,051 files, unit 4,770 passed (180 files, 1 skipped, 4 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14 (the three outcome digests as recorded), the build; a worktree without `src/assets/licensed/` and without the Facet core, as CI: svelte-check clean, unit 4,598 passed (178 files, 3 skipped, 108 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14, the build. Browser: Edge headless, its own profile, 1,440 x 900, all five themes, the dev server (5602, `--strictPort`), the build without the art (5603, `vite preview --strictPort` of a worktree) and main as the before (5604): box sampling every 200 ms over U9b's six screens, U9c's runs and U9d's (a fight that casts buffs, walks with the Location panel in view, a knockout cycle with the Stations row's return, floor 6's arrivals; 1,648 to 1,729 samples per theme and build): the journey line's parts, Cancel journey, the stay button and the rate figures 0 moves at one left edge and width; each foe slot one drawn box per part over 23 to 28 monsters in the front slot; the buffs 0 moves (9 per theme on main with seeded longer buffs). Still moving, all on the Location panel at a change of place, the same on main: the Activities row (a second line at a place with more activities or while walking; the Ascent panel and what follows move 52 px), a station's Go button (the leg time from where the player stands), the panel's box height; 346 to 358 moved boxes per theme with the art, 33 to 361 without, most of them the Ascent panel's parts; U9b's screens and U9c's runs otherwise 0. Hit-tests of Cancel journey, the stay button and the rate chip's and each foe's card trigger: 0 covered but the second foe's lower corners under the front foe's picture, the same points on main. Not checked: phone width (D3; the 250 px phone stage against the taller foe is U10's), the forge page, the old build side by side, a rate at a six-character edge in play, a buff count of 100 minutes or more, a huge monster in a sampled fight (staged once by a seed patch). |
 | 2026-12-01 | U9e | `ui-u9e` | The Location panel at a change of place, compared line by line in section 2, U9e (5 lines). The holds (`3d7423c`, `9a011f5`, `6b0daf0`, `a60b2c5`, `b2334e7`): the Activities row in a box two button rows tall at every place, standing or walking (U8's button unit; a taller row scrolls inside it, at four places in content and walking to two; on main the row took 44 to 261 px in gothic and every change of height moved the Ascent panel and what follows); the Workbenches and the Ascent panel, drawn only while standing (the old rule), keep their room while walking, laid out, not drawn and inert (page memory while the panel is on screen; on main the panel dropped from 1,671 to 1,045 px in gothic at every departure on floor 17); a station's time and marks in a `Figure` as wide as "8.8 s ⚔️ ⤵" and "8m 88s ⚔️ ⤵" (every route under ten minutes; the longest in content 100.4 s), so a station keeps one width wherever the player stands (on main up to 5 px apart). Kept: the Stations row's caption and note at one place (nothing the player sees moves). Left, with options for the user: a buff that ends moves the buffs after it. Tests (`b267c22`, `9a011f5`, `a60b2c5`): `tests/reservedBoxes.test.ts` 41 (31 on main), each new case shown to fail with its hold taken back (11 breaks); `tests/workbenches.test.ts` and `tests/tutorialScreen.test.ts` read the new rules. No `.ts` file under `src/systems/` or `src/kernel/` changed (three `.svelte` files; the tests): view cost and speed not run. `tests/outcomeDigests.ts` unchanged. `npm run verify` (`VITEST_MAX_FORKS=4`) at `a60b2c5`: the main checkout passed: svelte-check 0 errors and 0 warnings in 1,051 files, unit 4,780 passed (180 files, 1 skipped, 4 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14 (the three outcome digests as recorded), the build; a worktree without `src/assets/licensed/` and without the Facet core, as CI: svelte-check clean, unit 4,608 passed (178 files, 3 skipped, 108 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14, the build. Browser: Edge headless, its own profile, 1,440 x 900, all five themes, the dev server (5602, `--strictPort`), the build without the art (5603, `vite preview --strictPort` of a worktree) and main for the before of the new walks (5604): box sampling every 200 ms over U9b's six screens, U9c's, U9d's and U9e's runs (four walks on floor 17 between places whose Activities rows differ, one with a workbench; 38 windows and 1,820 to 1,883 samples per theme and build): the Activities box 0 moves at one place and size, the kept Workbenches 0 moves, each station one width; moved 71, 72, 71, 43 and 71 boxes per theme with the art, 74, 73, 73, 74 and 74 without (U9d's final run: 346 to 358 with the art), all on the Location panel: the stations after a change of the list (a change of place, the knockout return's end), the Stations row's caption and note at one index, the panel's height (and, named, the Ascent panel) at Kystel's Anvil's Workbenches; the U9e walks 39 moved per theme against 375 on main. The buff line with an 8 s buff seeded ahead of a 60 s one: the buffs after it move 106 to 120 px left when it ends, by theme. Hit-tests of every control U9e changed (67 per theme, standing and walking): 0 covered on both builds; walking, the kept sections' 17 controls take no click and are inert. Not checked: phone width (D3), the forge page, the old build side by side, walks between town places with Workbenches, the Shadow clone row, the Sea and Festival sections, keyboard focus into the scrolling Activities box in a browser. |
 | 2026-12-02 | U9f | `ui-u9f` | No box moves with the state (the user's word, 2026-12-01: no jumps), compared line by line in section 2, U9f (8 lines). The slot rule (`d13fbf1`): `src/ui/slots.ts`, an item keeps its slot while it lasts and one that ends leaves it empty until a new item takes it (`IdSlots` by id; `TimedSlots` for the fight's buffs, which have no id). The holds (`878554e`, `1793460`, `e3ad293`, `a5594b3`): the buffs one to a row in a box two rows high that scrolls, by the slot rule (before U9f a buff that ended moved the buffs after it 106 to 120 px), and `BUFF_WIDEST` "(88888888m 88s)" (content casts buffs of 108 minutes and more; the slot widened at the hundredth minute); the Character panel's condition rows of one height (facts cut at two lines), the rail's chips of one width, two to a line, in a box one line high that scrolls, a foe's icons from the plate's start, the three by the slot rule; the place pill as wide as the widest place's label; the Ascent panel first of the place's sections and the Workbenches last (before U9f the benches at the three ladder places with benches moved the Ascent panel 133 to 141 px), the panel's height held at a change of place until it cannot pull the frame's scroll back; where the player last stood recorded from the page's start (`atlas/standing.svelte.ts`, started by the Location panel's module script), so a panel opened during a walk keeps the room; the Stations row in two lines of fixed height, each station in a slot half the line wide by the slot rule, "Back" a tag in the newest station's button (before U9f a change of place moved the stations 32 px and the end of a return 664 px in gothic). Kept for the user to confirm: two buffs and two stations in view, the rest scroll; labels and facts cut at their slots; slot order, not the order of casting, strength or recency; empty room (an ended item's slot, a short place name, the panel's end after an arrival); the rail's box 4 px and the Stations row 26 px taller; the section order. Not held, named: a page loaded during a walk keeps no room (no record yet); a section between the Ascent panel and the Workbenches that changes height moves the Workbenches. Tests: `tests/reservedBoxes.test.ts` 51 (41 at U9e), `tests/slots.test.ts` 10 (new); each new case shown to fail with its hold taken back (26 breaks). `tests/outcomeDigests.ts` unchanged. View cost (`scripts/view-cost.ts` on five saves, five alternating pairs against main, medians in us per view, main; branch): floor 1 334; 360, floor 6 2,069; 2,115, floor 7 753; 748, floor 16 1,327; 1,301, floor 17 2,148; 2,114 (the ranges overlap; no system's view changed), `--check` passed. Speed, two alternating pairs (ratio against limit): floor 1 31.5 and 31.9 (main 33.1, 33.6; limit 51.57), floor 6 63.9 and 70.4 (main 63.3, 61.7; 72.35), town 10.1 and 9.0 (main 10.3, 10.4; 16.31), floor 7 41.2 and 43.4 (main 45.7, 44.7; 70.96): passed. `npm run verify` (`VITEST_MAX_FORKS=4`) at `8edf7b4`, machine load 9 to 35 %: the main checkout, svelte-check 0 errors and 0 warnings in 1,054 files, unit 4,800 passed (181 files, 1 skipped, 4 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14 (the three outcome digests as recorded), the build; a worktree without `src/assets/licensed/` and without the Facet core, as CI, svelte-check clean in 1,054 files, unit 4,628 passed (179 files, 3 skipped, 108 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14, the build. At `a5594b3` under load from other programs (40 to 77 %) budget passed 1 of 4 and budget-world 1 of 3, the rest over their wall-clock limits by 1 to 17 %, main the same in alternating pairs at the same load (8 hours of ticks: main 2,446 and 2,489 ms, the branch 2,438 and 2,579, limit 2,420). Browser (Edge headless, 1,440 x 900, five themes, the dev server and the build without the art): box sampling over 51 windows a theme, 16 or 17 boxes moved per theme with the art and 19 or 20 without, each named in section 2 (the Location panel's box and holder at their end, the Stations row's caption at the end of a return, a buff row's countdown where another buff took the row), the frame's scroll unchanged through every arrival at its end; hit-tests 109 controls and 545 points a theme on each build, 0 covered, the kept room's 28 controls inert. Not checked: the phone width (D3); scrollbar gutters where the browser draws scrollbars (headless hides them); a section between the Ascent panel and the Workbenches that changes height; a page loaded during a walk with such a section drawn; keyboard focus in the new boxes; the old build in a browser (its behaviour is read from its code and tests). |
+| 2026-12-02 | U9g | `ui-u9g` | A page loaded during a walk and the sections under the Ascent panel (the user's word, 2026-12-01: no jumps), compared line by line in section 2, U9g (11 lines). The holds (`18905a1`, `5adca61`, `37a3547`, `8cdab1f`, `24f86d6`): a walk's first look takes the leg's start as where the player last stood (`standingAt` reads it from the published views; no save change), so a page loaded during a walk keeps the room of the leg's start; the Shadow clones' row under the Activities card, one button row tall, its buttons scrolling inside its box (before U9g its height followed the place, 258 to 154 px); the Sea readout in up to three boxes (the harbor's card, then a berth's sign row or a water's convoy card), the side's words in one cell as tall as the longest (before U9g a sign press moved 9 boxes 18 px); the Festival readout in two cards, the attempt's card one height in every phase (before U9g 227 to 575 px at the dark room's door); the Ascent panel's cards and bands at their least heights while the panel is open, a change of floor included (before U9g a card that lost a term moved the bands under it 36 px); the Location panel's hold at a change of the attempt's phase and of the side too; the map's title in a slot of 22rem (before U9g the tabs moved 84 px); the Activities row's first line a button tall (before U9g its dim line moved 13 px); the Stations row's room for a ring and a thin scrollbar under its buttons and before its first; the Activities box's scroll padding a pixel past the ring's reach. Kept for the user to confirm: room kept empty (the leg's start's sections on a page loaded during a walk, the attempt's card in a shorter phase, an Ascent card that lost a term, the side's words for a shorter side, the map's title slot), the clone row's buttons scrolling at the Mountain Base, labels cut at one line (the enter row's note, the field preview's sections, the map's title), the Sea readout as up to three boxes, the Stations row 2 px taller. Not held, named: a box that grows (an Ascent card gaining a term, the forfeit note at an attempt's start) moves what follows it; an arrival at a place with no ladder or another tower's. Tests: `tests/reservedBoxes.test.ts` 60 (51 at U9f); each new case shown to fail with its hold taken back (31 breaks). `tests/outcomeDigests.ts` unchanged; no change in `src/kernel/`. View cost (`scripts/view-cost.ts` on five saves, five alternating pairs against main at `8cdab1f`, medians in us per view, main; branch): floor 1 255; 257, floor 6 1,508; 1,726, floor 7 535; 541, floor 16 919; 1,053, floor 17 1,734; 1,668; the script's import graph (261 files) reaches no Svelte file and no file the branch changed, and two trees at main's commit differed as much (floor 6 1,812 and 1,586, floor 16 1,032 and 923); `--check` passed. Speed, two alternating pairs at `8cdab1f`, both trees on C: (ratio against limit): floor 1 31.9 and 31.1 (main 31.3, 29.3; limit 51.57), floor 6 58.7 and 64.0 (main 65.0, 63.9; 72.35), town 10.0 and 11.1 (main 11.2, 10.0; 16.31), floor 7 39.8 and 44.1 (main 43.7, 39.8; 70.96): passed; `24f86d6` changes a component and a test only. `npm run verify` (`VITEST_MAX_FORKS=4`) at `24f86d6`: the main checkout, svelte-check 0 errors and 0 warnings in 1,054 files, unit 4,809 passed (181 files, 1 skipped, 4 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14 (the three outcome digests as recorded), the build; a worktree without `src/assets/licensed/` and without the Facet core, as CI, svelte-check clean in 1,054 files, unit 4,636 passed (179 files, 3 skipped, 109 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14, the build. Browser (Edge headless, 1,440 x 900, five themes, the dev server and the build without the art): box sampling over 67 windows a theme at `8cdab1f`, 103 to 106 drawn boxes moved per theme, none changing place but U9f's buff countdown without the art (each named in section 2), the frame's scroll unchanged through every arrival at its end; the sign press and floor 11's Sea windows again at `24f86d6`, none changing place, the side's words' cell one height through the press; drawn scrollbars and Tab through seven boxes that scroll, 69 focus stops a theme on each build, every ring whole, 0 moves; the Location panel's end unmarked; hit-tests 195 controls and 970 points a theme on each build at `24f86d6`, 0 covered, the kept room's 51 controls inert (U9f's rounds 130 controls and 650 points, U9e's 88 and 435 or 440, 0 covered). Not checked: the phone width (D3); the states named under "Not reached in a browser" in section 2, U9g; the old build in a browser (its behaviour is read from its code and tests). |
