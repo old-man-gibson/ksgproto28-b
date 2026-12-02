@@ -458,9 +458,10 @@ describe('the activity row keeps a button’s height (a U0 defect, fixed in U8)'
     // A 1px edge in the clickable edge colour (UI port U9b).
     expect(button).toContain('border: 1px solid var(--edge);');
     const location = readFileSync('src/systems/world/LocationPanel.svelte', 'utf8');
-    // The rule of `.acts` alone (after its comment), not the `.row, .acts` rule before it.
-    const rule = /\*\/\n {2}\.acts \{([^}]*)\}/.exec(location.slice(location.indexOf('<style>')))?.[1] ?? '';
-    expect(rule).toContain('min-height: max(var(--tap), calc(2 * var(--space-2) + 1.4em + 2px));');
+    // UI port U9e: the row sits in a box of two such buttons in every state (tests/reservedBoxes.test.ts).
+    const rule = /\*\/\n {2}\.acts-box \{([^}]*)\}/.exec(location.slice(location.indexOf('<style>')))?.[1] ?? '';
+    expect(rule).toContain('--act-h: max(var(--tap), calc(2 * var(--space-2) + 1.4em + 2px));');
+    expect(rule).toContain('height: calc(2 * var(--act-h) + var(--space-2));');
     // Iron Threshold: a 0.875rem line at 1.4 and 0.5rem padding is 37.6 px; --tap is 32 px.
     const iron = 2 * 8 + 1.4 * 14 + 2;
     expect(iron).toBeGreaterThan(32);

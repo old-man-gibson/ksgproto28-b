@@ -51,6 +51,29 @@
     ),
   );
 
+  // The Activities box (UI port U9e): two rows of buttons in every state. It scrolls only when its row is taller;
+  // otherwise it clips nothing (floor 0's pointer draws its ring past the button). A new place starts at the top.
+  let actsBox = $state<HTMLElement | null>(null);
+  let actsRow = $state<HTMLElement | null>(null);
+  let actsOver = $state(false);
+  $effect(() => {
+    const box = actsBox;
+    const row = actsRow;
+    if (!box || !row) return;
+    const measure = () => {
+      actsOver = box.scrollHeight > box.clientHeight + 1;
+    };
+    const watch = new ResizeObserver(measure);
+    watch.observe(row);
+    watch.observe(box);
+    return () => watch.disconnect();
+  });
+  const actsPlace = $derived(`${view.spot.id}:${view.travel ? 'walk' : 'stand'}`);
+  $effect(() => {
+    void actsPlace;
+    if (actsBox) actsBox.scrollTop = 0;
+  });
+
   /** A skill's level, 0 while it is not held (old `gs.skills[id]?.level ?? 0`). */
   function skillLevel(id: string): number {
     const walk = (nodes: readonly DeepReadonly<SkillNodeView>[]): number | null => {
@@ -126,40 +149,43 @@
   <h2>Activities</h2>
   <div class="card">
     <p class="desc">{view.spot.desc}</p>
-    <div class="acts" data-testid="location-activities">
-      {#each view.activities as a (a.id)}
-        {@const pointed = tutorialTarget === `activity:${a.id}`}
-        <!-- The wrapper is the button's size: the tutorial's outline and ring are drawn around it, never inside the row. -->
-        <span class="act" class:tutorial-target={pointed} class:glow={pointed} data-testid="activity-{a.id}">
-          <Button
-            variant={view.activity?.id === a.id ? 'primary' : 'plain'}
-            pressed={view.activity?.id === a.id}
-            disabled={a.blocked !== null || view.recovering}
-            title={a.blocked ?? a.kind}
-            onclick={() => run(send(selectActivity({ activity: view.activity?.id === a.id ? null : a.id })))}
-          >
-            {a.icon} {a.name}{#if a.detail}<span class="detail">{a.detail}</span>{/if}
-          </Button>
-        </span>
-      {/each}
-      {#if view.travel}
-        {#if endKnown && end}
-          <span class="dim">On arrival at {getSpot(end).name}:</span>
-          {#each endActivities as a (a.id)}
+    <!-- Two rows of buttons standing and walking, at every place: more scroll inside (UI port U9e). -->
+    <div class="acts-box" class:over={actsOver} data-testid="location-activities-box" bind:this={actsBox}>
+      <div class="acts" data-testid="location-activities" bind:this={actsRow}>
+        {#each view.activities as a (a.id)}
+          {@const pointed = tutorialTarget === `activity:${a.id}`}
+          <!-- The wrapper is the button's size: the tutorial's outline and ring are drawn around it, never inside the row. -->
+          <span class="act" class:tutorial-target={pointed} class:glow={pointed} data-testid="activity-{a.id}">
             <Button
-              pressed={view.travel.intent === a.id}
-              onclick={() => run(send(setIntent({ activity: view.travel?.intent === a.id ? null : a.id })))}
+              variant={view.activity?.id === a.id ? 'primary' : 'plain'}
+              pressed={view.activity?.id === a.id}
+              disabled={a.blocked !== null || view.recovering}
+              title={a.blocked ?? a.kind}
+              onclick={() => run(send(selectActivity({ activity: view.activity?.id === a.id ? null : a.id })))}
             >
-              {a.icon} {a.name}
+              {a.icon} {a.name}{#if a.detail}<span class="detail">{a.detail}</span>{/if}
             </Button>
-          {/each}
-          {#if endActivities.length === 0}<span class="dim">nothing to start there.</span>{/if}
-        {:else}
-          <span class="dim">On the road to an unknown place.</span>
+          </span>
+        {/each}
+        {#if view.travel}
+          {#if endKnown && end}
+            <span class="dim">On arrival at {getSpot(end).name}:</span>
+            {#each endActivities as a (a.id)}
+              <Button
+                pressed={view.travel.intent === a.id}
+                onclick={() => run(send(setIntent({ activity: view.travel?.intent === a.id ? null : a.id })))}
+              >
+                {a.icon} {a.name}
+              </Button>
+            {/each}
+            {#if endActivities.length === 0}<span class="dim">nothing to start there.</span>{/if}
+          {:else}
+            <span class="dim">On the road to an unknown place.</span>
+          {/if}
+        {:else if view.activities.length === 0}
+          <span class="dim">No activity here.</span>
         {/if}
-      {:else if view.activities.length === 0}
-        <span class="dim">No activity here.</span>
-      {/if}
+      </div>
     </div>
   </div>
 
@@ -287,11 +313,32 @@
     align-items: center;
   }
 
-  /* A row of buttons keeps the height of a button with none in it: on the road, or at a spot with no activity.
-     A button is its padding, one line and its border, and at least --tap (Button.svelte): in Iron Threshold
-     38 px against a --tap of 32, so --tap alone let the row shrink when a walk began (UI port U8). */
-  .acts {
-    min-height: max(var(--tap), calc(2 * var(--space-2) + 1.4em + 2px));
+  /* The Activities box keeps two rows of buttons in every state: standing at a place with one activity or eight,
+     walking with "On arrival at" and the end's activities, on the road to an unknown place (UI port U9e). A button
+     is its padding, one line and its border, and at least --tap (Button.svelte): in Iron Threshold 38 px against a
+     --tap of 32 (UI port U8). A row taller than two (the Mountain Base, a place with crafts) scrolls inside the box,
+     as the description above it. The box reaches past the card's content by a ring's reach on every side, with as
+     much padding, so the buttons keep their place and a focus ring is not cut when it scrolls. */
+  .acts-box {
+    --act-h: max(var(--tap), calc(2 * var(--space-2) + 1.4em + 2px));
+    box-sizing: content-box;
+    height: calc(2 * var(--act-h) + var(--space-2));
+    margin: calc(-1 * var(--ring-reach));
+    padding: var(--ring-reach);
+  }
+
+  .acts-box.over {
+    overflow-y: auto;
+    /* Room for a focused button's ring when it is scrolled into view. */
+    scroll-padding-block: var(--ring-reach);
+    scrollbar-width: thin;
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its
+     focus ring sits inside it (docs/UI.md, U9b). */
+  .acts-box.over:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 
   .act {
