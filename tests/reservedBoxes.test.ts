@@ -102,7 +102,7 @@ import { entryPositions, MASTERY_LADDER, MAX_MASTERY_TIER, moveOf, POSITIONS, ru
 import { MONSTER_LIST } from '../src/systems/monsters';
 import { PSIONIC } from '../src/systems/psionic/defs';
 import { acceptedKey } from '../src/systems/quests';
-import type { SeaView } from '../src/systems/sea';
+import { SEA_SIDE_LIST, type SeaView } from '../src/systems/sea';
 import SeaReadout from '../src/systems/sea/SeaReadout.svelte';
 import { stayLabel } from '../src/systems/stations';
 import { applyStatus } from '../src/systems/statuses';
@@ -1295,7 +1295,7 @@ describe('the Location panel’s sections between the Activities card and the Wo
     expect(m![3]).toBeTruthy();
   });
 
-  it('the Sea readout: the harbor’s card one height for a side; a berth’s sign row and a water’s convoy card after it; walking, all kept', () => {
+  it('the Sea readout: the harbor’s card one height for a side, its side’s words one cell for every side and none; a berth’s sign row and a water’s convoy card after it; walking, all kept', () => {
     const k = standingAt('f11_roadstead');
     setCounters(k, { [acceptedKey('f11_join_merchants')]: 1 });
     const water = k.view().systems.sea as SeaView;
@@ -1304,8 +1304,8 @@ describe('the Location panel’s sections between the Activities card and the Wo
     const port: SeaView = { ...water, convoy: null, actions: [] };
     const berth: SeaView = { ...water, side: null, deal: null, convoy: null, actions: [{ ...water.actions[0], id: 'sign', label: 'Sign with The Merchants' }] };
     const html = (view: SeaView, away = false) => bare(render(SeaReadout, { props: { view, onAction: () => {}, away } }).body);
-    // The harbor's card holds no div: its end is the first </div>.
-    const harborOf = (h: string) => /<div class="card[^"]*" data-testid="sea-harbor">[\s\S]*?<\/div>/.exec(h)?.[0] ?? '';
+    // The harbor's card holds one div, the cell of the side's words: its end is the second </div>.
+    const harborOf = (h: string) => /<div class="card[^"]*" data-testid="sea-harbor">[\s\S]*?<\/div>[\s\S]*?<\/div>/.exec(h)?.[0] ?? '';
     const after = (h: string) => h.slice(h.indexOf(harborOf(h)) + harborOf(h).length);
     // At the water and at a port, one side: the same card; the convoy and the sail control after it, in a card.
     expect(harborOf(html(water))).toContain('The harbor');
@@ -1317,6 +1317,24 @@ describe('the Location panel’s sections between the Activities card and the Wo
     expect(harborOf(html(berth))).not.toContain('data-action');
     expect(after(html(berth))).toMatch(/^\s*<div class="acts[^"]*" data-testid="sea-actions">[\s\S]*data-action="sign"/);
     expect(after(html(berth))).not.toContain('sea-convoy-card');
+    // The side's words in one cell: the drawn words first, then the words for none and every side's, laid out, not
+    // drawn, hidden from assistive technology. The cell is as tall as the longest, with a side and with none, so a
+    // berth's sign press moves no line under it (UI port U9g; the old drew the side's words alone).
+    const NO_SIDE = 'Accept a join quest at one of the four berths on floor 11 to pick a side. One side a run: the other berths withdraw their offers.';
+    const wordsOf = (h: string) => {
+      const cell = /<div class="descs[^"]*">([\s\S]*?)<\/div>/.exec(harborOf(h))?.[1] ?? '';
+      return [...cell.matchAll(/<p class="([^"]*)"( aria-hidden="true")?>([^<]*)<\/p>/g)].map((m) => ({ off: /\boff\b/.test(m[1]), hidden: !!m[2], text: m[3] }));
+    };
+    const sizers = [NO_SIDE, ...SEA_SIDE_LIST.map((s) => s.desc)].map((text) => ({ off: true, hidden: true, text }));
+    expect(SEA_SIDE_LIST.length).toBe(4);
+    expect(water.side?.desc).toBe(SEA_SIDE_LIST.find((s) => s.id === 'merchants')?.desc);
+    expect(wordsOf(html(water))).toEqual([{ off: false, hidden: false, text: water.side!.desc }, ...sizers]);
+    expect(wordsOf(html(port))).toEqual(wordsOf(html(water)));
+    expect(wordsOf(html(berth))).toEqual([{ off: false, hidden: false, text: NO_SIDE }, ...sizers]);
+    const seaCss = styleOf('src/systems/sea/SeaReadout.svelte');
+    expect(ruleOf(seaCss, '.descs')).toContain('display: grid;');
+    expect(ruleOf(seaCss, '.descs > .desc')).toContain('grid-area: 1 / 1;');
+    expect(ruleOf(seaCss, '.off')).toContain('visibility: hidden;');
     // Walking: the whole readout kept, not drawn, inert; the panel passes the walk.
     expect(html(water, true)).toMatch(/<div class="sea[^"]*\baway\b[^"]*" inert(="")? data-testid="sea-readout">/);
     expect(html(water)).not.toMatch(/<div class="sea[^"]*\baway\b/);

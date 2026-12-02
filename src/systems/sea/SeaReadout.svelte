@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { DeepReadonly } from '../../kernel';
   import Button from '../../ui/components/Button.svelte';
-  import type { SeaAction, SeaView } from './index';
+  import { SEA_SIDE_LIST, type SeaAction, type SeaView } from './index';
 
   /**
    * The harbor band's readout (old `SeaPanel.svelte`): the run's side, crates
@@ -12,8 +12,12 @@
    * Layout rule: every line is present at a fixed height while the block is
    * shown. A leg ending, a kill or a count changes text, never the height.
    * The harbor's card holds what every harbor place shows: one height at
-   * every place for a side (the port price is the merchants' only), changed
-   * only by the player's pick of a side. What comes and goes with the place
+   * every place for a side (the port price is the merchants' only, at the
+   * card's end), changed only by the player's pick of a side. The side's
+   * words stand in one cell with every side's and the words for none, laid
+   * out and not drawn, so the cell is as tall as the longest and the lines
+   * under it stay where they stood when the player picks a side (UI port
+   * U9g; the old drew the side's words alone). What comes and goes with the place
    * stands after it, in boxes of its own (UI port U9g): a berth's sign
    * controls in a row, a water's convoy block and sail control in a card.
    * Nothing is drawn after them, so their coming and going moves no box.
@@ -31,6 +35,11 @@
   let { view, onAction, away = false }: Props = $props();
 
   const DEAL_NAMES: Record<string, string> = { duty: 'Duty waived', buyer: 'A broker', price: 'Haggled price' };
+
+  /** The side's words before a side is picked (old `SeaPanel.svelte`). */
+  const NO_SIDE = 'Accept a join quest at one of the four berths on floor 11 to pick a side. One side a run: the other berths withdraw their offers.';
+  /** Every words the side's cell can show: its height is the longest's. */
+  const SIDE_WORDS = [NO_SIDE, ...SEA_SIDE_LIST.map((s) => s.desc)];
 
   /** A berth's offers to join a side; the water's sail control (only with a convoy) goes in the convoy's card. */
   const signs = $derived(view.actions.filter((a) => a.id === 'sign'));
@@ -73,11 +82,16 @@
       <h3>The harbor</h3>
       {#if view.side}
         <p class="line"><strong>Side: {view.side.icon} {view.side.name}</strong></p>
-        <p class="desc dim">{view.side.desc}</p>
       {:else}
         <p class="line"><strong>Side: none.</strong></p>
-        <p class="desc dim">Accept a join quest at one of the four berths on floor 11 to pick a side. One side a run: the other berths withdraw their offers.</p>
       {/if}
+      <!-- The side's words, then every words the cell can show, laid out and not drawn: one height for every side. -->
+      <div class="descs">
+        <p class="desc dim">{view.side ? view.side.desc : NO_SIDE}</p>
+        {#each SIDE_WORDS as words, i (i)}
+          <p class="desc dim off" aria-hidden="true">{words}</p>
+        {/each}
+      </div>
       <p class="line">Crates won this run: {view.won.toLocaleString('en-US')}</p>
       <p class="line dim">Crates credited offline: {view.offline.toLocaleString('en-US')}, paid as cargo at 1 in {view.offlineShare}</p>
 
@@ -177,6 +191,20 @@
 
   .desc {
     margin: 0 0 var(--space-2);
+  }
+
+  /* One cell for the side's words and every side's: the longest sets its height (UI port U9g). */
+  .descs {
+    display: grid;
+  }
+
+  .descs > .desc {
+    grid-area: 1 / 1;
+  }
+
+  /* Another side's words: laid out, not drawn. */
+  .off {
+    visibility: hidden;
   }
 
   /* One line each, always present while shown: the text changes, the height does not. */
