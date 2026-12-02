@@ -35,8 +35,18 @@
  * - The Active Skills buff line: each countdown in a slot as wide as
  *   "(88m 88s)", two lines always there.
  *
- * Layout itself is measured in the browser (docs/UI.md, U9b, U9c and U9d);
- * these hold the structure that gives it.
+ * UI port U9e: the Location panel at a change of place (U9d's sampling).
+ *
+ * - The Activities box keeps two rows of buttons, standing or walking, at
+ *   every place; a taller row scrolls inside it.
+ * - The Workbenches and the Ascent panel, drawn only while standing, keep
+ *   their room while walking: laid out, not drawn, inert.
+ * - A station's time sits in a slot as wide as every time a route in content
+ *   can take, with both marks, so the station keeps its width wherever the
+ *   player stands.
+ *
+ * Layout itself is measured in the browser (docs/UI.md, U9b to U9e); these
+ * hold the structure that gives it.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
@@ -44,6 +54,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Command, Kernel } from '../src/kernel';
 import { COOLDOWN_RANGE } from '../src/systems/arcane/grammar';
 import MapCard from '../src/systems/atlas/MapCard.svelte';
+import { legTime } from '../src/systems/atlas/route';
 import CharacterPanel from '../src/systems/attributes/CharacterPanel.svelte';
 import ActiveSkills, { ACTION_WHEN, BUFF_WIDEST, CLOCK_WHEN, CLOCK_WIDEST, NOT_READY, TECHNIQUE_WHEN } from '../src/systems/combat/ActiveSkills.svelte';
 import BattleStage from '../src/systems/combat/BattleStage.svelte';
@@ -56,8 +67,9 @@ import { entryPositions, MASTERY_LADDER, MAX_MASTERY_TIER, moveOf, POSITIONS, ru
 import { MONSTER_LIST } from '../src/systems/monsters';
 import { PSIONIC } from '../src/systems/psionic/defs';
 import { stayLabel } from '../src/systems/stations';
-import StationsRow, { STAY_WIDEST } from '../src/systems/stations/StationsRow.svelte';
-import { selectActivity, soleCombatActivity, SPOTS, travelTo, type WorldState } from '../src/systems/world';
+import StationsRow, { STAY_WIDEST, TIME_MARKS, TIME_WIDEST } from '../src/systems/stations/StationsRow.svelte';
+import { selectActivity, soleCombatActivity, SPOTS, travelTo, type WorldState, type WorldView } from '../src/systems/world';
+import LocationPanel from '../src/systems/world/LocationPanel.svelte';
 import Figure from '../src/ui/components/Figure.svelte';
 import RateChip, { RATE_WIDEST } from '../src/ui/RateChip.svelte';
 import { combatOf, huntingGame, inscribe, learn, patchFight, stage } from './combatHelpers';
@@ -614,5 +626,205 @@ describe('the Active Skills buff line: each countdown in a slot as wide as BUFF_
     expect(ruleOf(css, '.buff')).toContain('font-variant-numeric: tabular-nums;');
     const figure = styleOf('src/ui/components/Figure.svelte');
     expect(figure).toMatch(/\.start > \.sizer,\s*\.start > \.figure \{\s*text-align: start;/);
+  });
+});
+
+// ---- UI port U9e ----
+
+/** A rendered body with Svelte's markers dropped. */
+const bare = (body: string) => body.replace(/<!--[\s\S]*?-->/g, '');
+
+/** A game standing at `spot` past floor 0 (the tutorial's screen trims the panel there), drawn by the page. */
+function standingAt(spot: string, seed = 3): Kernel {
+  const k = gameAt(seed, spot);
+  setCounters(k, { 'flag:tutorial_done': 1 });
+  page.kernel = k;
+  return k;
+}
+
+/** Run the walk under way to its end. */
+function arrive(k: Kernel): void {
+  for (let i = 0; i < 10_000 && worldOf(k).travel; i++) k.tick();
+  expect(worldOf(k).travel).toBeNull();
+}
+
+describe('the Location panel: the Activities box keeps two rows of buttons in every state (UI port U9e)', () => {
+  const css = styleOf('src/systems/world/LocationPanel.svelte');
+
+  /** The Activities box of a rendered panel: its tag, and the row it holds (null when the box holds anything else). */
+  const boxOf = (body: string) => {
+    const m = /<div class="acts-box[^"]*" data-testid="location-activities-box">\s*<div class="acts[^"]*" data-testid="location-activities">([\s\S]*?)<\/div>\s*<\/div>/.exec(bare(body));
+    return m ? m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : null;
+  };
+
+  it('the box is two button rows tall whatever the row holds; a taller row scrolls inside it, the buttons where they were', () => {
+    const box = ruleOf(css, '.acts-box');
+    // A button: its padding, one line and its border, and at least --tap (UI port U8's rule, now the box's unit).
+    expect(box).toContain('--act-h: max(var(--tap), calc(2 * var(--space-2) + 1.4em + 2px));');
+    expect(box).toContain('box-sizing: content-box;');
+    expect(box).toContain('height: calc(2 * var(--act-h) + var(--space-2));');
+    // The room for a focus ring inside the box, the box widened by as much: the buttons keep their place.
+    expect(box).toContain('margin: calc(-1 * var(--ring-reach));');
+    expect(box).toContain('padding: var(--ring-reach);');
+    expect(box).not.toContain('overflow');
+    expect(ruleOf(css, '.acts-box.over')).toContain('overflow-y: auto;');
+    expect(ruleOf(css, '.acts-box.over')).toContain('scroll-padding-block: var(--ring-reach);');
+    // The row inside it wraps and takes no height of its own.
+    expect(ruleOf(css, '.acts')).toContain('flex-wrap: wrap;');
+    expect(ruleOf(css, '.acts')).not.toContain('height');
+    // The button the unit reads.
+    const button = ruleOf(styleOf('src/ui/components/Button.svelte'), 'button');
+    expect(button).toContain('min-height: var(--tap);');
+    expect(button).toContain('padding: var(--space-2) var(--space-4);');
+    expect(button).toContain('border: 1px solid var(--edge);');
+  });
+
+  it('standing at eight activities or none, walking to a known place or an unknown one: the row is the box’s one child', () => {
+    const k = standingAt('f17_base');
+    discover(k, 'f17_path');
+    const base = boxOf(render(LocationPanel).body);
+    expect(base).toContain('Hunt the Base');
+    expect(base).toContain('Shelter in the Lee');
+    // Walking to the Base: "On arrival at" and its eight activities, in the same box.
+    patchWorld(k, (w) => {
+      w.spot = 'f17_path';
+      w.travel = { from: 'f17_path', to: 'f17_base', ticksLeft: 50, total: 100 };
+    });
+    const toBase = boxOf(render(LocationPanel).body);
+    expect(toBase).toMatch(/^On arrival at The Mountain Base: .*Hunt the Base.*Shelter in the Lee$/);
+    // Walking to a place not discovered.
+    patchWorld(k, (w) => (w.travel = { from: 'f17_path', to: 'f17_nest', ticksLeft: 50, total: 100 }));
+    expect(boxOf(render(LocationPanel).body)).toBe('On the road to an unknown place.');
+    // Standing where there is nothing to do.
+    standingAt('granary_gate');
+    expect(boxOf(render(LocationPanel).body)).toBe('No activity here.');
+  });
+});
+
+describe('the Location panel: the Workbenches and the Ascent panel keep their room while walking (UI port U9e)', () => {
+  /** The Workbenches heading's and list's opening tags and the list's benches; null when not laid out. */
+  const benchesOf = (body: string) => {
+    const html = bare(body);
+    const head = /<h2[^>]*>(?=🛠️ Workbenches<\/h2>)/.exec(html);
+    // The list holds buttons and spans only: its own end is the first </div>.
+    const list = /(<div class="card benches[^>]*data-testid="location-benches"[^>]*>)([\s\S]*?)<\/div>/.exec(html);
+    if (!head || !list) return null;
+    return { head: head[0], list: list[1], buttons: [...list[2].matchAll(/data-testid="bench-([^"]+)"/g)].map((m) => m[1]) };
+  };
+  /** The Ascent panel's opening tag; null when not laid out. */
+  const ascentOf = (body: string) => /<section class="ascent[^>]*data-testid="ascent-panel"[^>]*>/.exec(bare(body))?.[0] ?? null;
+
+  it('the hidden look: laid out, not drawn', () => {
+    expect(ruleOf(styleOf('src/systems/world/LocationPanel.svelte'), '.away')).toContain('visibility: hidden;');
+    expect(ruleOf(styleOf('src/systems/atlas/AscentPanel.svelte'), '.ascent.away')).toContain('visibility: hidden;');
+  });
+
+  it('the Workbenches: drawn standing; walking, the benches of the place left keep their room, not drawn and inert; gone on arrival where none stand', () => {
+    const k = standingAt('granary_kitchens');
+    const standing = benchesOf(render(LocationPanel).body)!;
+    expect(standing.buttons).toEqual(['cooking']);
+    expect(standing.head).not.toMatch(/away|inert/);
+    expect(standing.list).not.toMatch(/away|inert/);
+    expect(k.dispatch(travelTo({ to: 'granary_gate' })).ok).toBe(true);
+    const walking = benchesOf(render(LocationPanel).body)!;
+    expect(walking.buttons).toEqual(['cooking']);
+    for (const part of [walking.head, walking.list]) {
+      expect(part).toMatch(/class="[^"]*\baway\b/);
+      expect(part).toMatch(/\binert(="")?/);
+    }
+    arrive(k);
+    expect(benchesOf(render(LocationPanel).body)).toBeNull();
+    // A walk from a place with no bench keeps no room.
+    expect(k.dispatch(travelTo({ to: 'granary_kitchens' })).ok).toBe(true);
+    expect(benchesOf(render(LocationPanel).body)).toBeNull();
+  });
+
+  it('the Ascent panel: drawn standing on the ladder; walking, its room kept, not drawn and inert; gone on arrival off the ladder', () => {
+    const k = standingAt('ascent_foot');
+    expect((k.view().systems.world as WorldView).tower).not.toBeNull();
+    const standing = ascentOf(render(LocationPanel).body)!;
+    expect(standing).not.toMatch(/away|inert/);
+    expect(k.dispatch(travelTo({ to: 'granary_gate' })).ok).toBe(true);
+    // The view has no tower while walking: the panel draws the one it kept.
+    expect((k.view().systems.world as WorldView).tower).toBeNull();
+    const walking = ascentOf(render(LocationPanel).body)!;
+    expect(walking).toMatch(/class="ascent[^"]*\baway\b/);
+    expect(walking).toMatch(/\binert(="")?/);
+    arrive(k);
+    expect(ascentOf(render(LocationPanel).body)).toBeNull();
+  });
+});
+
+describe('the Stations row: a station’s time in a slot as wide as TIME_WIDEST (UI port U9e)', () => {
+  /** Each station of a rendered row: its place, its time slot's sizers and the time. */
+  const stationsOf = (body: string) =>
+    [...bare(body).matchAll(/data-testid="station-([^"]+)">([\s\S]*?)<\/button>/g)].map((m) => {
+      const slot = slotsOf(m[2]);
+      expect(slot.length, m[1]).toBe(1);
+      return { spot: m[1], ...slot[0] };
+    });
+
+  it('every time a route under ten minutes reads, with either mark or both, fits a sizer', () => {
+    expect(TIME_WIDEST).toEqual([`8.8 s${TIME_MARKS}`, `8m 88s${TIME_MARKS}`]);
+    for (let ticks = 0; ticks < 6000; ticks++) {
+      for (const marks of ['', ' ⚔️', ' ⤵', TIME_MARKS]) {
+        const text = legTime(ticks) + marks;
+        if (!TIME_WIDEST.some((s) => shapeFits(text, s))) expect.fail(`${ticks} ticks read "${text}", wider than every sizer`);
+      }
+    }
+    // The check can fail: "10m 10s" needs a fourth digit ("10m 0s" has the shape of "8m 88s").
+    expect(legTime(6100)).toBe('10m 10s');
+    expect(TIME_WIDEST.some((s) => shapeFits(legTime(6100), s))).toBe(false);
+  });
+
+  it('every route in content is under ten minutes: from every place, with every place discovered, at the base travel speed', () => {
+    const k = makeGame({ seed: 1 });
+    const all = Object.keys(SPOTS);
+    let longest = 0;
+    let routes = 0;
+    for (const from of all) {
+      patchWorld(k, (w) => {
+        w.spot = from;
+        w.discovered = [...all];
+      });
+      for (const at of Object.values((k.view().systems.world as WorldView).chart.spots)) {
+        if (!at?.route) continue;
+        routes++;
+        longest = Math.max(longest, at.route.ticks);
+      }
+    }
+    expect(routes).toBeGreaterThan(5000);
+    // About a minute and a half in content today; the sizers hold ten.
+    expect(longest).toBeGreaterThan(600);
+    expect(longest).toBeLessThan(6000);
+  });
+
+  it('a station keeps its sizers wherever the player stands; its time, which changes, is always drawn in the slot', () => {
+    const k = standingAt('granary_gate');
+    discover(k, ...Object.keys(SPOTS).filter((id) => !/^f\d/.test(id)));
+    patchWorld(k, (w) => {
+      w.resumeActivity = { the_forges: 'job_bellows_threshold', granary_kitchens: 'job_pans', ascent_foot: 'rest_foot' };
+    });
+    const fromGate = stationsOf(render(StationsRow).body);
+    expect(fromGate.map((s) => s.spot)).toEqual(['ascent_foot', 'granary_kitchens', 'the_forges']);
+    patchWorld(k, (w) => (w.spot = 'ascent_foot'));
+    const fromFoot = stationsOf(render(StationsRow).body);
+    expect(fromFoot.map((s) => s.spot)).toEqual(['granary_kitchens', 'the_forges']);
+    for (const s of [...fromGate, ...fromFoot]) {
+      expect(s.sizers, s.spot).toEqual([...TIME_WIDEST]);
+      expect(s.testid).toBe(`station-time-${s.spot}`);
+      expect(s.text, s.spot).toMatch(/^\d/);
+      expect(TIME_WIDEST.some((w) => shapeFits(s.text, w)), s.text).toBe(true);
+    }
+    // The same station, two places: two times, one slot.
+    const kitchens = [fromGate, fromFoot].map((list) => list.find((s) => s.spot === 'granary_kitchens')!.text);
+    expect(kitchens[0]).not.toBe(kitchens[1]);
+  });
+
+  it('the time is a Figure at the slot’s end, in tabular figures', () => {
+    const css = styleOf('src/systems/stations/StationsRow.svelte');
+    expect(ruleOf(css, '.time')).toContain('font-variant-numeric: tabular-nums;');
+    const source = readFileSync('src/systems/stations/StationsRow.svelte', 'utf8');
+    expect(source).toMatch(/<span class="time"\s*><Figure\s+text=\{[^}]*legTime\(at\.route\.ticks\)[^]*?widest=\{TIME_WIDEST\}\s+testid="station-time-\{st\.spot\}"\s*\/><\/span\s*>/);
   });
 });
