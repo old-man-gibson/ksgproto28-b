@@ -45,14 +45,31 @@
  *   can take, with both marks, so the station keeps its width wherever the
  *   player stands.
  *
- * Layout itself is measured in the browser (docs/UI.md, U9b to U9e); these
+ * UI port U9f: the boxes that still moved with the state (U9e's sampling).
+ *
+ * - The buffs: one to a row in a box two rows tall that scrolls; a buff keeps
+ *   its row while it lasts, one that ends leaves its row empty until a new
+ *   buff takes it (`src/ui/slots.ts`, its own tests in `tests/slots.test.ts`).
+ *   The countdown's slot holds eight minute digits: the longest Ward.
+ * - The conditions: the Character panel's list, the rail's chips and a foe's
+ *   icons by the same rule, by the condition's id; rows of one height, chips
+ *   of one width.
+ * - The stage line's place pill: as wide as the widest place's label.
+ * - The Location panel: the Workbenches after the Ascent panel; what the two
+ *   sections read where the player last stood is recorded on every publish.
+ * - The Stations row: two lines, the return or the caption, then the
+ *   stations in slots of one width by the same rule.
+ *
+ * Layout itself is measured in the browser (docs/UI.md, U9b to U9f); these
  * hold the structure that gives it.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Command, Kernel } from '../src/kernel';
-import { COOLDOWN_RANGE } from '../src/systems/arcane/grammar';
+import { ARCANE_WORD_LIST } from '../src/systems/arcane/defs';
+import { composeArcane, COOLDOWN_RANGE, MAX_STACK, splitWordId } from '../src/systems/arcane/grammar';
+import { maxSentenceWords } from '../src/systems/arcane/legal';
 import MapCard from '../src/systems/atlas/MapCard.svelte';
 import { legTime } from '../src/systems/atlas/route';
 import CharacterPanel from '../src/systems/attributes/CharacterPanel.svelte';
@@ -563,35 +580,70 @@ describe('the battle stage: a foe’s picture takes the monster’s size, its na
   });
 });
 
-describe('the Active Skills buff line: each countdown in a slot as wide as BUFF_WIDEST (UI port U9d)', () => {
-  it('every count under 100 minutes fits the sizer', () => {
-    expect(BUFF_WIDEST).toEqual(['(88m 88s)']);
+describe('the Active Skills buffs: one to a row, each countdown in a slot as wide as BUFF_WIDEST (UI ports U9d, U9f)', () => {
+  /** A countdown as the row reads it. */
+  const count = (ticks: number) => `(${ticksText(ticks)})`;
+
+  it('BUFF_WIDEST holds eight minute digits: every count to 99,999,999 minutes fits, an eleventh digit does not', () => {
+    expect(BUFF_WIDEST).toEqual(['(88888888m 88s)']);
     for (let ticks = 0; ticks < 60_000; ticks++) {
-      if (!shapeFits(`(${ticksText(ticks)})`, BUFF_WIDEST[0])) expect.fail(`(${ticksText(ticks)}) is wider than ${BUFF_WIDEST[0]}`);
+      if (!shapeFits(count(ticks), BUFF_WIDEST[0])) expect.fail(`${count(ticks)} is wider than ${BUFF_WIDEST[0]}`);
     }
-    // The check can fail: "(100m 10s)" needs a fifth digit.
-    expect(shapeFits(`(${ticksText(60_100)})`, BUFF_WIDEST[0])).toBe(false);
+    for (let digits = 1; digits <= 8; digits++) {
+      for (const seconds of [0, 9.4, 59.4, 59.6]) {
+        const ticks = Math.round(((10 ** digits - 1) * 60 + seconds) * 10);
+        expect(shapeFits(count(ticks), BUFF_WIDEST[0]), count(ticks)).toBe(true);
+      }
+    }
+    // The check can fail: "(100000000m 10s)" needs an eleventh digit ("(100000000m 0s)" has the sizer's ten).
+    expect(count(100_000_000 * 600 + 100)).toBe('(100000000m 10s)');
+    expect(shapeFits(count(100_000_000 * 600 + 100), BUFF_WIDEST[0])).toBe(false);
   });
 
-  it('every buff in content lasts under 100 minutes: miracles, and techniques at every rung but the last with the Lasting fork', () => {
-    const miracles = MIRACLE_LIST.flatMap((m) => (m.spec.buff ? [m.spec.buff.duration] : []));
-    expect(miracles.length).toBeGreaterThan(0);
-    for (const d of miracles) expect(d).toBeLessThan(60_000);
+  it('the longest buff in content: a Ward of eight words, 18260173m 43s; a technique at the last rung with the Lasting fork, 163m 50s', () => {
+    // Every word as one token, at each depth it can be said at.
+    const tokens = ARCANE_WORD_LIST.flatMap((w) => [w.id, ...(w.stacked ? Array.from({ length: MAX_STACK - 1 }, (_, i) => `${w.id}:${i + 2}`) : [])]);
+    const lasts = (words: string[]) => composeArcane(words)?.buff?.duration ?? 0;
+    // The words that make a Ward, all of one length; the words that make it last longer beside the verb.
+    const makers = tokens.filter((t) => lasts([t]) > 0);
+    expect(makers).toEqual(['ward', 'ward:2', 'ward:3']);
+    expect(new Set(makers.map((t) => lasts([t])))).toEqual(new Set([300]));
+    const longer = tokens.filter((t) => Math.max(lasts(['ward', t]), lasts([t, 'ward'])) > 300);
+    expect(longer.length).toBe(9);
+    expect(new Set(longer.map((t) => splitWordId(t).id))).toEqual(new Set(['slowly', 'dimly', 'twice']));
+    // Every sentence of those, up to the longest a mage can speak; each word at its deepest (a longer factor, the
+    // same room in the sentence).
+    const most = maxSentenceWords(1000);
+    expect(most).toBe(8);
+    const alphabet = ['ward', 'slowly:3', 'dimly:3', 'twice:3'];
+    let longest = 0;
+    const walk = (words: string[]) => {
+      if (words.length) longest = Math.max(longest, lasts(words));
+      if (words.length === most) return;
+      for (const w of alphabet) {
+        words.push(w);
+        walk(words);
+        words.pop();
+      }
+    };
+    walk([]);
+    expect(longest).toBe(10_956_104_231);
+    expect(count(longest)).toBe('(18260173m 43s)');
+    expect(shapeFits(count(longest), BUFF_WIDEST[0])).toBe(true);
+    // Three words already pass 99 minutes.
+    expect(count(lasts(['slowly:3', 'ward', 'slowly:3']))).toBe('(108m 0s)');
+    // The techniques that buff, at the last rung (10^15 uses) with the Lasting fork, and the miracles.
     const buffing = TECHNIQUE_LIST.filter((t) => t.move.buff);
     expect(buffing.map((t) => t.id).sort()).toEqual(['deflecting_moon', 'sidestep']);
-    for (const def of buffing) {
-      for (let tier = 0; tier < MAX_MASTERY_TIER; tier++) {
-        const held = { executions: tier === 0 ? 0 : rungThreshold(tier), form: 'canonical' as const, path: 'lasting' };
-        expect(moveOf(def, held).buff!.duration, `${def.id} at rung ${tier}`).toBeLessThan(60_000);
-      }
-      // The last rung (10^15 uses) doubles past it: listed in docs/UI.md, U9d.
-      const top = { executions: rungThreshold(MAX_MASTERY_TIER), form: 'canonical' as const, path: 'lasting' };
-      expect(moveOf(def, top).buff!.duration).toBeGreaterThanOrEqual(60_000);
-    }
+    const top = { executions: rungThreshold(MAX_MASTERY_TIER), form: 'canonical' as const, path: 'lasting' };
+    expect(count(Math.max(...buffing.map((def) => moveOf(def, top).buff!.duration)))).toBe('(163m 50s)');
     expect(MASTERY_LADDER.length).toBe(4);
+    const miracles = MIRACLE_LIST.flatMap((m) => (m.spec.buff ? [m.spec.buff.duration] : []));
+    expect(miracles.length).toBeGreaterThan(0);
+    for (const d of miracles) expect(shapeFits(count(d), BUFF_WIDEST[0])).toBe(true);
   });
 
-  it('in a fight: each buff’s countdown is a Figure with BUFF_WIDEST at the slot’s start, on every tick', () => {
+  it('in a fight: a row per buff, each countdown a Figure with BUFF_WIDEST at its start, on every tick', () => {
     const k = huntingGame(7, 'woods_edge');
     for (let i = 0; i < 400 && !combatOf(k).fight; i++) k.tick();
     expect(combatOf(k).fight).not.toBeNull();
@@ -602,11 +654,11 @@ describe('the Active Skills buff line: each countdown in a slot as wide as BUFF_
     const texts = new Set<string>();
     for (let step = 0; step < 6 && combatOf(k).fight?.buffs.length; step++) {
       const body = render(ActiveSkills).body.replace(/<!--[\s\S]*?-->/g, '');
-      const line = body.slice(body.indexOf('data-testid="fight-buffs"'), body.indexOf('</p>', body.indexOf('data-testid="fight-buffs"')));
-      const buffs = [...line.matchAll(/<span class="buff[^"]*" data-name="([^"]*)">▲ ([^<]*) <span class="slot[^"]*\bstart\b[^"]*">/g)];
-      expect(buffs.length, line).toBe(combatOf(k).fight!.buffs.length);
-      for (const b of buffs) expect(b[2]).toBe(b[1]);
-      for (const s of slotsOf(line)) {
+      const box = body.slice(body.indexOf('data-testid="fight-buffs"'), body.indexOf('</ul>', body.indexOf('data-testid="fight-buffs"')));
+      const rows = [...box.matchAll(/<li class="buff[^"]*" data-name="([^"]*)">▲ ([^<]*) <span class="slot[^"]*\bstart\b[^"]*">/g)];
+      expect(rows.length, box).toBe(combatOf(k).fight!.buffs.length);
+      for (const b of rows) expect(b[2]).toBe(b[1]);
+      for (const s of slotsOf(box)) {
         expect(s.sizers).toEqual([...BUFF_WIDEST]);
         expect(shapeFits(s.text, BUFF_WIDEST[0]), s.text).toBe(true);
         texts.add(s.text);
@@ -616,14 +668,20 @@ describe('the Active Skills buff line: each countdown in a slot as wide as BUFF_
     expect([...texts]).toEqual(expect.arrayContaining(['(11s)', '(9s)', '(3s)']));
   });
 
-  it('two lines of one height, there with no buff; the countdowns tabular', () => {
+  it('the rows: drawn through the slot rule, an empty row drawn empty; two rows of one height, there with no buff, more scroll inside', () => {
     const css = styleOf('src/systems/combat/ActiveSkills.svelte');
     const source = readFileSync('src/systems/combat/ActiveSkills.svelte', 'utf8');
-    expect(source).toContain('<Figure text="({ticksText(buff.ticksLeft)})" widest={BUFF_WIDEST} align="start" />');
-    expect(ruleOf(css, '.buffs')).toContain('height: 2.8em;');
-    expect(ruleOf(css, '.buffs')).toContain('line-height: 1.4em;');
-    expect(ruleOf(css, '.buffs')).toContain('flex-wrap: wrap;');
+    expect(source).toContain('const buffRows = $derived.by(() => buffSlots.place(fight.buffs));');
+    expect(source).toContain('{#each buffRows as row (row.key)}');
+    expect(source).toContain(
+      '<li class="buff" data-name={row.item.name}>▲ {row.item.name} <Figure text="({ticksText(row.item.ticksLeft)})" widest={BUFF_WIDEST} align="start" /></li>',
+    );
+    expect(source).toContain('<li class="gap" aria-hidden="true"></li>');
+    const box = ruleOf(css, '.buffs');
+    for (const decl of ['height: 2.8em;', 'line-height: 1.4em;', 'overflow-y: auto;', 'scrollbar-gutter: stable;', 'list-style: none;']) expect(box).toContain(decl);
+    expect(css).toMatch(/\n {2}\.buff,\n {2}\.gap \{\s*height: 1\.4em;\s*\}/);
     expect(ruleOf(css, '.buff')).toContain('font-variant-numeric: tabular-nums;');
+    expect(ruleOf(css, '.buff')).toContain('white-space: nowrap;');
     const figure = styleOf('src/ui/components/Figure.svelte');
     expect(figure).toMatch(/\.start > \.sizer,\s*\.start > \.figure \{\s*text-align: start;/);
   });
@@ -840,3 +898,4 @@ describe('the Stations row: a station’s time in a slot as wide as TIME_WIDEST 
     expect(source).toMatch(/<span class="time"\s*><Figure\s+text=\{[^}]*legTime\(at\.route\.ticks\)[^]*?widest=\{TIME_WIDEST\}\s+testid="station-time-\{st\.spot\}"\s*\/><\/span\s*>/);
   });
 });
+

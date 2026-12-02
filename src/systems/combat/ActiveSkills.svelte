@@ -50,15 +50,19 @@
   export const ACTION_WHEN: readonly string[] = ['off', NOT_READY, 'ready'];
 
   /**
-   * A buff's countdown at its widest, digits as 8s: every count under 100
-   * minutes. Content's buffs last 3 s (Sidestep, Deflecting Moon) and 30 s
-   * (the Aegis, Perfect Lunge); a technique's grows twofold per mastery rung
-   * past the ladder (rung 5 at 100,000 uses) and by 1.6 with the Lasting fork,
-   * an arcane Ward with its clock adverbs and hits. The countdown sits at the
-   * start of a slot this wide, so a digit lost moves no buff after it (UI port
-   * U9d). Not the buff's own length: the view publishes the ticks left only.
+   * A buff's countdown at its widest, digits as 8s: eight minute digits.
+   * Content's buffs last 3 s (Sidestep, Deflecting Moon) and 30 s (the Aegis,
+   * Perfect Lunge); a technique's grows twofold per mastery rung past the
+   * ladder and by 1.6 with the Lasting fork (at most 163m 50s, rung 15); an
+   * arcane Ward with its clock adverbs and hits: 108m 0s from three words
+   * ("slowly ward slowly" with each adverb stacked three times), 18260173m 43s
+   * from the longest legal sentence of eight words (UI port U9f, the test in
+   * `tests/reservedBoxes.test.ts`). The countdown sits at the start of a slot
+   * this wide, in a row of its own, so a digit lost moves nothing (UI ports
+   * U9d, U9f). Not the buff's own length: the view publishes the ticks left
+   * only.
    */
-  export const BUFF_WIDEST: readonly string[] = ['(88m 88s)'];
+  export const BUFF_WIDEST: readonly string[] = ['(88888888m 88s)'];
 </script>
 
 <script lang="ts">
@@ -77,6 +81,7 @@
   import combat, { moveActive } from './index';
   import { triggerLine } from '../../ui/triggerPicker';
   import { ink } from '../../ui/ink';
+  import { TimedSlots } from '../../ui/slots';
   import EntryConfig from './EntryConfig.svelte';
   import { rankNote, stepTarget, ticksText, tuned, visibleIds, whenText, statusLong } from './rotationText';
 
@@ -217,6 +222,14 @@
 
   const slotsFull = $derived(mart.slots.used >= mart.slots.cap);
   const extraSlots = $derived(mart.slots.cap - MAX_DRILLED - BASE_TECHNIQUE_SLOTS);
+
+  /**
+   * The buff rows: a buff keeps its row while it lasts, one that ends leaves
+   * its row empty until a new buff takes it (`src/ui/slots.ts`, UI port U9f).
+   * The page's memory, not the fight's: it starts empty with the panel.
+   */
+  const buffSlots = new TimedSlots<{ name: string; ticksLeft: number }>();
+  const buffRows = $derived.by(() => buffSlots.place(fight.buffs));
 </script>
 
 {#snippet slotLines()}
@@ -410,13 +423,18 @@
 
   {#if configId}<EntryConfig id={configId} onclose={() => (configId = null)} />{/if}
 
-  <!-- Buffs on you in this fight. Two lines, always there: each buff keeps room for its countdown at its widest
-       (BUFF_WIDEST), so the second line holds what the first had room for before (UI port U9d). -->
-  <p class="small buffs" data-testid="fight-buffs">
-    {#each fight.buffs as buff, i (i)}<span class="buff" data-name={buff.name}
-        >▲ {buff.name} <Figure text="({ticksText(buff.ticksLeft)})" widest={BUFF_WIDEST} align="start" /></span
-      >{/each}
-  </p>
+  <!-- Buffs on you in this fight: one to a row, two rows always there, more scroll inside (UI port U9f). A buff
+       keeps its row while it lasts; one that ends leaves its row empty until a new buff takes it, so nothing slides.
+       Each countdown sits at the start of a slot as wide as BUFF_WIDEST (UI port U9d). -->
+  <ul class="small buffs" aria-label="Buffs" data-testid="fight-buffs">
+    {#each buffRows as row (row.key)}
+      {#if row.item}
+        <li class="buff" data-name={row.item.name}>▲ {row.item.name} <Figure text="({ticksText(row.item.ticksLeft)})" widest={BUFF_WIDEST} align="start" /></li>
+      {:else}
+        <li class="gap" aria-hidden="true"></li>
+      {/if}
+    {/each}
+  </ul>
 </section>
 
 <style>
@@ -648,22 +666,38 @@
     color: var(--color-warn);
   }
 
-  /* Two lines of one height, there with no buff too: a buff that comes or goes moves nothing below. */
+  /* Two rows of one height, there with no buff too, one buff to a row and
+     more scrolling inside: a buff that comes or goes moves nothing below it
+     or beside it. The scrollbar's gutter is always kept, so a third buff
+     narrows no row. */
   .buffs {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: var(--space-2);
-    row-gap: 0;
     height: 2.8em;
     margin: var(--space-2) 0 0;
-    overflow: hidden;
+    padding: 0;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    list-style: none;
     line-height: 1.4em;
+  }
+
+  .buff,
+  .gap {
+    height: 1.4em;
   }
 
   /* The countdown's slot is as wide as BUFF_WIDEST; tabular figures, so a count is as wide as its sizer's shape. */
   .buff {
+    overflow: hidden;
     color: var(--color-ok);
     font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its ring sits inside it (docs/UI.md, U9b). */
+  .buffs:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 
   .dim {
