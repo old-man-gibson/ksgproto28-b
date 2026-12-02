@@ -1,3 +1,15 @@
+<script module lang="ts">
+  import type { TowerSection } from './stops';
+
+  /**
+   * The section the panel drew when the player last stood somewhere. The old
+   * drew the ladder only while standing; a walk keeps its room, not drawn, so
+   * the Location panel keeps its height from the first leg to the arrival (UI
+   * port U9e). Page memory, not game state.
+   */
+  let standingSection: TowerSection | null = null;
+</script>
+
 <script lang="ts">
   import { viewOf } from '../../ui/game.svelte';
   import festival from '../festival';
@@ -14,7 +26,7 @@
    * old `ui/panels/AscentPanel.svelte`.
    */
   const view = $derived(viewOf(world));
-  const section = $derived(
+  const sectionHere = $derived(
     view.tower
       ? towerSection(
           {
@@ -29,6 +41,13 @@
         )
       : null,
   );
+
+  /** Standing: the ladder here, if any. Walking (the view has no tower then): the one drawn where the walk began. */
+  const kept = $derived.by(() => {
+    if (!view.travel) standingSection = sectionHere;
+    return standingSection;
+  });
+  const away = $derived(!!view.travel);
 
   /** The band header's second line: its floors, unless the name says it, and its order. */
   function bandSub(band: BandDef): string {
@@ -49,7 +68,7 @@
 
   /** Open the map on the tower's region. The map is above this panel: bring its top into view. */
   function showInMap() {
-    const tower = section?.tower;
+    const tower = kept?.tower;
     const region = tower ? regionOfTower(tower) : null;
     if (!region) return;
     mapRequest.region = region;
@@ -74,8 +93,10 @@
   </div>
 {/snippet}
 
-{#if section}
-  <section class="ascent" aria-label={section.tower.name} data-testid="ascent-panel">
+<!-- Walking, the ladder of the place left keeps its room: laid out, not drawn, inert (UI port U9e). -->
+{#if kept}
+  {@const section = kept}
+  <section class="ascent" class:away inert={away} aria-label={section.tower.name} data-testid="ascent-panel">
     <h2>{section.tower.icon} {section.tower.name}</h2>
     {#if section.tower.desc}<p class="dim">{section.tower.desc}</p>{/if}
     <p class="hint dim">
@@ -123,6 +144,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+  }
+
+  /* The old drew the ladder only while standing: walking, its room is kept, not drawn. */
+  .ascent.away {
+    visibility: hidden;
   }
 
   h2 {

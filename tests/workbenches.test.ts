@@ -109,12 +109,19 @@ describe('the Workbenches list (old LocationPanel)', () => {
     expect(benches()).toEqual(['⚗️ Alembic Alchemy · Lv 0', '🔪 Cutting Board Preparing · Lv 0']);
   });
 
-  it('no bench here, and none while walking (the old drew the room only while standing)', () => {
+  it('no bench here, and none drawn while walking (the old drew the room only while standing; UI port U9e keeps its room)', () => {
     at('granary_gate');
     expect(render(LocationPanel).body).not.toContain('🛠️ Workbenches');
     const k = at('granary_kitchens');
+    expect(benches()).toEqual(['🍳 Cooking Stove Cooking · Lv 0']);
     expect(k.dispatch(travelTo({ to: 'granary_gate' })).ok).toBe(true);
-    expect(render(LocationPanel).body).not.toContain('🛠️ Workbenches');
+    // Walking, the list of the place left keeps its room: laid out, not drawn, inert (tests/reservedBoxes.test.ts).
+    const walking = render(LocationPanel).body.replace(/<!--[\s\S]*?-->/g, '');
+    const tags = [/<h2[^>]*>(?=🛠️ Workbenches<\/h2>)/, /<div class="card benches[^>]*data-testid="location-benches"[^>]*>/].map((re) => re.exec(walking)?.[0] ?? '');
+    for (const tag of tags) {
+      expect(tag).toMatch(/class="[^"]*\baway\b/);
+      expect(tag).toMatch(/\binert=""/);
+    }
   });
 });
 

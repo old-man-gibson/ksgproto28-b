@@ -1,5 +1,18 @@
-<script lang="ts">
+<script module lang="ts">
   import type { DeepReadonly } from '../../kernel';
+  import type { FeatureView } from '../atlas';
+
+  /**
+   * The benches the panel drew when the player last stood somewhere. The old
+   * drew the place's sections only while standing; a walk keeps their room,
+   * not drawn, so the panel keeps its height and what follows keeps its place
+   * from the first leg to the arrival (UI port U9e). Page memory, not game
+   * state: a page loaded during a walk keeps no room.
+   */
+  let standingBenches: readonly (DeepReadonly<FeatureView> & { bench: string })[] = [];
+</script>
+
+<script lang="ts">
   import Button from '../../ui/components/Button.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
   import { openPanelNow } from '../../ui/panelRequest.svelte';
@@ -50,6 +63,12 @@
       (f): f is typeof f & { bench: string } => f.kind === 'bench' && !!f.bench && !!BENCH_PANELS[f.bench],
     ),
   );
+
+  /** Standing: the benches here. Walking: the ones drawn where the walk began, whose room the section keeps, not drawn. */
+  const keptBenches = $derived.by(() => {
+    if (!view.travel) standingBenches = benchesHere;
+    return standingBenches;
+  });
 
   // The Activities box (UI port U9e): two rows of buttons in every state. It scrolls only when its row is taller;
   // otherwise it clips nothing (floor 0's pointer draws its ring past the button). A new place starts at the top.
@@ -189,11 +208,13 @@
     </div>
   </div>
 
-  <!-- The benches standing here, as the old Location panel's 🛠️ Workbenches: furniture of the place, not drawn while walking. -->
-  {#if !view.travel && benchesHere.length}
-    <h2>🛠️ Workbenches</h2>
-    <div class="card benches" data-testid="location-benches">
-      {#each benchesHere as b (b.bench)}
+  <!-- The benches standing here, as the old Location panel's 🛠️ Workbenches: furniture of the place, not drawn while
+       walking. A walk keeps the room of the ones drawn where it began, laid out and not drawn (UI port U9e). -->
+  {#if keptBenches.length}
+    {@const away = !!view.travel}
+    <h2 class:away inert={away}>🛠️ Workbenches</h2>
+    <div class="card benches" class:away inert={away} data-testid="location-benches">
+      {#each keptBenches as b (b.bench)}
         <button type="button" class="bench" data-testid="bench-{b.bench}" onclick={() => openPanelNow(BENCH_PANELS[b.bench], b.bench)}>
           <span class="bench-icon" aria-hidden="true">{b.icon}</span>
           <span class="bench-label">
@@ -339,6 +360,11 @@
   .acts-box.over:focus-visible {
     outline: var(--ring-w) solid var(--ring);
     outline-offset: var(--ring-inset);
+  }
+
+  /* A section the old drew only while standing, kept in its place while walking: laid out, not drawn, inert. */
+  .away {
+    visibility: hidden;
   }
 
   .act {
