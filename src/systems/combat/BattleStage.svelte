@@ -479,9 +479,10 @@
     height: 26px;
   }
 
-  /* The place's slot: half the line, the name cut with an ellipsis past it.
-     The pill is the name's own run of text (inline), so it hugs the name as
-     before; the vertical padding leaves room for the pill's. */
+  /* The place's slot: half the line. The pill holds the name in a Figure as
+     wide as the widest place's label (UI port U9f), narrower than the slot at
+     every stage width that draws it (above 560 px); the vertical padding
+     leaves room for the pill's. */
   .where {
     grid-column: 1;
     min-width: 0;
