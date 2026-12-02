@@ -102,8 +102,11 @@ describe('the desert in the Location panel', () => {
     expect(rideOf(k, 'ascent_f18')).toBeNull();
     expect(rideOf(k, 'ascent_f19')).not.toBeNull();
     expect(rideOf(k, 'ascent_f20')).not.toBeNull();
-    // The ladder stops at 20: no rung past it, and no notice while 20 is open.
-    expect(html).not.toContain('Floor 21');
+    // The ladder stops at 20: no rung past it, and no notice drawn while 20 is open. The notice's room is kept from the
+    // first draw, laid out, not drawn (UI port U9h): that is its one copy.
+    const kept = /<div class="dim off[^"]*" aria-hidden="true">Floor 21: not in this build\.<\/div>/;
+    expect(html).toMatch(kept);
+    expect(html.replace(kept, '')).not.toContain('Floor 21');
     // The button's command: one rung up is an ordinary climb.
     expect(k.dispatch(climb({ floor: 'ascent_f19' })).ok).toBe(true);
     expect(logOf(k).at(-1)).toContain('Climbing to');

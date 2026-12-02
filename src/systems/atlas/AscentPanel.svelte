@@ -1,12 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import type { DeepReadonly } from '../../kernel';
   import { viewOf } from '../../ui/game.svelte';
-  import festival from '../festival';
-  import ladder, { floorsInBand, type BandDef } from '../ladder';
+  import festival, { FESTIVAL_BAND, LOCKOUT_TICKS, ROYALE_FLOOR } from '../festival';
+  import ladder, { endNotice, FLOORS, floorsInBand, topRung, type BandDef, type RungView } from '../ladder';
   import world from '../world';
   import { bandIsOpen, mapRequest, setBandOpen } from './ladder.svelte';
   import { lastStanding, noteStanding } from './standing.svelte';
-  import { floorRange, MARK_ICON, regionOfTower, towerSection, type StopView } from './stops';
+  import { floorRange, hubTerms, MARK_ICON, regionOfTower, rungTerms, towerSection, type LadderInput, type RungTerm, type StopView } from './stops';
 
   /**
    * The ladder where it answers (the tower's hub, a band hub, a floor): every
@@ -16,36 +17,87 @@
    * old `ui/panels/AscentPanel.svelte`.
    */
   const view = $derived(viewOf(world));
-  const sectionHere = $derived(
-    view.tower
-      ? towerSection(
-          {
-            ladder: viewOf(ladder),
-            here: view.spot.id,
-            towerHere: view.tower,
-            verdicts: view.rideVerdicts,
-            lockoutLeft: viewOf(festival).lockoutLeft,
-          },
-          view.tower,
-          bandIsOpen,
-        )
-      : null,
-  );
 
   /**
-   * Standing: the ladder here, if any. Walking (the view has no tower then):
-   * the ladder where the player last stood (`standing.svelte.ts`, recorded
-   * with the panel on screen or not; on a page loaded during the walk, at
-   * the leg's start), whose room the panel keeps, not drawn (UI ports U9e,
-   * U9f, U9g).
+   * The ladder's reads. Standing: here, if a ladder answers. Walking (the
+   * view has no tower then): where the player last stood
+   * (`standing.svelte.ts`, recorded with the panel on screen or not; on a
+   * page loaded during the walk, at the leg's start), whose room the panel
+   * keeps, not drawn (UI ports U9e, U9f, U9g).
    */
-  const kept = $derived.by(() => {
+  const input = $derived.by((): LadderInput | null => {
     noteStanding(viewOf);
-    if (!view.travel) return sectionHere;
-    const at = lastStanding().ladder;
-    return at?.towerHere ? towerSection(at, at.towerHere, bandIsOpen) : null;
+    if (view.travel) return lastStanding().ladder;
+    return view.tower
+      ? { ladder: viewOf(ladder), here: view.spot.id, towerHere: view.tower, verdicts: view.rideVerdicts, lockoutLeft: viewOf(festival).lockoutLeft }
+      : null;
   });
+  const kept = $derived(input?.towerHere ? towerSection(input, input.towerHere, bandIsOpen) : null);
   const away = $derived(!!view.travel);
+
+  type Rung = DeepReadonly<RungView>;
+  type Term = Rung['clear'][number];
+
+  /** The festival's refusals of a ride to floor 16, the one floor it refuses (`festivalLadder`: the door shut, the royale closed). */
+  const REFUSALS = ((festival.content?.festival_text?.data ?? []) as { id: string; text: string }[])
+    .filter((r) => r.id === 'door_shut' || r.id === 'royale_closed')
+    .map((r) => r.text);
+
+  /** A term list at its widest figures: each count at its need, met where another term of the list can be unmet. */
+  const widest = (terms: readonly Term[]): Term[] => terms.map((t) => ({ ...t, current: t.needed, met: terms.length > 1 }));
+
+  /**
+   * The term lists a floor's card can show later this run, besides its own
+   * (UI port U9h): on floors 15 and 16 the lockout's line at its longest
+   * wait; on floor 16 the festival's refusals; and the statuses still ahead
+   * (a status only moves on within a run: sealed, gated, open, cleared), the
+   * gate's terms and the clear terms at their widest figures. A prestige
+   * starts a run at the Foot under its dialog: the panel is drawn anew.
+   */
+  function floorSets(at: LadderInput, rung: Rung): RungTerm[][] {
+    const sets: RungTerm[][] = [];
+    const plain: LadderInput = { ...at, verdicts: Object.fromEntries(Object.entries(at.verdicts).filter(([id]) => id !== rung.id)) };
+    if (FLOORS[rung.id]?.bandId === FESTIVAL_BAND) sets.push(rungTerms({ ...at, lockoutLeft: LOCKOUT_TICKS }, { ...rung, shut: true }));
+    if (rung.id === ROYALE_FLOOR) {
+      for (const msg of REFUSALS) sets.push(rungTerms({ ...at, verdicts: { ...at.verdicts, [rung.id]: { kind: 'refuse', msg } } }, { ...rung, shut: false, status: 'open' }));
+    }
+    if (rung.status === 'sealed') sets.push(rungTerms(plain, { ...rung, shut: false }));
+    if (rung.status === 'sealed' || rung.status === 'gated') sets.push(rungTerms(plain, { ...rung, shut: false, status: 'gated', gate: widest(rung.gate) }));
+    if (rung.status !== 'cleared') sets.push(rungTerms(plain, { ...rung, shut: false, status: 'open', clear: widest(rung.clear) }));
+    return sets;
+  }
+
+  /** A band hub's: its gate's terms at their widest while it is sealed or gated. */
+  function hubSets(hub: NonNullable<Rung['hub']>): RungTerm[][] {
+    return hub.status === 'open' ? [] : [hubTerms({ ...hub, status: 'gated', gate: widest(hub.gate) })];
+  }
+
+  /**
+   * Each card's other term lists by its stop's key, laid out in the card's
+   * terms cell with its own and not drawn: the cell is as tall as the longest,
+   * so a term that comes (a floor opening, a lockout, a refusal) moves no box
+   * (UI port U9h; the old card was as tall as its terms).
+   */
+  const termSets = $derived.by(() => {
+    const out = new Map<string, RungTerm[][]>();
+    if (!input || !kept) return out;
+    for (const rung of input.ladder.towers.find((t) => t.id === kept.tower.id)?.rungs ?? []) {
+      out.set(rung.id, floorSets(input, rung));
+      if (rung.hub) out.set(`band:${rung.hub.band}`, hubSets(rung.hub));
+    }
+    return out;
+  });
+
+  /**
+   * The line past the top rung, laid out and not drawn until the top rung is
+   * cleared (UI port U9h): it comes at that clear above every band, and its
+   * room kept from the panel's first draw moves no band then.
+   */
+  const endRoom = $derived.by(() => {
+    if (!kept || kept.end) return null;
+    const top = topRung(kept.tower.id);
+    return top ? endNotice(top) : null;
+  });
 
   /**
    * Least heights (UI port U9g). Before a change of the ladder reaches the
@@ -107,8 +159,8 @@
   /**
    * The tower the forfeit note was drawn in (UI port U9g): when the attempt
    * ends (a win on the arena, a forfeit, a knockout) the note's room stays
-   * in that tower's ladder, not drawn, while the panel is open, so the bands
-   * under it keep their place.
+   * in that tower's ladder, not drawn, while the panel is open, so what
+   * stands after it keeps its place.
    */
   let noteTower = $state<string | null>(null);
   $effect(() => {
@@ -144,19 +196,30 @@
 
 </script>
 
+{#snippet terms(list: RungTerm[])}
+  {#each list as t, i (i)}
+    <div class="term" class:dim={t.dim}>{t.icon ? `${t.icon} ` : ''}{t.text}</div>
+  {/each}
+{/snippet}
+
 {#snippet card(stop: StopView)}
   <div class="rung" class:current={stop.current} class:sealed={stop.mark === 'sealed'}>
     <div class="rung-name">
       <span class="mark">{stop.kind === 'foot' ? '' : MARK_ICON[stop.mark]}</span>
       <b>{stop.kind === 'floor' ? (stop.name ?? `Floor ${stop.number}`) : `${stop.icon} ${stop.name}`}</b>
     </div>
+    <!-- One line at every state, empty or not: a floor reached or the player standing here adds no line (UI port U9h). -->
     <div class="sub dim">
       {stop.kind === 'floor' ? (stop.name ? `Floor ${stop.number}` : '') : stop.kind === 'bandHub' ? 'Hub' : ''}
       {#if stop.current}<span class="here">you are here</span>{/if}
     </div>
-    {#each stop.terms as t, i (i)}
-      <div class="term" class:dim={t.dim}>{t.icon ? `${t.icon} ` : ''}{t.text}</div>
-    {/each}
+    <!-- The card's terms, then every list it can show later this run, laid out and not drawn (UI port U9h). -->
+    <div class="terms">
+      <div class="set">{@render terms(stop.terms)}</div>
+      {#each termSets.get(stop.key) ?? [] as set, j (j)}
+        <div class="set off" aria-hidden="true">{@render terms(set)}</div>
+      {/each}
+    </div>
   </div>
 {/snippet}
 
@@ -170,13 +233,11 @@
       Rides start from the tower section of the map.
       <button type="button" class="small" onclick={showInMap}>Show in map</button>
     </p>
-    {#if section.inFestival || noteRoom}
-      <p class="forfeit-note" class:off={!section.inFestival}>
-        🎪 Inside the festival, every climb but the one into the royale is a forfeit: you land outside the tower and floors 15 and 16 shut
-        for three days or until the next prestige.
-      </p>
+    {#if section.end}
+      <div class="dim">{section.end}</div>
+    {:else if endRoom}
+      <div class="dim off" aria-hidden="true">{endRoom}</div>
     {/if}
-    {#if section.end}<div class="dim">{section.end}</div>{/if}
     {#each section.groups as g (g.band.id)}
       {#if g.titleOnly}
         <div class="band-head title-only"><b>{g.band.name}</b></div>
@@ -203,6 +264,14 @@
       {/if}
     {/each}
     <div class="floors">{@render card(section.foot)}</div>
+    <!-- At the panel's end (UI port U9h; the old drew it under the ride hint): the attempt starts on arrival on floor 15,
+         and only the Festival readout, drawn from the same arrival, stands after it. -->
+    {#if section.inFestival || noteRoom}
+      <p class="forfeit-note" class:off={!section.inFestival}>
+        🎪 Inside the festival, every climb but the one into the royale is a forfeit: you land outside the tower and floors 15 and 16 shut
+        for three days or until the next prestige.
+      </p>
+    {/if}
   </section>
 {/if}
 
@@ -257,11 +326,6 @@
     font-size: var(--text-sm);
   }
 
-  /* The attempt ended: the note's room, not drawn, while the panel is open. */
-  .forfeit-note.off {
-    visibility: hidden;
-  }
-
   .band-head {
     display: flex;
     flex-wrap: wrap;
@@ -305,6 +369,44 @@
   .rung-name {
     display: flex;
     gap: var(--space-1);
+  }
+
+  /* One line: a floor's name in place of its number adds no line (UI port U9h). A name longer than the card is cut. */
+  .rung-name b {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* One line, empty or not (UI port U9h): the zero-width space holds the line with no words in it. */
+  .sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sub::before {
+    content: '\200b';
+  }
+
+  /* One cell for the card's terms and every list it can show later this run: the longest sets its height (UI port U9h). */
+  .terms {
+    display: grid;
+  }
+
+  .terms > .set {
+    grid-area: 1 / 1;
+  }
+
+  /* Laid out, not drawn: a list the card does not show now; the line past the top rung before its clear; the forfeit note after the attempt ended, while the panel is open. */
+  .off {
+    visibility: hidden;
+  }
+
+  /* A count's figures keep their width as it grows. */
+  .term {
+    font-variant-numeric: tabular-nums;
   }
 
   .here {

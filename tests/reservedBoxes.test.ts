@@ -84,6 +84,7 @@ import { PLAYER, type Command, type Kernel } from '../src/kernel';
 import { ARCANE_WORD_LIST } from '../src/systems/arcane/defs';
 import { composeArcane, COOLDOWN_RANGE, MAX_STACK, splitWordId } from '../src/systems/arcane/grammar';
 import { maxSentenceWords } from '../src/systems/arcane/legal';
+import AscentPanel from '../src/systems/atlas/AscentPanel.svelte';
 import MapCard from '../src/systems/atlas/MapCard.svelte';
 import { lastStanding, noteStanding } from '../src/systems/atlas/standing.svelte';
 import { legTime } from '../src/systems/atlas/route';
@@ -95,9 +96,10 @@ import { statusShort, ticksText, whenText, type StatusState } from '../src/syste
 import { sizeOf, WIDE_SLOTS } from '../src/systems/combat/stage';
 import { MIRACLE_LIST } from '../src/systems/divine';
 import { CORE, grantFacet, switchFacet } from '../src/systems/facet';
-import type { FestivalAttemptView } from '../src/systems/festival';
+import festival, { DARK_FLOOR, ROYALE_FLOOR, type FestivalAttemptView } from '../src/systems/festival';
 import FestivalReadout from '../src/systems/festival/FestivalReadout.svelte';
 import { fmt } from '../src/systems/items';
+import { endNotice, FLOORS, topRung } from '../src/systems/ladder';
 import { entryPositions, MASTERY_LADDER, MAX_MASTERY_TIER, moveOf, POSITIONS, rungThreshold, TECHNIQUE_LIST } from '../src/systems/martial';
 import { MONSTER_LIST } from '../src/systems/monsters';
 import { PSIONIC } from '../src/systems/psionic/defs';
@@ -107,7 +109,7 @@ import SeaReadout from '../src/systems/sea/SeaReadout.svelte';
 import { stayLabel } from '../src/systems/stations';
 import { applyStatus } from '../src/systems/statuses';
 import StationsRow, { STAY_WIDEST, TIME_MARKS, TIME_WIDEST } from '../src/systems/stations/StationsRow.svelte';
-import { selectActivity, soleCombatActivity, SPOTS, travelTo, type WorldState, type WorldView } from '../src/systems/world';
+import world, { climb as climbCommand, selectActivity, soleCombatActivity, SPOTS, travelTo, type WorldState, type WorldView } from '../src/systems/world';
 import LocationPanel from '../src/systems/world/LocationPanel.svelte';
 import Figure from '../src/ui/components/Figure.svelte';
 import { viewOf } from '../src/ui/game.svelte';
@@ -1433,7 +1435,7 @@ describe('the Location panel’s sections between the Activities card and the Wo
     expect(source).toMatch(/\$effect\(\(\) => \{\n {4}if \(kept\?\.inFestival\) noteTower = kept\.tower\.id;\n {2}\}\);/);
     expect(source).toContain('const noteRoom = $derived(!!kept && noteTower === kept.tower.id);');
     expect(source).toMatch(/\{#if section\.inFestival \|\| noteRoom\}\n {6}<p class="forfeit-note" class:off=\{!section\.inFestival\}>/);
-    expect(ruleOf(styleOf('src/systems/atlas/AscentPanel.svelte'), '.forfeit-note.off')).toContain('visibility: hidden;');
+    expect(ruleOf(styleOf('src/systems/atlas/AscentPanel.svelte'), '.off')).toContain('visibility: hidden;');
   });
 
   it('the map card’s title in a slot of one width: the region tabs stand at one x at every place', () => {
@@ -1445,5 +1447,159 @@ describe('the Location panel’s sections between the Activities card and the Wo
     standingAt('f17_base');
     const html = bare(render(MapCard).body);
     expect(html).toMatch(/<div class="topline[^"]*">\s*<span class="title-slot[^"]*">\s*<button type="button" class="toggle[^"]*"[^>]*>[^<]*<\/button>\s*<\/span>\s*<div class="regions/);
+  });
+});
+
+// ---- UI port U9h ----
+
+/** The Ascent panel's cards as rendered: the name, the drawn terms, every term list laid out and not drawn. */
+function cardsOf(body: string): { name: string; drawn: string[]; hidden: string[][] }[] {
+  return bare(body)
+    .split('<div class="rung')
+    .slice(1)
+    .map((chunk) => {
+      const sets = [...chunk.matchAll(/<div class="set( off)?[^"]*"[^>]*>((?:\s*<div class="term[^"]*">[^<]*<\/div>)*)\s*<\/div>/g)].map((m) => ({
+        off: !!m[1],
+        terms: [...m[2].matchAll(/<div class="term[^"]*">([^<]*)<\/div>/g)].map((t) => t[1]),
+      }));
+      return { name: /<b[^>]*>([^<]*)<\/b>/.exec(chunk)?.[1] ?? '', drawn: sets.find((s) => !s.off)?.terms ?? [], hidden: sets.filter((s) => s.off).map((s) => s.terms) };
+    });
+}
+
+/** Every floor of the ladder under `top` cleared: the counters each floor's clear reads. */
+function clearBelow(k: Kernel, top: number): void {
+  const values: Record<string, number> = {};
+  for (const f of Object.values(FLOORS)) {
+    if (f.bandId === undefined || f.index >= top) continue;
+    for (const c of f.clear ?? []) if (c.type === 'stat') values[c.key] = c.value;
+  }
+  setCounters(k, values);
+}
+
+/** A festival text by its id, from the festival's content. */
+const festivalText = (id: string) => (festival.content!.festival_text.data as { id: string; text: string }[]).find((r) => r.id === id)!.text;
+
+const cardNamed = (body: string, name: string) => {
+  const card = cardsOf(body).find((c) => c.name === name);
+  expect(card, name).toBeDefined();
+  return card!;
+};
+
+describe('the Ascent panel: a card keeps the room of every term list it can show later this run (UI port U9h)', () => {
+  it('the cell: the card’s terms, then every other list laid out and not drawn; the name and the sub line one line each; tabular figures', () => {
+    const source = readFileSync('src/systems/atlas/AscentPanel.svelte', 'utf8');
+    expect(source).toMatch(
+      /\n {4}<div class="terms">\n {6}<div class="set">\{@render terms\(stop\.terms\)\}<\/div>\n {6}\{#each termSets\.get\(stop\.key\) \?\? \[\] as set, j \(j\)\}\n {8}<div class="set off" aria-hidden="true">\{@render terms\(set\)\}<\/div>\n {6}\{\/each\}\n {4}<\/div>\n/,
+    );
+    const css = styleOf('src/systems/atlas/AscentPanel.svelte');
+    expect(ruleOf(css, '.terms')).toContain('display: grid;');
+    expect(ruleOf(css, '.terms > .set')).toContain('grid-area: 1 / 1;');
+    expect(ruleOf(css, '.off')).toContain('visibility: hidden;');
+    expect(ruleOf(css, '.term')).toContain('font-variant-numeric: tabular-nums;');
+    for (const sel of ['.sub', '.rung-name b']) {
+      for (const decl of ['overflow: hidden;', 'text-overflow: ellipsis;', 'white-space: nowrap;']) expect(ruleOf(css, sel), sel).toContain(decl);
+    }
+    // The sub line with no words keeps its line: a floor reached, or the player standing on it, adds none.
+    expect(ruleOf(css, '.sub::before')).toContain("content: '\\200b';");
+  });
+
+  it('a floor not cleared keeps its gate’s terms and its clear terms at their widest, the sealed line while it is sealed; a cleared floor keeps none', () => {
+    const k = standingAt('ascent_foot');
+    clearBelow(k, 2);
+    const body = render(AscentPanel).body;
+    // Floor 1 cleared: nothing to come.
+    expect(cardNamed(body, 'The Flooded Offices')).toMatchObject({ drawn: [], hidden: [] });
+    // Floor 2 gated (150 gold earned): its gate's count at its need, then its clear terms; no check mark on a list of one.
+    const f2 = cardNamed(body, 'The Long Hall');
+    expect(f2.drawn).toEqual([expect.stringMatching(/^🔒 .* \(0 of 150\)$/)]);
+    expect(f2.hidden).toEqual([[expect.stringMatching(/^🔒 .* \(150 of 150\)$/)], [expect.stringMatching(/^🎯 .* \(3 of 3\)$/)]]);
+    // Floor 3 sealed, not reached: the sealed line, the gate, the clear.
+    const f3 = cardNamed(body, 'Floor 3');
+    expect(f3.drawn).toEqual(['The way up is not cleared.']);
+    expect(f3.hidden).toEqual([['The way up is not cleared.'], [expect.stringMatching(/^🔒 .* \(600 of 600\)$/)], [expect.stringMatching(/^🎯 /)]]);
+  });
+
+  it('a floor with two clear terms keeps both at their widest, each checked: one can be met while the other is not', () => {
+    const k = standingAt('ascent_foot');
+    clearBelow(k, 11);
+    const f11 = cardNamed(render(AscentPanel).body, 'The Stronghold Road');
+    expect(f11.drawn).toHaveLength(2);
+    expect(f11.hidden).toEqual([[expect.stringMatching(/^🎯 .* \(8 of 8\) ✓$/), expect.stringMatching(/^🎯 .* ✓$/)]]);
+  });
+
+  it('a band hub keeps its gate’s terms while it is gated', () => {
+    const k = standingAt('ascent_foot');
+    clearBelow(k, 7);
+    const hub = cardsOf(render(AscentPanel).body).find((c) => c.name.endsWith(SPOTS.castle_court.name))!;
+    expect(hub.drawn).toEqual([expect.stringMatching(/^🔒 /)]);
+    expect(hub.hidden).toEqual([hub.drawn]);
+  });
+
+  it('floors 15 and 16 keep the lockout’s line at its longest wait; floor 16 every refusal of the festival', () => {
+    const k = standingAt('ascent_foot');
+    clearBelow(k, 15);
+    const body = render(AscentPanel).body;
+    const shut = '🔒 Shut after a lost festival attempt: 1h 12m of play, or the next prestige.';
+    const f15 = cardNamed(body, 'The Dark Room');
+    expect(f15.hidden[0]).toEqual([shut]);
+    const f16 = cardNamed(body, 'Floor 16');
+    expect(f16.drawn).toEqual(['The way up is not cleared.']);
+    expect(f16.hidden.slice(0, 3)).toEqual([[shut], [`🚪 ${festivalText('door_shut')}`], [`🚪 ${festivalText('royale_closed')}`]]);
+    expect(f16.hidden.slice(3)).toEqual([['The way up is not cleared.'], [], [expect.stringMatching(/^🎯 /)]]);
+  });
+
+  it('every refusal the festival gives a ride, in every phase and at every place of floors 15 and 16, is floor 16’s, and its card keeps it', () => {
+    const k = standingAt(FLOORS.ascent_f14.landing!);
+    clearBelow(k, 15);
+    expect(k.dispatch(climbCommand({ floor: DARK_FLOOR })).ok).toBe(true);
+    arrive(k);
+    const run = (k.snapshot().slices.festival as { run: { phase: string } | null }).run;
+    expect(run?.phase).toBe('dark');
+    const places = [...Object.keys(SPOTS).filter((id) => /^ascent_f1[56]_area$/.test(SPOTS[id].areaId)), 'ascent_foot', FLOORS.ascent_f14.landing!, FLOORS.ascent_f17.landing!];
+    expect(places.length).toBeGreaterThan(8);
+    const refused = new Map<string, Set<string>>();
+    for (const phase of [null, 'dark', 'prep', 'royale']) {
+      for (const spot of places) {
+        patch(k, (s) => {
+          s.world.spot = spot;
+          s.festival.run = phase ? { ...run, phase } : null;
+        });
+        for (const [floor, v] of Object.entries(viewOf(world).rideVerdicts)) if (v.kind === 'refuse') (refused.get(floor) ?? refused.set(floor, new Set()).get(floor)!).add(v.msg);
+      }
+    }
+    expect([...refused.keys()]).toEqual([ROYALE_FLOOR]);
+    expect([...refused.get(ROYALE_FLOOR)!].sort()).toEqual([festivalText('door_shut'), festivalText('royale_closed')].sort());
+    // Floor 16 reached: its card holds each, laid out.
+    patch(k, (s) => {
+      s.world.spot = 'ascent_foot';
+      s.festival.run = null;
+    });
+    clearBelow(k, 16);
+    const f16 = cardNamed(render(AscentPanel).body, 'The Royale');
+    for (const msg of refused.get(ROYALE_FLOOR)!) expect(f16.hidden).toContainEqual([`🚪 ${msg}`]);
+  });
+
+  it('the line past the top rung keeps its room from the first draw, laid out and not drawn, until the top rung is cleared', () => {
+    const top = topRung(FLOORS.ascent_f14.towerId)!;
+    const lineOf = (body: string) => {
+      const m = /<div class="([^"]*)"([^>]*)>([^<]*not in this build[^<]*)<\/div>/.exec(bare(body));
+      return m ? { off: m[1].split(/\s+/).includes('off'), hidden: m[2].includes('aria-hidden="true"'), text: m[3] } : null;
+    };
+    const k = standingAt('ascent_foot');
+    clearBelow(k, 2);
+    expect(lineOf(render(AscentPanel).body)).toEqual({ off: true, hidden: true, text: endNotice(top) });
+    clearBelow(k, top.index);
+    expect(lineOf(render(AscentPanel).body)).toEqual({ off: true, hidden: true, text: endNotice(top) });
+    clearBelow(k, top.index + 1);
+    expect(lineOf(render(AscentPanel).body)).toEqual({ off: false, hidden: false, text: endNotice(top) });
+    const source = readFileSync('src/systems/atlas/AscentPanel.svelte', 'utf8');
+    expect(source).toMatch(/\n {4}\{#if section\.end\}\n {6}<div class="dim">\{section\.end\}<\/div>\n {4}\{:else if endRoom\}\n {6}<div class="dim off" aria-hidden="true">\{endRoom\}<\/div>\n {4}\{\/if\}\n {4}\{#each section\.groups as g/);
+  });
+
+  it('the forfeit note at the panel’s end, after the Foot’s card', () => {
+    const source = readFileSync('src/systems/atlas/AscentPanel.svelte', 'utf8');
+    expect(source).toMatch(
+      /\n {4}<div class="floors">\{@render card\(section\.foot\)\}<\/div>\n {4}<!--[^]*?-->\n {4}\{#if section\.inFestival \|\| noteRoom\}\n {6}<p class="forfeit-note" class:off=\{!section\.inFestival\}>\n[^]*?\n {6}<\/p>\n {4}\{\/if\}\n {2}<\/section>\n\{\/if\}\n/,
+    );
   });
 });
