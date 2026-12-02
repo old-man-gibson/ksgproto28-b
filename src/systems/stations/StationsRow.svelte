@@ -12,9 +12,23 @@
   export const STAY_WIDEST: readonly string[] = [
     ...new Set(['Stay here', 'Stop at Unknown place', ...Object.values(SPOTS).map((spot) => `Stop at ${spot.name}`)]),
   ];
+
+  /**
+   * A station's time at its widest, digits as 8s, with both marks: every
+   * route under 10 minutes (`legTime`: "8.6 s" below ten seconds, "18 s",
+   * "1m 40s"), then " ⚔️" (no retreat on arrival) and " ⤵" (a one-way road).
+   * The route runs from where the player stands, so the time and the marks
+   * change at every place; the longest route in content is under two minutes.
+   * The sizers of the time's slot, so a station's button keeps one width
+   * wherever the player stands and the stations after it keep their place
+   * (UI port U9e).
+   */
+  export const TIME_MARKS = ' ⚔️ ⤵';
+  export const TIME_WIDEST: readonly string[] = [`8.8 s${TIME_MARKS}`, `8m 88s${TIME_MARKS}`];
 </script>
 
 <script lang="ts">
+  import Figure from '../../ui/components/Figure.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
   import tutorial from '../tutorial';
   import GoButton from '../atlas/GoButton.svelte';
@@ -109,7 +123,13 @@
         <span class="item" data-testid="station-{st.spot}">
           <GoButton spot={st.spot} activity={st.activity} mark={i === 0 && !returnLine}>
             <span class="what">{st.what} · {st.place}</span>
-            <span class="time">{at?.route ? legTime(at.route.ticks) : ''}{at?.noExit ? ' ⚔️' : ''}{at?.route?.oneWay ? ' ⤵' : ''}</span>
+            <span class="time"
+              ><Figure
+                text={`${at?.route ? legTime(at.route.ticks) : ''}${at?.noExit ? ' ⚔️' : ''}${at?.route?.oneWay ? ' ⤵' : ''}`}
+                widest={TIME_WIDEST}
+                testid="station-time-{st.spot}"
+              /></span
+            >
           </GoButton>
         </span>
       {/each}
@@ -222,9 +242,12 @@
     white-space: nowrap;
   }
 
+  /* The time in a slot as wide as TIME_WIDEST, at the slot's end, in tabular figures: the route from where the
+     player stands changes it at every place, and the button keeps its width (UI port U9e). */
   .time {
     margin-left: var(--space-2);
     color: var(--color-text-dim);
+    font-variant-numeric: tabular-nums;
   }
 
   /* The focus ring (the old shared cue; docs/UI.md, U9b). */
