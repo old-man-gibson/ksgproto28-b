@@ -488,14 +488,16 @@
 
 <div class="mapcard" data-testid="map">
   <div class="topline">
-    {#if during}
-      <!-- Floor 0: the map stays open and shows the region underfoot only (the old title, not a button). -->
-      <span class="toggle title" data-testid="map-title">🗺️ Map: {REGIONS[shownRegion].name}</span>
-    {:else}
-      <button type="button" class="toggle" aria-expanded={mapOpen} onclick={() => (foldedOpen = !foldedOpen)}>
-        {mapOpen ? '▾' : '▸'} Map: {REGIONS[shownRegion].name}{areaTitle && areaTitle !== REGIONS[shownRegion].name ? `: ${areaTitle}` : ''}
-      </button>
-    {/if}
+    <span class="title-slot">
+      {#if during}
+        <!-- Floor 0: the map stays open and shows the region underfoot only (the old title, not a button). -->
+        <span class="toggle title" data-testid="map-title">🗺️ Map: {REGIONS[shownRegion].name}</span>
+      {:else}
+        <button type="button" class="toggle" aria-expanded={mapOpen} onclick={() => (foldedOpen = !foldedOpen)}>
+          {mapOpen ? '▾' : '▸'} Map: {REGIONS[shownRegion].name}{areaTitle && areaTitle !== REGIONS[shownRegion].name ? `: ${areaTitle}` : ''}
+        </button>
+      {/if}
+    </span>
     {#if mapOpen && !during}
       <div class="regions" role="group" aria-label="Regions">
         {#each regionList as region (region.id)}
@@ -705,9 +707,20 @@
     overflow-clip-margin: var(--ring-reach);
   }
 
+  /* The title's slot is one width at every place, the old title's widest (22rem), so the region tabs after it
+     stand at one x when a ride or a walk changes the area's name (UI port U9g). The title is as wide as its text
+     inside it, cut at the slot's end. */
+  .title-slot {
+    display: flex;
+    flex: none;
+    width: 22rem;
+    max-width: 50%;
+    min-width: 0;
+  }
+
   .toggle {
     flex: none;
-    max-width: 22rem;
+    max-width: 100%;
     overflow: hidden;
     padding: 0;
     border: none;

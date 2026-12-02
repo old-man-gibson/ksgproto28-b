@@ -18,7 +18,9 @@
   import atlas, { BENCH_PANELS } from '../atlas';
   import { DISCIPLINES } from '../benches';
   import combat from '../combat';
+  import festival from '../festival';
   import psionic from '../psionic';
+  import sea from '../sea';
   import skills, { type SkillNodeView } from '../skills';
   import RaidTrack from '../combat/RaidTrack.svelte';
   import CloneActivities from '../facet/CloneActivities.svelte';
@@ -97,11 +99,15 @@
    * reaches the page the panel takes its height as its least height. The
    * room left empty at its end is given back once that cannot pull the
    * frame's scroll back: at once when the frame does not reach it, else when
-   * the player scrolls up from it.
+   * the player scrolls up from it. Also at the two changes of a section with
+   * no change of place (UI port U9g): the festival attempt's phase or its end
+   * (a win ends it on the arena: its readout goes), and the harbor side
+   * picked at a berth (the sign control goes).
    */
+  const holdKey = $derived(`${actsPlace}|${viewOf(festival).attempt?.phase ?? ''}|${viewOf(sea).side?.id ?? ''}`);
   let panelEl = $state<HTMLElement | null>(null);
   $effect.pre(() => {
-    void actsPlace;
+    void holdKey;
     untrack(() => {
       if (panelEl) panelEl.style.minHeight = `${panelEl.offsetHeight}px`;
     });
@@ -130,7 +136,7 @@
   }
 
   $effect(() => {
-    void actsPlace;
+    void holdKey;
     untrack(giveBack);
   });
   $effect(() => {
@@ -256,12 +262,16 @@
     </div>
   </div>
 
+  <!-- Shadow clones' row of the place's activities, under the Activities card (UI port U9g): one height at every place,
+       drawn only while standing (the old drew the clone buttons in the standing strip), its room kept while walking. -->
+  <CloneActivities />
+
   <!-- First of the place's sections (UI port U9f): the ladder stands at every place of a floor, and the sections below
-       it come and go with the place (the Sea readout on floor 11, the Festival readout, Shadow clones' row of the
-       place's activities). Nothing above it changes height at a change of place. The old drew it at the panel's end. -->
+       it come and go with the place (the Sea readout on floor 11, the Festival readout). Nothing above it changes
+       height at a change of place; it does not get shorter while a section under it is laid out (UI port U9g). The
+       old drew it at the panel's end. -->
   <AscentPanel />
 
-  <CloneActivities />
   <SeaPanel />
   <FestivalPanel />
   <SkyPanel />

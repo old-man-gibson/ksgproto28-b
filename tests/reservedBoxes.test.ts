@@ -60,9 +60,17 @@
  * - The Stations row: two lines, the return or the caption, then the
  *   stations in slots of one width by the same rule.
  *
- * UI port U9g: a page loaded during a walk (U9f's sampling).
+ * UI port U9g: a page loaded during a walk, and the sections between the
+ * Ascent panel and the Workbenches (U9f's sampling and its own).
  *
  * - A page loaded during a walk keeps the room of the leg under way's start.
+ * - The Shadow clones' row: one button row tall, more scroll inside; the Sea
+ *   and Festival readouts: a card of one height, the state's own card after
+ *   it; each kept while walking.
+ * - The Ascent panel: its cards and bands keep their least height while it
+ *   is drawn for one floor, its box while a section after it is laid out,
+ *   and the forfeit note's room after a win.
+ * - The map card's title in a slot of one width.
  *
  * Layout itself is measured in the browser (docs/UI.md, U9b to U9g); these
  * hold the structure that gives it.
@@ -84,10 +92,16 @@ import CombatPanel, { HUNT_WIDEST, RUNNING } from '../src/systems/combat/CombatP
 import { statusShort, ticksText, whenText, type StatusState } from '../src/systems/combat/rotationText';
 import { sizeOf, WIDE_SLOTS } from '../src/systems/combat/stage';
 import { MIRACLE_LIST } from '../src/systems/divine';
+import { CORE, grantFacet, switchFacet } from '../src/systems/facet';
+import type { FestivalAttemptView } from '../src/systems/festival';
+import FestivalReadout from '../src/systems/festival/FestivalReadout.svelte';
 import { fmt } from '../src/systems/items';
 import { entryPositions, MASTERY_LADDER, MAX_MASTERY_TIER, moveOf, POSITIONS, rungThreshold, TECHNIQUE_LIST } from '../src/systems/martial';
 import { MONSTER_LIST } from '../src/systems/monsters';
 import { PSIONIC } from '../src/systems/psionic/defs';
+import { acceptedKey } from '../src/systems/quests';
+import type { SeaView } from '../src/systems/sea';
+import SeaReadout from '../src/systems/sea/SeaReadout.svelte';
 import { stayLabel } from '../src/systems/stations';
 import { applyStatus } from '../src/systems/statuses';
 import StationsRow, { STAY_WIDEST, TIME_MARKS, TIME_WIDEST } from '../src/systems/stations/StationsRow.svelte';
@@ -894,22 +908,25 @@ describe('the Location panel: the Workbenches and the Ascent panel keep their ro
     const source = readFileSync('src/systems/world/LocationPanel.svelte', 'utf8');
     expect(source).toContain('<section class="panel" aria-label="Location" bind:this={panelEl}>');
     expect(source).toContain("const actsPlace = $derived(`${view.spot.id}:${view.travel ? 'walk' : 'stand'}`);");
+    // The change: of place, and (UI port U9g) of the festival attempt's phase or its end, and of the harbor side.
+    expect(source).toContain("const holdKey = $derived(`${actsPlace}|${viewOf(festival).attempt?.phase ?? ''}|${viewOf(sea).side?.id ?? ''}`);");
     // Before the change reaches the page: the panel's height is its least height.
-    expect(source).toMatch(/\$effect\.pre\(\(\) => \{\n {4}void actsPlace;\n {4}untrack\(\(\) => \{\n {6}if \(panelEl\) panelEl\.style\.minHeight = `\$\{panelEl\.offsetHeight\}px`;/);
+    expect(source).toMatch(/\$effect\.pre\(\(\) => \{\n {4}void holdKey;\n {4}untrack\(\(\) => \{\n {6}if \(panelEl\) panelEl\.style\.minHeight = `\$\{panelEl\.offsetHeight\}px`;/);
     // Given back where the frame's scroll stays without it: after each change, and at each scroll of the frame.
     expect(source).toContain('while (last && !last.getClientRects().length) last = last.previousElementSibling;');
     expect(source).toContain('const extra = last ? panel.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom : 0;');
     expect(source).toContain('if (top > Math.max(0, height - extra - shown) + 0.5) return;');
-    expect(source).toMatch(/void actsPlace;\n {4}untrack\(giveBack\);/);
+    expect(source).toMatch(/void holdKey;\n {4}untrack\(giveBack\);/);
     expect(source).toContain("frame.addEventListener('scroll', giveBack, { passive: true });");
   });
 
-  it('the Ascent panel first of the place’s sections, the Workbenches last (UI port U9f): at the three ladder places with benches', () => {
+  it('the Ascent panel first of the place’s sections after the clone row (UI ports U9f, U9g), the Workbenches last: at the three ladder places with benches', () => {
     const source = readFileSync('src/systems/world/LocationPanel.svelte', 'utf8');
     const markup = source.slice(source.lastIndexOf('</script>'), source.indexOf('<style>'));
-    // The Activities card, the Ascent panel, the sections that come and go with the place, the benches.
+    // The Activities card, the clone row (one height everywhere), the Ascent panel, the sections that come and go with
+    // the place, the benches.
     expect(markup).toMatch(
-      /\n {6}<\/div>\n {4}<\/div>\n {2}<\/div>\n\n {2}<!--[^]*?-->\n {2}<AscentPanel \/>\n\n {2}<CloneActivities \/>\n {2}<SeaPanel \/>\n {2}<FestivalPanel \/>\n {2}<SkyPanel \/>\n\n {2}<!--[^]*?-->\n {2}\{#if keptBenches\.length\}[^]*?\n {2}\{\/if\}\n<\/section>\n/,
+      /\n {6}<\/div>\n {4}<\/div>\n {2}<\/div>\n\n {2}<!--[^]*?-->\n {2}<CloneActivities \/>\n\n {2}<!--[^]*?-->\n {2}<AscentPanel \/>\n\n {2}<SeaPanel \/>\n {2}<FestivalPanel \/>\n {2}<SkyPanel \/>\n\n {2}<!--[^]*?-->\n {2}\{#if keptBenches\.length\}[^]*?\n {2}\{\/if\}\n<\/section>\n/,
     );
     for (const [spot, benches] of [
       ['f15_hall', ['cooking']],
@@ -1195,3 +1212,191 @@ describe('the conditions: a row, a chip, a foe’s icon keeps its place while it
   });
 });
 
+// ---- UI port U9g ----
+
+describe('the Location panel’s sections between the Activities card and the Workbenches (UI port U9g)', () => {
+  it('the Shadow clones’ row: one button row tall at every place, more scroll inside; kept while walking', () => {
+    const source = readFileSync('src/systems/facet/CloneActivities.svelte', 'utf8');
+    expect(source).toContain('const away = $derived(!!viewOf(world).travel);');
+    expect(source).toContain('<h2 class:away inert={away}>Shadow clones</h2>');
+    expect(source).toContain('<div class="card" class:away inert={away} data-testid="clone-activities">');
+    expect(source).toMatch(/<div class="acts-box" data-testid="clone-activities-box">\n {6}<div class="acts">/);
+    const css = styleOf('src/systems/facet/CloneActivities.svelte');
+    const box = ruleOf(css, '.acts-box');
+    for (const decl of [
+      '--act-h: max(var(--tap), calc(2 * var(--space-2) + 1.4em + 2px));',
+      'box-sizing: content-box;',
+      'height: var(--act-h);',
+      'margin: calc(-1 * var(--ring-reach));',
+      'padding: var(--ring-reach);',
+      'overflow-y: auto;',
+      'scrollbar-gutter: stable;',
+      'scroll-padding-block: var(--ring-reach);',
+    ])
+      expect(box).toContain(decl);
+    expect(ruleOf(css, '.acts')).toContain('min-height: 100%;');
+    expect(ruleOf(css, '.away')).toContain('visibility: hidden;');
+    expect(ruleOf(css, '.status')).toContain('height: 1.5rem;');
+  });
+
+  it.skipIf(!CORE)('the clone row: drawn standing above the Ascent panel, its buttons in the box; walking, kept, not drawn and inert', () => {
+    const k = standingAt('f17_base');
+    expect(k.dispatch(switchFacet({ on: true })).ok).toBe(true);
+    expect(k.dispatch(grantFacet({ id: 'shadow_clone' })).ok).toBe(true);
+    const row = /<h2([^>]*)>Shadow clones<\/h2>\s*<div class="card([^"]*)"( inert(?:="")?)? data-testid="clone-activities">\s*<div class="acts-box[^"]*" data-testid="clone-activities-box">/;
+    let html = bare(render(LocationPanel).body);
+    let m = row.exec(html);
+    expect(m).not.toBeNull();
+    expect(m![1]).not.toMatch(/away|inert/);
+    expect(m![2]).not.toMatch(/\baway\b/);
+    expect(html.indexOf('data-testid="clone-activities"')).toBeLessThan(html.indexOf('data-testid="ascent-panel"'));
+    expect(html.match(/👥 Clone: /g)?.length).toBeGreaterThan(1);
+    discover(k, 'f17_path');
+    expect(k.dispatch(travelTo({ to: 'f17_path' })).ok).toBe(true);
+    html = bare(render(LocationPanel).body);
+    m = row.exec(html);
+    expect(m).not.toBeNull();
+    expect(m![1]).toMatch(/\baway\b/);
+    expect(m![1]).toMatch(/\binert\b/);
+    expect(m![2]).toMatch(/\baway\b/);
+    expect(m![3]).toBeTruthy();
+  });
+
+  it('the Sea readout: the harbor’s card one height for a side; a berth’s sign row and a water’s convoy card after it; walking, all kept', () => {
+    const k = standingAt('f11_roadstead');
+    setCounters(k, { [acceptedKey('f11_join_merchants')]: 1 });
+    const water = k.view().systems.sea as SeaView;
+    expect(water.convoy).not.toBeNull();
+    expect(water.actions.map((a) => a.id)).toEqual(['sail']);
+    const port: SeaView = { ...water, convoy: null, actions: [] };
+    const berth: SeaView = { ...water, side: null, deal: null, convoy: null, actions: [{ ...water.actions[0], id: 'sign', label: 'Sign with The Merchants' }] };
+    const html = (view: SeaView, away = false) => bare(render(SeaReadout, { props: { view, onAction: () => {}, away } }).body);
+    // The harbor's card holds no div: its end is the first </div>.
+    const harborOf = (h: string) => /<div class="card[^"]*" data-testid="sea-harbor">[\s\S]*?<\/div>/.exec(h)?.[0] ?? '';
+    const after = (h: string) => h.slice(h.indexOf(harborOf(h)) + harborOf(h).length);
+    // At the water and at a port, one side: the same card; the convoy and the sail control after it, in a card.
+    expect(harborOf(html(water))).toContain('The harbor');
+    expect(harborOf(html(water))).toBe(harborOf(html(port)));
+    expect(harborOf(html(water))).not.toMatch(/sea-convoy|data-action/);
+    expect(after(html(water))).toMatch(/^\s*<div class="card convoy[^"]*" data-testid="sea-convoy-card"><h4[^>]*>Convoy<\/h4>[\s\S]*data-testid="sea-convoy"[\s\S]*data-action="sail"[\s\S]*<\/div>\s*<\/div>\s*<\/div>\s*$/);
+    expect(after(html(port))).toMatch(/^\s*<\/div>\s*$/);
+    // At a berth with no side: the sign row after the card, outside it.
+    expect(harborOf(html(berth))).not.toContain('data-action');
+    expect(after(html(berth))).toMatch(/^\s*<div class="acts[^"]*" data-testid="sea-actions">[\s\S]*data-action="sign"/);
+    expect(after(html(berth))).not.toContain('sea-convoy-card');
+    // Walking: the whole readout kept, not drawn, inert; the panel passes the walk.
+    expect(html(water, true)).toMatch(/<div class="sea[^"]*\baway\b[^"]*" inert(="")? data-testid="sea-readout">/);
+    expect(html(water)).not.toMatch(/<div class="sea[^"]*\baway\b/);
+    expect(ruleOf(styleOf('src/systems/sea/SeaReadout.svelte'), '.away')).toContain('visibility: hidden;');
+    expect(readFileSync('src/systems/sea/SeaPanel.svelte', 'utf8')).toContain('const away = $derived(!!viewOf(world).travel);');
+  });
+
+  it('the Festival readout: the attempt’s card one height in every phase, every phase’s lines in one cell; the field’s card after it', () => {
+    const attempt = (phase: string) =>
+      ({ phase, standing: 9, wavesLeft: 4, day: 1, days: 10, hour: 0, secondsLeft: 3600, survivors: 99, heldPieces: 3 }) as unknown as FestivalAttemptView;
+    const html = (phase: string, extra: Record<string, unknown> = {}) => bare(render(FestivalReadout, { props: { attempt: attempt(phase), ...extra } }).body);
+    for (const phase of ['dark', 'prep', 'royale']) {
+      const h = html(phase);
+      expect(h).toContain(`data-phase="${phase}"`);
+      const cell = h.slice(h.indexOf('<div class="phases'));
+      const parts = [...cell.matchAll(/<div class="phase( [^"]*)?"( inert(?:="")?)?>/g)];
+      expect(parts.length, phase).toBe(3);
+      // The phase's own lines drawn, the others laid out, not drawn and inert: the cell is as tall as the tallest.
+      expect(parts.map((m) => !/\boff\b/.test(m[1] ?? '')), phase).toEqual(['dark', 'prep', 'royale'].map((p) => p === phase));
+      for (const m of parts) expect(!!m[2], phase).toBe(/\boff\b/.test(m[1] ?? ''));
+      for (const text of ['Still standing: 9', 'Festival day: 1 of 10, 00:00', 'Field: on the way up; 99 survivors wait there.']) expect(h, phase).toContain(text);
+    }
+    // Only the drawn phase's lines carry their test ids.
+    expect(html('dark')).toContain('data-testid="festival-standing"');
+    expect(html('dark')).not.toContain('data-testid="festival-day"');
+    // No field card in the dark room or on the climb; in the preparation, the enter row in it, after the attempt's card.
+    for (const phase of ['dark', 'royale']) expect(html(phase)).not.toMatch(/festival-prep|festival-field/);
+    expect(html('prep', { enter: { blocked: null } })).toMatch(
+      /<div class="card[^"]*" data-testid="festival-attempt">[\s\S]*<\/div>\s*<\/div>\s*<\/div>\s*<div class="card[^"]*" data-testid="festival-prep">\s*<div class="row[^"]*">[\s\S]*data-action="enter-royale"/,
+    );
+    const css = styleOf('src/systems/festival/FestivalReadout.svelte');
+    expect(ruleOf(css, '.phases')).toContain('display: grid;');
+    expect(ruleOf(css, '.phase')).toContain('grid-area: 1 / 1;');
+    expect(ruleOf(css, '.off')).toContain('visibility: hidden;');
+    // The enter row is one line: the note cut at the row's end.
+    for (const decl of ['flex: 1 1 0;', 'min-width: 0;', 'overflow: hidden;', 'text-overflow: ellipsis;', 'white-space: nowrap;']) expect(ruleOf(css, '.note')).toContain(decl);
+    expect(ruleOf(css, '.row')).not.toContain('wrap');
+    // The preview's sections: one line each, cut at the list's end, the whole line in its title; a find changes words only.
+    const section = (id: string, scouted: boolean, caches = 0, dens = 0) => ({ id, icon: '🌲', name: `The ${id}`, scouted, caches, dens });
+    const preview = {
+      seed: 7,
+      size: 64,
+      features: [],
+      sections: [section('cliff', false), section('cave', true), section('glade', true, 2, 1), section('river', true, 1)],
+      scouted: 3,
+    };
+    const lines = [...html('prep', { enter: { blocked: null }, preview }).matchAll(/<li[^>]*>\s*<span class="cut[^"]*" title="([^"]*)">([\s\S]*?)<\/span>\s*<\/li>/g)];
+    expect(lines.map((m) => m[1])).toEqual([
+      '🌲 The cliff: not scouted',
+      '🌲 The cave: scouted, nothing on it',
+      '🌲 The glade: scouted, 2 caches and 1 den',
+      '🌲 The river: scouted, 1 cache',
+    ]);
+    for (const m of lines) expect(m[2].replace(/<\/?strong[^>]*>/g, '')).toBe(m[1]);
+    for (const decl of ['display: block;', 'overflow: hidden;', 'text-overflow: ellipsis;', 'white-space: nowrap;']) expect(ruleOf(css, '.cut')).toContain(decl);
+    expect(ruleOf(css, '.sections')).toContain('min-width: 0;');
+    // The royale's field in the field's card: nothing after it in the readout.
+    const source = readFileSync('src/systems/festival/FestivalReadout.svelte', 'utf8');
+    expect(source).toContain('{#if prep && (enter || (preview && previewMap))}');
+    expect(source).toMatch(/\{:else if onField && royale && plan\}\n {6}<div class="card" data-testid="festival-field">\n {8}<RoyaleFieldReadout [^\n]*\/>\n {6}<\/div>\n {4}\{\/if\}\n {2}<\/div>\n\{\/if\}\n/);
+  });
+
+  it('the Ascent panel: each card and band keeps its least height while the player stands at one place, the panel’s box while a section after it is laid out; the player’s own fold gives the room back at once', () => {
+    const source = readFileSync('src/systems/atlas/AscentPanel.svelte', 'utf8');
+    expect(source).toContain('for (let n = el.nextElementSibling; n; n = n.nextElementSibling) if (n.getClientRects().length) return true;');
+    // Every height read, then every least height written: one layout.
+    expect(source).toMatch(
+      /function holdAt\(els: HTMLElement\[\]\) \{\n {4}const heights = els\.map\(\(el\) => el\.getBoundingClientRect\(\)\.height\);\n {4}els\.forEach\(\(el, i\) => \{\n {6}const least = `\$\{heights\[i\]\}px`;\n {6}if \(el\.style\.minHeight !== least\) el\.style\.minHeight = least;\n {4}\}\);\n {2}\}/,
+    );
+    // The floor the ladder is drawn for: the place's area standing, the record's walking (a walk on one floor keeps the room).
+    expect(source).toMatch(
+      /function drawnFloor\(\): string \{\n {4}const spot = view\.travel \? lastStanding\(\)\.spot : view\.spot\.id;\n {4}return SPOTS\[spot\]\?\.areaId \?\? spot;\n {2}\}/,
+    );
+    // Before a change of the ladder: the cards and bands held while drawn for one floor, given back at a change of floor; the box while a section follows.
+    expect(source).toMatch(
+      /\$effect\.pre\(\(\) => \{\n {4}void kept;\n {4}untrack\(\(\) => \{\n {6}if \(!box\) return;\n {6}const parts = \[\.\.\.box\.querySelectorAll<HTMLElement>\('\.rung, \.band'\)\];\n {6}if \(drawnFloor\(\) === drawnFor\) holdAt\(parts\);\n {6}else for \(const el of parts\) el\.style\.minHeight = '';\n {6}if \(laidOutAfter\(box\)\) holdAt\(\[box\]\);\n {4}\}\);\n {2}\}\);/,
+    );
+    expect(source).toMatch(
+      /\$effect\(\(\) => \{\n {4}void kept;\n {4}untrack\(\(\) => \{\n {6}drawnFor = drawnFloor\(\);\n {6}if \(box\?\.style\.minHeight && !laidOutAfter\(box\)\) box\.style\.minHeight = '';/,
+    );
+    // The floor of a place: every place of a floor shares it, two floors do not.
+    expect(SPOTS.f15_hall.areaId).toBe(SPOTS.f15_dark_room.areaId);
+    expect(SPOTS.f11_yard.areaId).toBe(SPOTS.f11_roadstead.areaId);
+    expect(SPOTS.f15_hall.areaId).not.toBe(SPOTS.f16_arena.areaId);
+    // The player's own fold: the box and the bands take their heights at once.
+    expect(source).toMatch(
+      /if \(box && open !== bandIsOpen\(bandId, foldable\)\) \{\n {6}box\.style\.minHeight = '';\n {6}for \(const el of box\.querySelectorAll<HTMLElement>\('\.band'\)\) el\.style\.minHeight = '';\n {4}\}/,
+    );
+    expect(source).toContain('bind:open={() => g.open, (v) => fold(g.band.id, g.foldable, v)}');
+    expect(source).toContain('data-testid="ascent-panel" bind:this={box}>');
+    expect(source).toContain('<details class="band" class:fixed={!g.foldable}');
+    expect(source).toContain('<div class="rung" class:current={stop.current}');
+    // A least height holds the whole card: border box.
+    expect(ruleOf(styleOf('src/systems/atlas/AscentPanel.svelte'), '.rung')).toContain('box-sizing: border-box;');
+  });
+
+  it('the Ascent panel: the forfeit note’s room stays on the floor it was drawn for after the attempt ends, not drawn, until a change of floor', () => {
+    const source = readFileSync('src/systems/atlas/AscentPanel.svelte', 'utf8');
+    expect(source).toContain('let noteFor = $state<string | null>(null);');
+    expect(source).toMatch(/\$effect\(\(\) => \{\n {4}if \(kept\?\.inFestival\) noteFor = drawnFloor\(\);\n {2}\}\);/);
+    expect(source).toMatch(/const noteRoom = \$derived\.by\(\(\) => \{\n {4}void kept;\n {4}return noteFor !== null && noteFor === drawnFloor\(\);\n {2}\}\);/);
+    expect(source).toMatch(/\{#if section\.inFestival \|\| noteRoom\}\n {6}<p class="forfeit-note" class:off=\{!section\.inFestival\}>/);
+    expect(ruleOf(styleOf('src/systems/atlas/AscentPanel.svelte'), '.forfeit-note.off')).toContain('visibility: hidden;');
+  });
+
+  it('the map card’s title in a slot of one width: the region tabs stand at one x at every place', () => {
+    const css = styleOf('src/systems/atlas/MapCard.svelte');
+    const slot = ruleOf(css, '.title-slot');
+    for (const decl of ['flex: none;', 'width: 22rem;', 'max-width: 50%;', 'min-width: 0;']) expect(slot).toContain(decl);
+    expect(ruleOf(css, '.toggle')).toContain('max-width: 100%;');
+    expect(ruleOf(css, '.toggle')).toContain('text-overflow: ellipsis;');
+    standingAt('f17_base');
+    const html = bare(render(MapCard).body);
+    expect(html).toMatch(/<div class="topline[^"]*">\s*<span class="title-slot[^"]*">\s*<button type="button" class="toggle[^"]*"[^>]*>[^<]*<\/button>\s*<\/span>\s*<div class="regions/);
+  });
+});
