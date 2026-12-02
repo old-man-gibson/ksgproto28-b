@@ -15,7 +15,7 @@
     type PoolView,
   } from '../systems/resources';
   import stats, { STAMINA_EFF_FLOOR, STAT_NAMES, type AttributeId, type StatKey } from '../systems/stats';
-  import statuses, { statusTipLines } from '../systems/statuses';
+  import statuses, { statusTipLines, type StatusView } from '../systems/statuses';
   import superattrs from '../systems/superattrs';
   import titles from '../systems/titles';
   import type { DeepReadonly } from '../kernel';
@@ -25,6 +25,8 @@
   import { poolText } from './format';
   import { viewOf } from './game.svelte';
   import ArtIcon from './icons/ArtIcon.svelte';
+  import Figure from './components/Figure.svelte';
+  import { IdSlots } from './slots';
   import RailDishes from './RailDishes.svelte';
   import { attackSeconds } from './statSummary';
   import { attrTipLines, effLines, MANA_EFF_FACTORS, STAMINA_EFF_FACTORS, statTipLines } from './statTips';
@@ -38,9 +40,10 @@
   // `attrTipLines`, a condition's the old `statusTipLines` (UI port U5).
   //
   // Layout rule: every row has a fixed height and every value a fixed width,
-  // so a pool changing never moves anything. The conditions are one row of
-  // fixed height that cuts what does not fit; the ability rows are one per
-  // cell of the run's ability that can act on you, blank while it does not.
+  // so a pool changing never moves anything. The conditions are chips of one
+  // width, two to a line, in a box one line high that scrolls; the ability
+  // rows are one per cell of the run's ability that can act on you, blank
+  // while it does not.
   const level = $derived(viewOf(levels));
   const res = $derived(viewOf(resources));
   const fight = $derived(viewOf(combat));
@@ -48,6 +51,15 @@
   const fused = $derived(viewOf(superattrs).fused);
   const attrs = $derived(viewOf(attributes).attributes);
   const conditions = $derived(viewOf(statuses).player);
+  /**
+   * A condition keeps its chip's place while it lasts; one that ends leaves
+   * its place empty until a new condition takes it (`slots.ts`, UI port
+   * U9f). The page's memory: it starts empty with the rail.
+   */
+  const conditionMemory = new IdSlots<DeepReadonly<StatusView>>((s) => s.id);
+  const conditionSlots = $derived.by(() => conditionMemory.place(conditions));
+  /** A chip's stack count at its widest ("Stacks: 888" in the Character panel's list). */
+  const STACKS_WIDEST = ['×888'];
   const worn = $derived.by(() => {
     const t = viewOf(titles);
     return t.worn ? (t.rows.find((r) => r.id === t.worn) ?? null) : null;
@@ -327,22 +339,31 @@
     {/each}
   </ul>
 
-  <!-- The conditions: one row of fixed height. A chip that does not fit is cut; each opens its card. -->
+  <!-- The conditions: chips of one width, two to a line, in a box one line high; more lines scroll inside it. A
+       chip's name is cut at its width, and its stack count has a slot of its own. A condition keeps its place while
+       it lasts, and one that ends leaves a gap the next takes (UI port U9f). Each chip opens its card. -->
   <div class="conditions" data-testid="vitals-conditions">
-    {#each conditions as held (held.id)}
-      <Tip>
-        <span class="condition" class:primed={held.escalation > 0}>
-          <ArtIcon of={held} />{held.name}{#if held.stacks > 1}<span class="stacks">×{held.stacks}</span>{/if}
-        </span>
-        {#snippet tip()}
-          <!-- The old card (statusTipLines): what it does per second, its modifiers, the resistance, the ceilings, how it ends. -->
-          {#each statusTipLines(held, block.stats.maxHp) as line, i (i)}
-            <div class:tip-head={i === 0} class:tip-sub={line.startsWith('—')}>{#if i === 0}<ArtIcon of={held} /> {held.name}{:else}{line}{/if}</div>
-          {/each}
-        {/snippet}
-      </Tip>
+    {#each conditionSlots as slot (slot.key)}
+      {#if slot.item}
+        {@const held = slot.item}
+        <Tip block>
+          <span class="condition" class:primed={held.escalation > 0} data-testid="condition-{held.id}">
+            <ArtIcon of={held} /><span class="cname">{held.name}</span><span class="stacks"
+              ><Figure text={held.stacks > 1 ? `×${held.stacks}` : ''} widest={STACKS_WIDEST} /></span
+            >
+          </span>
+          {#snippet tip()}
+            <!-- The old card (statusTipLines): what it does per second, its modifiers, the resistance, the ceilings, how it ends. -->
+            {#each statusTipLines(held, block.stats.maxHp) as line, i (i)}
+              <div class:tip-head={i === 0} class:tip-sub={line.startsWith('—')}>{#if i === 0}<ArtIcon of={held} /> {held.name}{:else}{line}{/if}</div>
+            {/each}
+          {/snippet}
+        </Tip>
+      {:else}
+        <span class="gap" aria-hidden="true"></span>
+      {/if}
     {:else}
-      <span class="dim">No conditions</span>
+      <span class="dim none">No conditions</span>
     {/each}
   </div>
 
@@ -570,23 +591,42 @@
     color: var(--color-danger);
   }
 
+  /* Chips of one width, two to a line, in a box one line high: more lines
+     scroll inside it, a line at a time. The box leaves room for a chip's
+     focus ring on every side (docs/UI.md, U9b), and the scrollbar's gutter is
+     always kept, so a fifth condition narrows no chip (UI port U9f). */
   .conditions {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1.25rem;
     gap: var(--space-1);
-    height: 1.5rem;
+    box-sizing: border-box;
+    height: calc(1.25rem + 2 * var(--ring-reach));
     margin-top: var(--space-1);
-    /* A chip that does not fit is cut at the side; a chip is a pixel taller
-       than the row, and its focus ring paints past the side (docs/UI.md, U9b). */
-    overflow-x: clip;
-    overflow-clip-margin: var(--ring-reach);
+    padding: var(--ring-reach);
+    overflow-y: auto;
+    scroll-padding-top: var(--ring-reach);
+    scroll-snap-type: y mandatory;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+  }
+
+  .none {
+    grid-column: 1 / -1;
+    align-self: center;
+  }
+
+  .condition,
+  .gap {
+    scroll-snap-align: start;
   }
 
   .condition {
-    display: inline-flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--space-1);
+    box-sizing: border-box;
     height: 1.25rem;
     padding: 0 var(--space-2);
     border: 1px solid var(--color-danger);
@@ -594,6 +634,11 @@
     background: color-mix(in srgb, var(--color-danger) 14%, transparent);
     font-size: 0.75rem;
     white-space: nowrap;
+  }
+
+  .cname {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* One dose from turning into something worse: it looks unchanged, so it pulses. Shadow only, so nothing moves. */
@@ -621,6 +666,12 @@
   .stacks {
     opacity: 0.75;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* A box that scrolls is a tab stop when it holds no control (Chromium): its ring sits inside it (docs/UI.md, U9b). */
+  .conditions:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-inset);
   }
 
   /* Three to a row; six attributes make 3 x 2, a fused pair takes one cell. */

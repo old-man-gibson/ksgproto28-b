@@ -1,7 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { PLAYER as PLAYER_ENTITY } from '../../kernel';
+  import { PLAYER as PLAYER_ENTITY, type DeepReadonly } from '../../kernel';
+  import Figure from '../../ui/components/Figure.svelte';
   import Tip from '../../ui/components/Tip.svelte';
+  import { IdSlots, type Slot } from '../../ui/slots';
   import { game, onGameEvent, viewOf } from '../../ui/game.svelte';
   import ArtIcon from '../../ui/icons/ArtIcon.svelte';
   import { enemyArtUrl } from '../../ui/licensed';
@@ -12,7 +14,7 @@
   import { RARITIES, TIERS } from '../monsters';
   import resources from '../resources';
   import stats from '../stats';
-  import statuses, { statusTipLines } from '../statuses';
+  import statuses, { statusTipLines, type StatusView } from '../statuses';
   import styles from '../styles';
   import weather, { openSkyRegion } from '../weather';
   import world, { SPOTS } from '../world';
@@ -60,6 +62,25 @@
   const place = $derived(viewOf(world));
   const counts = $derived(viewOf(counters).counts);
   const held = $derived(viewOf(statuses).entities);
+  /**
+   * A foe's condition icons: each keeps its place while it lasts, one that
+   * ends leaves a gap the next takes (`src/ui/slots.ts`, UI port U9f). One
+   * memory per foe, dropped when the foe holds no condition. The page's
+   * memory, not the fight's.
+   */
+  const foeMemory = new Map<string, IdSlots<DeepReadonly<StatusView>>>();
+  const foeSlots = $derived.by(() => {
+    const out: Record<string, Slot<DeepReadonly<StatusView>>[]> = {};
+    for (const [entity, list] of Object.entries(held)) {
+      let memory = foeMemory.get(entity);
+      if (!memory) foeMemory.set(entity, (memory = new IdSlots((s) => s.id)));
+      out[entity] = memory.place(list);
+    }
+    for (const entity of [...foeMemory.keys()]) if (!(entity in held)) foeMemory.delete(entity);
+    return out;
+  });
+  /** Every place's label: the pill is as wide as the widest, so a walk changes no box on the line (UI port U9f). */
+  const PLACE_WIDEST: readonly string[] = [...new Set(Object.values(SPOTS).map((s) => `${s.icon} ${s.name}`))];
   const stance = $derived(viewOf(styles).effective);
   const hpPool = $derived(viewOf(resources).pools.find((p) => p.id === 'hp')!);
   /** The clock tick, for the foe's last action. */
@@ -297,9 +318,10 @@
   <!-- The place has half the line whatever its name's length, and each part
        after it a column of its own, so a walk to a place with a longer or a
        shorter name moves nothing on the line (docs/UI.md, U9b). The old line
-       let the chip and the spacer follow the name's width. -->
+       let the chip and the spacer follow the name's width. The pill is as
+       wide as the widest place's label, the name at its start (UI port U9f). -->
   <div class="hud-top">
-    <span class="where"><span class="place" data-testid="stage-place">{place.spot.icon} {place.spot.name}</span></span>
+    <span class="where"><span class="place" data-testid="stage-place"><Figure text="{place.spot.icon} {place.spot.name}" widest={PLACE_WIDEST} align="start" /></span></span>
     <!-- The log says a forced fight once; this stays up for its whole length. -->
     {#if fight.forced}<span class="forced-chip" data-testid="stage-forced">⚔️ No retreat</span>{/if}
     {#if limit > 0}<span class="raid-slot"><RaidTrack spot={place.spot.id} /></span>{/if}
@@ -372,7 +394,8 @@
               <div class="meter act"><div class="fill" style:transform="scaleX({m.bar})"></div></div>
               <div class="chips">
                 {#if m.range === 'ranged'}<span title="Ranged">🏹</span>{/if}
-                {#each held[m.entity] ?? [] as s (s.id)}<span title={s.name}><ArtIcon of={s} /></span>{/each}
+                {#each foeSlots[m.entity] ?? [] as slot (slot.key)}{#if slot.item}<span title={slot.item.name}><ArtIcon of={slot.item} /></span
+                    >{:else}<span class="gap" aria-hidden="true"></span>{/if}{/each}
               </div>
               <!-- What it last did (the rebuild's panel line). The line is always there. -->
               <div class="did" data-testid="stage-foe-action-{slot}">{did ? `${did.icon} ${did.name}` : ''}</div>
@@ -600,15 +623,22 @@
     visibility: hidden;
   }
 
+  /* A foe's condition icons from the plate's start, each 16 px square: one
+     that comes or goes moves no other (UI port U9f; the old row was centred). */
   .chips {
     display: flex;
-    justify-content: center;
+    justify-content: flex-start;
     gap: 3px;
     height: 16px;
     margin-top: 1px;
     overflow: hidden;
     font-size: 11px;
     line-height: 16px;
+  }
+
+  .chips .gap {
+    flex: none;
+    width: 16px;
   }
 
   .did {

@@ -66,7 +66,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Command, Kernel } from '../src/kernel';
+import { PLAYER, type Command, type Kernel } from '../src/kernel';
 import { ARCANE_WORD_LIST } from '../src/systems/arcane/defs';
 import { composeArcane, COOLDOWN_RANGE, MAX_STACK, splitWordId } from '../src/systems/arcane/grammar';
 import { maxSentenceWords } from '../src/systems/arcane/legal';
@@ -84,13 +84,14 @@ import { entryPositions, MASTERY_LADDER, MAX_MASTERY_TIER, moveOf, POSITIONS, ru
 import { MONSTER_LIST } from '../src/systems/monsters';
 import { PSIONIC } from '../src/systems/psionic/defs';
 import { stayLabel } from '../src/systems/stations';
+import { applyStatus } from '../src/systems/statuses';
 import StationsRow, { STAY_WIDEST, TIME_MARKS, TIME_WIDEST } from '../src/systems/stations/StationsRow.svelte';
 import { selectActivity, soleCombatActivity, SPOTS, travelTo, type WorldState, type WorldView } from '../src/systems/world';
 import LocationPanel from '../src/systems/world/LocationPanel.svelte';
 import Figure from '../src/ui/components/Figure.svelte';
 import RateChip, { RATE_WIDEST } from '../src/ui/RateChip.svelte';
 import { combatOf, huntingGame, inscribe, learn, patchFight, stage } from './combatHelpers';
-import { makeGame, patch } from './helpers';
+import { ask, makeGame, patch } from './helpers';
 import { discover, gameAt, patchWorld, setCounters, worldOf } from './worldHelpers';
 
 const page = vi.hoisted(() => ({ kernel: null as Kernel | null }));
@@ -199,13 +200,31 @@ describe('the battle stage: the top line on fixed columns', () => {
     expect(ruleOf(css, '.raid-slot')).toContain('grid-column: 4;');
   });
 
-  it('has no spacer that takes the width the name leaves, and the pill is the name’s own text run', () => {
+  it('has no spacer that takes the width the name leaves; the pill holds the name in a slot as wide as the widest place’s label (UI port U9f)', () => {
     const line = source.slice(source.indexOf('<div class="hud-top">'), source.indexOf('</div>', source.indexOf('<div class="hud-top">')));
     expect(line).not.toContain('class="grow"');
-    expect(line).toContain('<span class="where"><span class="place" data-testid="stage-place">');
-    // The pill draws on the inline name: no display of its own.
+    expect(line).toContain(
+      '<span class="where"><span class="place" data-testid="stage-place"><Figure text="{place.spot.icon} {place.spot.name}" widest={PLACE_WIDEST} align="start" /></span></span>',
+    );
+    expect(source).toContain('const PLACE_WIDEST: readonly string[] = [...new Set(Object.values(SPOTS).map((s) => `${s.icon} ${s.name}`))];');
+    // The pill draws on the inline run around the slot: no display of its own.
     expect(ruleOf(css, '.place')).not.toContain('display:');
     expect(ruleOf(css, '.place')).toContain('background:');
+  });
+
+  it('in a fight: the pill’s sizers are every place’s label, the place’s own drawn among them', () => {
+    const k = huntingGame(7, 'woods_edge');
+    page.kernel = k;
+    const html = render(BattleStage).body.replace(/<!--[\s\S]*?-->/g, '');
+    const at = html.indexOf('data-testid="stage-place">');
+    const pill = slotsOf(html.slice(at, html.indexOf('</span></span>', at) + '</span></span></span>'.length));
+    const unescape = (s: string) => s.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
+    const labels = [...new Set(Object.values(SPOTS).map((s) => `${s.icon} ${s.name}`))];
+    expect(labels.length).toBeGreaterThan(150);
+    expect(pill.length).toBe(1);
+    expect(pill[0].sizers.map(unescape)).toEqual(labels);
+    const here = (k.view().systems.world as WorldView).spot;
+    expect(unescape(pill[0].text)).toBe(`${here.icon} ${here.name}`);
   });
 });
 
@@ -899,3 +918,66 @@ describe('the Stations row: a station’s time in a slot as wide as TIME_WIDEST 
   });
 });
 
+// ---- UI port U9f ----
+
+describe('the conditions: a row, a chip, a foe’s icon keeps its place while it lasts (UI port U9f)', () => {
+  /** Poison and bleeding on the player, standing past floor 0. */
+  function twoConditions(): Kernel {
+    const k = standingAt('granary_gate');
+    for (const id of ['poison', 'bleeding']) expect(ask(k, applyStatus, { entity: PLAYER, app: { id, intensity: 2 }, source: 'test' }), id).not.toBeNull();
+    return k;
+  }
+
+  it('the Character panel’s list: a row of one height per slot, filled or empty, in a box that keeps its gutter; the facts cut at two lines', () => {
+    twoConditions();
+    const html = bare(render(CharacterPanel).body);
+    const at = html.indexOf('<ul class="card box');
+    const box = html.slice(at, html.indexOf('</ul>', at));
+    expect([...box.matchAll(/<li class="cond[^"]*" data-testid="status-([^"]+)">/g)].map((m) => m[1]).sort()).toEqual(['bleeding', 'poison']);
+    expect(box.match(/<p class="facts[^"]*">/g)?.length).toBe(2);
+    const source = readFileSync('src/systems/statuses/StatusList.svelte', 'utf8');
+    expect(source).toContain('const rows = $derived.by(() => memory.place(view.player));');
+    expect(source).toContain('{#each rows as row (row.key)}');
+    expect(source).toContain('<li class="cond" aria-hidden="true"></li>');
+    const css = styleOf('src/systems/statuses/StatusList.svelte');
+    expect(ruleOf(css, '.cond')).toContain('height: calc(1.5em + 4.4 * var(--text-sm) + var(--space-1));');
+    expect(ruleOf(css, '.cond')).toContain('overflow: hidden;');
+    expect(ruleOf(css, '.row')).toContain('height: 1.5em;');
+    expect(ruleOf(css, '.box')).toContain('scrollbar-gutter: stable;');
+    for (const decl of ['height: 2.9em;', 'line-height: 1.45em;', '-webkit-line-clamp: 2;']) expect(ruleOf(css, '.facts')).toContain(decl);
+  });
+
+  it('the rail: chips of one width, two to a line, in a box one line high that scrolls; the stack count in a slot', () => {
+    const source = readFileSync('src/ui/Vitals.svelte', 'utf8');
+    expect(source).toContain('const conditionSlots = $derived.by(() => conditionMemory.place(conditions));');
+    expect(source).toContain('{#each conditionSlots as slot (slot.key)}');
+    expect(source).toContain('<span class="gap" aria-hidden="true"></span>');
+    expect(source).toContain("const STACKS_WIDEST = ['×888'];");
+    expect(source).toMatch(/<span class="stacks"\s*><Figure text=\{held\.stacks > 1 \? `×\$\{held\.stacks\}` : ''\} widest=\{STACKS_WIDEST\} \/><\/span\s*>/);
+    const css = styleOf('src/ui/Vitals.svelte');
+    const box = ruleOf(css, '.conditions');
+    for (const decl of [
+      'grid-template-columns: repeat(2, minmax(0, 1fr));',
+      'grid-auto-rows: 1.25rem;',
+      'height: calc(1.25rem + 2 * var(--ring-reach));',
+      'padding: var(--ring-reach);',
+      'overflow-y: auto;',
+      'scrollbar-gutter: stable;',
+    ])
+      expect(box).toContain(decl);
+    expect(ruleOf(css, '.condition')).toContain('grid-template-columns: auto minmax(0, 1fr) auto;');
+    expect(ruleOf(css, '.cname')).toContain('text-overflow: ellipsis;');
+  });
+
+  it('a foe’s icons: from the plate’s start, a gap as wide as an icon', () => {
+    const source = readFileSync('src/systems/combat/BattleStage.svelte', 'utf8');
+    expect(source).toContain('out[entity] = memory.place(list);');
+    expect(source).toContain('{#each foeSlots[m.entity] ?? [] as slot (slot.key)}');
+    expect(source).toContain('<span class="gap" aria-hidden="true"></span>');
+    const css = styleOf('src/systems/combat/BattleStage.svelte');
+    expect(ruleOf(css, '.chips')).toContain('justify-content: flex-start;');
+    expect(ruleOf(css, '.chips .gap')).toContain('width: 16px;');
+    // An icon is 16 px square with its art or its emoji.
+    expect(readFileSync('src/ui/icons/ArtIcon.svelte', 'utf8')).toContain('style:width="{size}px"');
+  });
+});
