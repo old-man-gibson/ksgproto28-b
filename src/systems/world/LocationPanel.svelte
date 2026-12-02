@@ -348,6 +348,12 @@
     padding: var(--ring-reach);
   }
 
+  /* The row fills the box, its lines from the top: its own box changes only where it is taller and scrolls. */
+  .acts-box > .acts {
+    min-height: 100%;
+    align-content: flex-start;
+  }
+
   .acts-box.over {
     overflow-y: auto;
     /* Room for a focused button's ring when it is scrolled into view. */

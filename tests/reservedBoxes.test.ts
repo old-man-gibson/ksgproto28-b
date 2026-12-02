@@ -669,9 +669,11 @@ describe('the Location panel: the Activities box keeps two rows of buttons in ev
     expect(box).not.toContain('overflow');
     expect(ruleOf(css, '.acts-box.over')).toContain('overflow-y: auto;');
     expect(ruleOf(css, '.acts-box.over')).toContain('scroll-padding-block: var(--ring-reach);');
-    // The row inside it wraps and takes no height of its own.
+    // The row inside it wraps and fills it, its lines from the top: no height of its own.
     expect(ruleOf(css, '.acts')).toContain('flex-wrap: wrap;');
     expect(ruleOf(css, '.acts')).not.toContain('height');
+    expect(ruleOf(css, '.acts-box > .acts')).toContain('min-height: 100%;');
+    expect(ruleOf(css, '.acts-box > .acts')).toContain('align-content: flex-start;');
     // The button the unit reads.
     const button = ruleOf(styleOf('src/ui/components/Button.svelte'), 'button');
     expect(button).toContain('min-height: var(--tap);');
