@@ -71,6 +71,8 @@
  *   is drawn for one floor, its box while a section after it is laid out,
  *   and the forfeit note's room after a win.
  * - The map card's title in a slot of one width.
+ * - The Stations row and the Activities box: a focused control's ring whole
+ *   above a drawn scrollbar and when its box scrolls.
  *
  * Layout itself is measured in the browser (docs/UI.md, U9b to U9g); these
  * hold the structure that gives it.
@@ -765,7 +767,9 @@ describe('the Location panel: the Activities box keeps two rows of buttons in ev
     expect(box).toContain('padding: var(--ring-reach);');
     expect(box).not.toContain('overflow');
     expect(ruleOf(css, '.acts-box.over')).toContain('overflow-y: auto;');
-    expect(ruleOf(css, '.acts-box.over')).toContain('scroll-padding-block: var(--ring-reach);');
+    // A focused button scrolled into view shows its whole ring: a pixel more than the ring's reach, as the scroll
+    // stops at a whole pixel and a button in Iron Threshold is not a whole number of pixels tall (UI port U9g).
+    expect(ruleOf(css, '.acts-box.over')).toContain('scroll-padding-block: calc(var(--ring-reach) + 1px);');
     // The row inside it wraps and fills it, its lines from the top: no height of its own.
     expect(ruleOf(css, '.acts')).toContain('flex-wrap: wrap;');
     expect(ruleOf(css, '.acts')).not.toContain('height');
@@ -1135,7 +1139,24 @@ describe('the Stations row: two lines, the stations in slots of one width (UI po
     const css = styleOf('src/systems/stations/StationsRow.svelte');
     expect(ruleOf(css, '.head')).toContain('height: 1.625rem;');
     const scroll = ruleOf(css, '.scroll');
-    for (const decl of ['flex-wrap: nowrap;', 'align-items: flex-start;', 'height: 2.375rem;', 'overflow-x: auto;', 'overflow-y: hidden;']) expect(scroll).toContain(decl);
+    for (const decl of ['flex-wrap: nowrap;', 'align-items: flex-start;', 'overflow-x: auto;', 'overflow-y: hidden;']) expect(scroll).toContain(decl);
+    // Under the buttons: a focus ring's reach, then a thin scrollbar (10 px in Edge on Windows), so a drawn scrollbar
+    // cuts no ring; at the row's start the box reaches past the row by a ring's reach, with as much padding (UI port U9g).
+    // Whole declarations, comments left out: `padding-inline` is not read inside `scroll-padding-inline`.
+    const decls = scroll
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^[^{]*\{/, '')
+      .split(';')
+      .map((d) => `${d.trim()};`);
+    for (const decl of [
+      'height: calc(1.625rem + var(--ring-reach) + 10px);',
+      'padding-top: var(--space-1);',
+      'margin-inline-start: calc(-1 * var(--ring-reach));',
+      'padding-inline: var(--ring-reach);',
+      'scrollbar-width: thin;',
+    ])
+      expect(decls, decl).toContain(decl);
+    expect(ruleOf(styleOf('src/systems/atlas/GoButton.svelte'), '.go')).toContain('height: 1.625rem;');
     expect(ruleOf(css, '.item')).toContain('flex: none;');
     expect(ruleOf(css, '.item')).toContain('width: calc((100% - var(--space-2)) / 2);');
     for (const decl of ['min-width: 0;', 'overflow: hidden;', 'text-overflow: ellipsis;', 'white-space: nowrap;']) expect(ruleOf(css, '.what')).toContain(decl);

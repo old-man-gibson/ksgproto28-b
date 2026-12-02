@@ -62,7 +62,7 @@
    * place moved the stations. While walking the slots keep their room, laid
    * out and not drawn, and a note says why. A line too long for the panel
    * scrolls sideways inside itself; the scrollbar's room is reserved under the
-   * buttons.
+   * buttons, with a focus ring's reach between them (UI port U9g).
    *
    * Floor 0's tutorial hides what the row holds, as it hides the map's region
    * tabs and fold (old `StationsRow.svelte`, `tutorialScreen`): the screen
@@ -184,19 +184,24 @@
   }
 
   /* One line in every state. The buttons sit at the top and the room under
-     them holds the scrollbar, whether it shows or not. */
+     them holds the scrollbar, whether it shows or not: a button (1.625rem),
+     then a focus ring's reach and a thin scrollbar (10 px in Edge on
+     Windows), so a drawn scrollbar cuts no ring (UI port U9g). */
   .scroll {
     display: flex;
     flex-wrap: nowrap;
     align-items: flex-start;
     gap: var(--space-2);
-    height: 2.375rem;
+    height: calc(1.625rem + var(--ring-reach) + 10px);
     padding-top: var(--space-1);
     overflow-x: auto;
     /* Room for a focused control's ring when it is scrolled into view. */
     scroll-padding-inline: var(--ring-reach);
-    /* The last control's ring at the row's end. */
-    padding-inline-end: var(--ring-reach);
+    /* The first control's ring at the row's start (the box reaches past the
+       row by as much, so the buttons keep their place; UI port U9g) and the
+       last control's at its end. */
+    margin-inline-start: calc(-1 * var(--ring-reach));
+    padding-inline: var(--ring-reach);
     overflow-y: hidden;
     scrollbar-width: thin;
   }

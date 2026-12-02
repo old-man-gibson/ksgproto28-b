@@ -419,8 +419,10 @@
 
   .acts-box.over {
     overflow-y: auto;
-    /* Room for a focused button's ring when it is scrolled into view. */
-    scroll-padding-block: var(--ring-reach);
+    /* Room for a focused button's ring when it is scrolled into view, and a pixel more: the scroll stops at a whole
+       pixel, and in Iron Threshold a button is not a whole number of pixels tall (0.6 px of the ring was cut; UI
+       port U9g). */
+    scroll-padding-block: calc(var(--ring-reach) + 1px);
     scrollbar-width: thin;
   }
 
