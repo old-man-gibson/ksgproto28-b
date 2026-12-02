@@ -993,6 +993,100 @@ describe('the Stations row: a station’s time in a slot as wide as TIME_WIDEST 
 
 // ---- UI port U9f ----
 
+describe('the Stations row: two lines, the stations in slots of one width (UI port U9f)', () => {
+  /** The row's first line as text (the sizers left out), and the second line's slots. */
+  const linesOf = (body: string) => {
+    const html = bare(body);
+    const head = /<div class="head[^"]*">([\s\S]*?)<\/div>/.exec(html)![1];
+    const scroll = /<div class="scroll[^"]*"[^>]*>([\s\S]*?)<\/div>/.exec(html)![1];
+    const text = head
+      .replace(/<span class="stay-sizer[^"]*" aria-hidden="true">[^<]*<\/span>/g, '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const slots = scroll
+      .split(/(?=<span class="item)/)
+      .filter((p) => p.startsWith('<span class="item'))
+      .map((p) => ({
+        spot: /^<span [^>]*data-testid="station-([^"]+)"/.exec(p)?.[1] ?? null,
+        away: /^<span class="item[^"]*\baway\b/.test(p) && /^<span [^>]*\binert/.test(p),
+        back: p.includes('>Back</span>'),
+        marked: /<button [^>]*class="go[^"]*\bmark\b/.test(p),
+      }));
+    const note = /<span class="note[^"]*\bover\b[^"]*">([^<]*)<\/span>/.exec(html)?.[1] ?? null;
+    return { head: text, slots, note };
+  };
+
+  /** Standing at the Granary Gate with three stations. */
+  function threeStations(): Kernel {
+    const k = standingAt('granary_gate');
+    discover(k, ...Object.keys(SPOTS).filter((id) => !/^f\d/.test(id)), 'f4_woods_edge');
+    patchWorld(k, (w) => {
+      w.resumeActivity = { the_forges: 'job_bellows_threshold', granary_kitchens: 'job_pans', ascent_foot: 'rest_foot' };
+    });
+    return k;
+  }
+
+  it('the first line holds the caption, or the return in flight; the second the stations, the same with a return or none', () => {
+    const k = threeStations();
+    const plain = linesOf(render(StationsRow).body);
+    expect(plain.head).toBe('Stations');
+    expect(plain.slots.map((s) => s.spot)).toEqual(['ascent_foot', 'granary_kitchens', 'the_forges']);
+    expect(plain.note).toBeNull();
+    // The newest station is "Back": a tag inside its button, its border marked.
+    expect(plain.slots.map((s) => [s.back, s.marked])).toEqual([
+      [true, true],
+      [false, false],
+      [false, false],
+    ]);
+    // A return in flight to a place that is not a station: the first line holds it, the second keeps every station.
+    patch(k, (s) => (s.knockout.pendingReturn = { target: { spot: 'f4_woods_edge', activity: 'hunt' }, phase: 'return', wins: 0, probes: 0 }));
+    const returning = linesOf(render(StationsRow).body);
+    expect(returning.head).toBe('Return Returning to The Woods Edge Stay here');
+    expect(returning.slots.map((s) => s.spot)).toEqual(plain.slots.map((s) => s.spot));
+    // The return owns "Back" (the old row): no station has it.
+    expect(returning.slots.some((s) => s.back || s.marked)).toBe(false);
+  });
+
+  it('walking: the row draws no station and the note says why; the slots drawn last keep their room, not drawn and inert', () => {
+    const k = threeStations();
+    expect(k.dispatch(travelTo({ to: 'granary_kitchens' })).ok).toBe(true);
+    // A server render is a panel drawn first during the walk: it has no slots drawn before (the browser's are kept).
+    const walking = linesOf(render(StationsRow).body);
+    expect(walking.head).toBe('Stations');
+    expect(walking.slots).toEqual([]);
+    expect(walking.note).toBe('Stations open on arrival.');
+    const source = readFileSync('src/systems/stations/StationsRow.svelte', 'utf8');
+    expect(source).toContain('if (!view.walking) lastSlots = memory.place(list);');
+    expect(source).toContain('{@const away = view.walking}');
+    expect(source).toContain('<span class="item" class:away inert={away} data-testid="station-{st.spot}">');
+    expect(source).toContain('<span class="item" aria-hidden="true"></span>');
+    const css = styleOf('src/systems/stations/StationsRow.svelte');
+    expect(ruleOf(css, '.away')).toContain('visibility: hidden;');
+    // The note lies over the slots' room, so it moves nothing.
+    expect(ruleOf(css, '.body')).toContain('position: relative;');
+    expect(ruleOf(css, '.note.over')).toContain('position: absolute;');
+  });
+
+  it('two lines of fixed height; each slot half the line, filled or empty, its label cut at the slot’s end', () => {
+    const css = styleOf('src/systems/stations/StationsRow.svelte');
+    expect(ruleOf(css, '.head')).toContain('height: 1.625rem;');
+    const scroll = ruleOf(css, '.scroll');
+    for (const decl of ['flex-wrap: nowrap;', 'align-items: flex-start;', 'height: 2.375rem;', 'overflow-x: auto;', 'overflow-y: hidden;']) expect(scroll).toContain(decl);
+    expect(ruleOf(css, '.item')).toContain('flex: none;');
+    expect(ruleOf(css, '.item')).toContain('width: calc((100% - var(--space-2)) / 2);');
+    for (const decl of ['min-width: 0;', 'overflow: hidden;', 'text-overflow: ellipsis;', 'white-space: nowrap;']) expect(ruleOf(css, '.what')).toContain(decl);
+    // The button fills its slot (GoButton's fill) and a refused press is printed after the slots, not beside the button.
+    const go = styleOf('src/systems/atlas/GoButton.svelte');
+    expect(ruleOf(go, '.go-link.fill')).toContain('width: 100%;');
+    expect(ruleOf(go, '.go.fill')).toContain('min-width: 0;');
+    const source = readFileSync('src/systems/stations/StationsRow.svelte', 'utf8');
+    expect(source).toContain('mark={back} fill onrefuse={(reason) => (refused = reason)}');
+    expect(source).toMatch(/\{\/each\}\n {8}\{#if refused\}<span class="note">Not done: \{refused\}\.<\/span>\{\/if\}/);
+    expect(readFileSync('src/systems/atlas/GoButton.svelte', 'utf8')).toContain('if (onrefuse) onrefuse(reason);');
+  });
+});
+
 describe('the conditions: a row, a chip, a foe’s icon keeps its place while it lasts (UI port U9f)', () => {
   /** Poison and bleeding on the player, standing past floor 0. */
   function twoConditions(): Kernel {

@@ -19,15 +19,16 @@
    * "1m 40s"), then " ⚔️" (no retreat on arrival) and " ⤵" (a one-way road).
    * The route runs from where the player stands, so the time and the marks
    * change at every place; the longest route in content is under two minutes.
-   * The sizers of the time's slot, so a station's button keeps one width
-   * wherever the player stands and the stations after it keep their place
-   * (UI port U9e).
+   * The sizers of the time's slot, at the end of the station's button, so
+   * the time keeps its place in the button wherever the player stands (UI
+   * ports U9e, U9f).
    */
   export const TIME_MARKS = ' ⚔️ ⤵';
   export const TIME_WIDEST: readonly string[] = [`8.8 s${TIME_MARKS}`, `8m 88s${TIME_MARKS}`];
 </script>
 
 <script lang="ts">
+  import type { DeepReadonly } from '../../kernel';
   import Figure from '../../ui/components/Figure.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
   import tutorial from '../tutorial';
@@ -38,20 +39,30 @@
   import weather from '../weather';
   import world from '../world';
   import ladder from '../ladder';
-  import stations, { nightAt, returnLineText, stationRow, unlockedFloors } from './index';
+  import { IdSlots, type Slot } from '../../ui/slots';
+  import stations, { nightAt, returnLineText, stationRow, unlockedFloors, type StationView } from './index';
 
   /**
    * The Stations row (old docs/NAVIGATION.md section 3.6): the places the
-   * character has worked at, newest first. One click on a station walks (or
-   * rides) there and starts the work on arrival (GoButton, so its disabled
-   * rules apply). With a knockout return in flight the row starts with that
-   * return as one line and the button that ends it, and does not offer the
-   * return's target. Port of the old `ui/StationsRow.svelte`.
+   * character has worked at, the newest one "Back". One click on a station
+   * walks (or rides) there and starts the work on arrival (GoButton, so its
+   * disabled rules apply). With a knockout return in flight the row shows
+   * that return as one line and the button that ends it, has no "Back", and
+   * does not offer the return's target. Port of the old
+   * `ui/StationsRow.svelte`.
    *
-   * One line of one fixed height in every state, so nothing below it moves
-   * when a station appears, a return starts or a walk begins. A row too long
-   * for the panel scrolls sideways inside itself; the scrollbar's room is
-   * reserved under the buttons.
+   * Two lines of fixed height in every state (UI port U9f), so nothing below
+   * them moves. The first holds the return, else the caption; the second the
+   * stations, so a return that starts or ends moves no station (the old row
+   * put the return before the stations, and they moved by its width). Each
+   * station has a slot of one width, half the line, its label cut at the
+   * slot's end; it keeps its slot while it is listed, and one that leaves
+   * the list leaves its slot empty until a new station takes it
+   * (`src/ui/slots.ts`): the old order was newest first, and every change of
+   * place moved the stations. While walking the slots keep their room, laid
+   * out and not drawn, and a note says why. A line too long for the panel
+   * scrolls sideways inside itself; the scrollbar's room is reserved under the
+   * buttons.
    *
    * Floor 0's tutorial hides what the row holds, as it hides the map's region
    * tabs and fold (old `StationsRow.svelte`, `tutorialScreen`): the screen
@@ -76,14 +87,22 @@
     refused = result.ok ? null : (result.reason ?? 'refused');
   }
 
-  // What the row shows: a return, a walk, stations or nothing. When that
-  // changes the row starts from its left end again.
-  let scroller = $state<HTMLElement | null>(null);
-  const mode = $derived(`${returnLine ? 'return' : ''}:${view.walking ? 'walk' : list.length ? 'list' : 'none'}`);
-  $effect(() => {
-    void mode;
-    if (scroller) scroller.scrollLeft = 0;
+  /**
+   * The stations' slots (`src/ui/slots.ts`). Walking, the list is empty and
+   * the slots drawn last keep their room, not drawn. The page's memory: it
+   * starts empty with the panel.
+   */
+  const memory = new IdSlots<DeepReadonly<StationView>>((s) => s.spot);
+  let lastSlots: Slot<DeepReadonly<StationView>>[] = [];
+  const slots = $derived.by(() => {
+    if (!view.walking) lastSlots = memory.place(list);
+    return lastSlots;
   });
+  /** The newest station, "Back": the list's first. With a return in flight the row has no "Back", the return owns it. */
+  const newest = $derived(returnLine ? null : (list[0]?.spot ?? null));
+  const note = $derived(
+    view.walking ? 'Stations open on arrival.' : list.length === 0 && !returnLine ? 'No stations. A place where you start work is listed here once you leave it.' : null,
+  );
 
   // Keyboard focus shows the whole control and its ring (docs/UI.md, U9b):
   // the browser leaves a control that already shows in part where it is, cut
@@ -95,10 +114,10 @@
 </script>
 
 <div class="row" role="group" aria-label="Stations" aria-hidden={during ? 'true' : undefined} data-testid="stations-row">
-  <div class="scroll" bind:this={scroller} onfocusin={reveal}>
+  <!-- The first line: the return in flight, else the caption. -->
+  <div class="head">
     {#if !during}
-    {#if returnLine}
-      <div class="return">
+      {#if returnLine}
         <span class="cap">Return</span>
         <span class="line" data-testid="stations-return">{returnLine}</span>
         <button type="button" class="stay" onclick={stay}>
@@ -107,43 +126,61 @@
             <span class="stay-name" data-testid="stations-stay">{view.stayLabel}</span>
           </span>
         </button>
-      </div>
+      {:else}
+        <span class="cap">Stations</span>
+      {/if}
     {/if}
-    {#if view.walking}
-      <span class="note">Stations open on arrival.</span>
-    {:else if list.length}
-      {#each list as st, i (st.spot)}
-        <!-- The newest is "Back"; with a return in flight the row has no "Back", the return owns it. -->
-        {#if i === 0 && !returnLine}
-          <span class="cap">Back</span>
-        {:else if i === (returnLine ? 0 : 1)}
-          <span class="cap">Stations</span>
-        {/if}
-        {@const at = chart.spots[st.spot]}
-        <span class="item" data-testid="station-{st.spot}">
-          <GoButton spot={st.spot} activity={st.activity} mark={i === 0 && !returnLine}>
-            <span class="what">{st.what} · {st.place}</span>
-            <span class="time"
-              ><Figure
-                text={`${at?.route ? legTime(at.route.ticks) : ''}${at?.noExit ? ' ⚔️' : ''}${at?.route?.oneWay ? ' ⤵' : ''}`}
-                widest={TIME_WIDEST}
-                testid="station-time-{st.spot}"
-              /></span
-            >
-          </GoButton>
-        </span>
-      {/each}
-    {:else if !returnLine}
-      <span class="note">No stations. A place where you start work is listed here once you leave it.</span>
-    {/if}
-    {#if refused}<span class="note">Not done: {refused}.</span>{/if}
-    {/if}
+  </div>
+  <!-- The second line: the stations in their slots; walking, their room, not drawn, under the note. -->
+  <div class="body">
+    <div class="scroll" onfocusin={reveal}>
+      {#if !during}
+        {@const away = view.walking}
+        {#each slots as slot (slot.key)}
+          {#if slot.item}
+            {@const st = slot.item}
+            {@const at = chart.spots[st.spot]}
+            {@const back = st.spot === newest}
+            <span class="item" class:away inert={away} data-testid="station-{st.spot}">
+              <GoButton spot={st.spot} activity={st.activity} mark={back} fill onrefuse={(reason) => (refused = reason)}>
+                <span class="what" title="{st.what} · {st.place}">{#if back}<span class="tag">Back</span>{/if}{st.what} · {st.place}</span>
+                <span class="time"
+                  ><Figure
+                    text={`${at?.route ? legTime(at.route.ticks) : ''}${at?.noExit ? ' ⚔️' : ''}${at?.route?.oneWay ? ' ⤵' : ''}`}
+                    widest={TIME_WIDEST}
+                    testid="station-time-{st.spot}"
+                  /></span
+                >
+              </GoButton>
+            </span>
+          {:else}
+            <span class="item" aria-hidden="true"></span>
+          {/if}
+        {/each}
+        {#if refused}<span class="note">Not done: {refused}.</span>{/if}
+      {/if}
+    </div>
+    {#if !during && note}<span class="note over">{note}</span>{/if}
   </div>
 </div>
 
 <style>
   .row {
     min-width: 0;
+  }
+
+  /* The first line, of fixed height: the return in flight, else the caption. */
+  .head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    height: 1.625rem;
+    min-width: 0;
+  }
+
+  /* The second line holds the note over the slots' room. */
+  .body {
+    position: relative;
   }
 
   /* One line in every state. The buttons sit at the top and the room under
@@ -171,15 +208,6 @@
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--color-text-dim);
-  }
-
-  /* The return: its caption, its line and its button as one cell, never shrunk for the stations after it. */
-  .return {
-    flex: none;
-    max-width: 100%;
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-2);
   }
 
   /* 34 em wide, so the wins and the minutes counting down never move what follows. */
@@ -234,17 +262,47 @@
     white-space: nowrap;
   }
 
-  .item {
-    flex: none;
+  /* Walking: over the slots' room, at the line's start. */
+  .note.over {
+    position: absolute;
+    top: var(--space-1);
+    left: 0;
   }
 
+  /* A station's slot, filled or empty: half the line, so two show and the rest scroll (UI port U9f). */
+  .item {
+    flex: none;
+    width: calc((100% - var(--space-2)) / 2);
+  }
+
+  /* Walking: the slots keep their room, not drawn (inert). */
+  .away {
+    visibility: hidden;
+  }
+
+  /* What the station names, cut at the slot's end; the whole label is its title. */
   .what {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-align: start;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  /* The time in a slot as wide as TIME_WIDEST, at the slot's end, in tabular figures: the route from where the
-     player stands changes it at every place, and the button keeps its width (UI port U9e). */
+  /* The newest station's caption, inside its button. */
+  .tag {
+    margin-right: var(--space-1);
+    font-size: 0.6875rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-text-dim);
+  }
+
+  /* The time in a slot as wide as TIME_WIDEST, at the button's end, in tabular figures: the route from where the
+     player stands changes it at every place (UI ports U9e, U9f). */
   .time {
+    flex: none;
     margin-left: var(--space-2);
     color: var(--color-text-dim);
     font-variant-numeric: tabular-nums;

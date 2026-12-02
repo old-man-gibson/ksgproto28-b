@@ -19,9 +19,17 @@
     children?: Snippet;
     /** The accent border of the newest station; a disabled button does not keep it. */
     mark?: boolean;
+    /** Fill the box it stands in, the children laid out in a line (the Stations row's slots of one width, UI port U9f). */
+    fill?: boolean;
+    /**
+     * Told the reason of a refused press (null when a press goes through), in
+     * place of the note beside the button: the Stations row prints it where it
+     * moves no station (UI port U9f).
+     */
+    onrefuse?: (reason: string | null) => void;
   }
 
-  let { spot, activity, children, mark = false }: Props = $props();
+  let { spot, activity, children, mark = false, fill = false, onrefuse }: Props = $props();
 
   const view = $derived(viewOf(world));
   const forced = $derived(viewOf(combat).forced);
@@ -51,15 +59,18 @@
 
   function go() {
     const result = send(activity ? goAndDoCommand({ spot, activity }) : travelTo({ to: spot }));
-    refused = result.ok ? null : (result.reason ?? 'refused');
+    const reason = result.ok ? null : (result.reason ?? 'refused');
+    if (onrefuse) onrefuse(reason);
+    else refused = reason;
   }
 </script>
 
-<span class="go-link">
+<span class="go-link" class:fill>
   <button
     type="button"
     class="go"
     class:mark
+    class:fill
     aria-label={description}
     aria-pressed={running}
     disabled={running || (here && !activity) || (!here && (stuck || !route))}
@@ -96,6 +107,19 @@
 
   .go.mark:not(:disabled) {
     border-color: var(--color-accent);
+  }
+
+  /* Filling its box: the link takes the box's width and the button the link's, its children in a line. */
+  .go-link.fill {
+    display: flex;
+    width: 100%;
+  }
+
+  .go.fill {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    min-width: 0;
   }
 
   .go:disabled {
