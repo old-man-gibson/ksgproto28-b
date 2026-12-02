@@ -5,12 +5,14 @@
    * The section the panel drew when the player last stood somewhere. The old
    * drew the ladder only while standing; a walk keeps its room, not drawn, so
    * the Location panel keeps its height from the first leg to the arrival (UI
-   * port U9e). Page memory, not game state.
+   * port U9e). Page memory, not game state, kept while the panel is on
+   * screen: a panel opened, or a page loaded, during a walk keeps no room.
    */
   let standingSection: TowerSection | null = null;
 </script>
 
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { viewOf } from '../../ui/game.svelte';
   import festival from '../festival';
   import ladder, { floorsInBand, type BandDef } from '../ladder';
@@ -48,6 +50,10 @@
     return standingSection;
   });
   const away = $derived(!!view.travel);
+  // Off screen the panel draws nothing to keep: the memory ends with it.
+  onMount(() => () => {
+    standingSection = null;
+  });
 
   /** The band header's second line: its floors, unless the name says it, and its order. */
   function bandSub(band: BandDef): string {

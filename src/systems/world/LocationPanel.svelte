@@ -7,12 +7,14 @@
    * drew the place's sections only while standing; a walk keeps their room,
    * not drawn, so the panel keeps its height and what follows keeps its place
    * from the first leg to the arrival (UI port U9e). Page memory, not game
-   * state: a page loaded during a walk keeps no room.
+   * state, kept while the panel is on screen: a panel opened, or a page
+   * loaded, during a walk keeps no room.
    */
   let standingBenches: readonly (DeepReadonly<FeatureView> & { bench: string })[] = [];
 </script>
 
 <script lang="ts">
+  import { onMount } from 'svelte';
   import Button from '../../ui/components/Button.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
   import { openPanelNow } from '../../ui/panelRequest.svelte';
@@ -68,6 +70,10 @@
   const keptBenches = $derived.by(() => {
     if (!view.travel) standingBenches = benchesHere;
     return standingBenches;
+  });
+  // Off screen the panel draws nothing to keep: the memory ends with it.
+  onMount(() => () => {
+    standingBenches = [];
   });
 
   // The Activities box (UI port U9e): two rows of buttons in every state. It scrolls only when its row is taller;

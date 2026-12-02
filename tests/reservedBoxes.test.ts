@@ -721,6 +721,16 @@ describe('the Location panel: the Workbenches and the Ascent panel keep their ro
     expect(ruleOf(styleOf('src/systems/atlas/AscentPanel.svelte'), '.ascent.away')).toContain('visibility: hidden;');
   });
 
+  it('the memory is the page’s while the panel is on screen: a panel opened during a walk keeps no room', () => {
+    // Module memory (it outlives one render), ended when the panel leaves the screen. A server render never mounts.
+    const location = readFileSync('src/systems/world/LocationPanel.svelte', 'utf8');
+    expect(location).toMatch(/<script module lang="ts">[\s\S]*?\n {2}let standingBenches: [^=]+= \[\];\n<\/script>/);
+    expect(location).toMatch(/onMount\(\(\) => \(\) => \{\s*standingBenches = \[\];\s*\}\);/);
+    const ascent = readFileSync('src/systems/atlas/AscentPanel.svelte', 'utf8');
+    expect(ascent).toMatch(/<script module lang="ts">[\s\S]*?\n {2}let standingSection: TowerSection \| null = null;\n<\/script>/);
+    expect(ascent).toMatch(/onMount\(\(\) => \(\) => \{\s*standingSection = null;\s*\}\);/);
+  });
+
   it('the Workbenches: drawn standing; walking, the benches of the place left keep their room, not drawn and inert; gone on arrival where none stand', () => {
     const k = standingAt('granary_kitchens');
     const standing = benchesOf(render(LocationPanel).body)!;
