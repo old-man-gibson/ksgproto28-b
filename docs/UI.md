@@ -3017,6 +3017,10 @@ phone and tablet later), so U11 follows U9i.
 
 ### U11 Debug panel (dev builds only)
 
+Part one (2026-12-03, branch `ui-u11`): the debug panel and the last boxes
+that move. The rest of this entry's list (the copies of `msToTime`, the
+colour-vision check between bars) is part two's.
+
 - The old debug panel's tools (state seeding, jumps). The rebuild has a dev
   log only.
 - Old source: `panels/DebugPanel.svelte` 785.
@@ -3038,6 +3042,268 @@ phone and tablet later), so U11 follows U9i.
   7.1, HP and focus deutan 7.99; old gothic: mana and spirit protan 4.0 and
   deutan 1.8, stamina and focus deutan 5.64). Not ported by U9 or U9b; the
   matrices are in `tests/themeColor.ts` (`simulate`).
+- Part one's brief: (1) the four boxes U9i found moving with the state
+  (U9i, "Found, not fixed", and floor 7's row's side text); (2) D3's text;
+  (3) the debug panel and the Skills panel's technique overrides, dev builds
+  only, no change in `src/kernel/`, no save change, no new storage key; (4)
+  the box sampling of U9i again, with windows for (1) and (3).
+- Rebuild: `world/LocationPanel.svelte`, `atlas/StopDetail.svelte`,
+  `atlas/TowerSection.svelte`, `src/ui/App.svelte` (item 1);
+  `src/ui/DebugPanel.svelte` (new), `src/ui/App.svelte`,
+  `skills/SkillsPanel.svelte` and dev-only commands in 17 systems (item 3);
+  `tests/reservedBoxes.test.ts`, `tests/storageRefused.test.ts`,
+  `tests/themes.test.ts`, `tests/debugTools.test.ts` (new),
+  `tests/debugPanel.test.ts` (new).
+- The comparison, item 1. Each line: the old build, the rebuild before U11,
+  the port. Sizes in gothic at 1,440 px on the dev server.
+  1. The stop detail's "you are here". Old: no stop detail; the Ascent
+     panel's floor card drew the mark after the floor's number on its sub
+     line ("Floor 6 you are here"), a text that does not change with the
+     floor's state. Before (U1 to U9i): after the stop's word
+     (`MARK_WORD`: "Open" 29 px, "Cleared" 38 px), 9 to 13 px at a clear or
+     a ride to another floor. Ported: at the end of the head line
+     (`margin-left: auto`), the stop's word at its start; the ride button,
+     where a stop has one, after it.
+  2. The Activities buttons. Old: a row that wraps, each button its text's
+     width, in the content's order. Before (U9e to U9i): the same, the
+     row's height held (U9e); an activity found at both places of an
+     arrival (the hunt) moved 6 to 20 px. Ported: three cells of one width
+     a line; a button fills its cell; the hunt first, the place's search
+     (`explore`) second, the rest in the content's order; where a place
+     lists the search and no hunt, the first cell is kept empty. A label
+     wider than its cell is cut with an ellipsis (its words stay the
+     button's name). The row is the box's width less a thin scrollbar's
+     room in every state: while the box does not scroll, an empty box that
+     always has a thin scrollbar keeps the room at the box's end, laid out
+     and not drawn; while it scrolls, its own scrollbar takes it. The
+     drawn-scrollbar check found the cells without it narrowing 3.3 px each
+     (215 to 211.7 px in gothic) when the box began to scroll and widening
+     back when it stopped; where scrollbars are drawn over the content, the
+     room is 0 px.
+  3. The tower list's side text (a ride's time, "here", "forfeit"). Old:
+     no tower list (the Ascent panel's ride buttons). Before (U1 to U9i):
+     the text at the row's end, its own width, so its start moved with its
+     width (floor 7's row's text 11 to 12 px at the ride to floor 8).
+     Ported: the text in a slot as wide as its widest ("8m 88s", "here",
+     "forfeit"; `SIDE_WIDEST`), right-aligned in it, on every row.
+  4. The footer's save line. Old: no footer; the System menu said "Saved
+     at <time>." Before (to U9i): a box at least 15ch wide with
+     proportional figures; a later time moved the run time after it 1 to
+     2 px. Ported: a slot as wide as the widest line (`SAVE_WIDEST`: "Not
+     saving", "Not saved yet", the line at 10:58:58 in the morning and in
+     the evening), tabular figures.
+- Item 2: D3's row and the note under the table name U10 instead of U0 to
+  U9: the phone width check waits until the user takes up U10; U11 is
+  desktop only.
+- The comparison, item 3. Each line: the old build, the port.
+  1. The switch. Old: a 🐞 button in the header's controls (the Dock's on
+     a phone), dev builds only. Ported: "🐞 Debug" in the footer before the
+     Forge link, dev builds only, drawn as that link, `aria-pressed` and
+     underlined while the panel is open, the same size either way. The
+     header's boxes stay the same in both builds; the footer already holds
+     the dev-only Forge link and the dev log's room.
+  2. The panel. Old: fixed in the bottom right corner, 340 px wide, at most
+     78 % of the window's height, its own scroll; a note line under the
+     tools once a tool ran. Ported: the same corner, its foot above the
+     dev log's button (a tap high) and so above the footer's line, so the
+     footer's switch and the dev log's button stay in reach while it is
+     open; 22rem (352 px) wide, at most 78vh, its own scroll with a stable
+     gutter, its ring inside it (U9b's rule for a box that scrolls), scroll
+     padding a pixel past the ring's reach (the Location panel's rule,
+     U9g: with scrollbars drawn, Tab scrolled a control into view with 1.3
+     to 4.1 px of its ring cut at the panel's foot); the note line drawn
+     from the start ("No tool used yet."), a refused tool's reason in it
+     ("Not done: <reason>.").
+  3. The tools. Old: 14 sections, every tool writing the state or calling
+     the game's functions in the page. Ported: the same sections, tools and
+     words, in the old order ("…affixed & 4-socketed" reads "…with a
+     prefix, 4 slots", the rebuild's words; "Favor" reads "Favour"). Every
+     tool sends a command; the UI writes no state. 23 commands are new,
+     dev-only, each in the system that owns the state (the systems'
+     READMEs, section "UI port U11"), and refused first in a production
+     build; `martial/reset`, `martial/clear-fork` and `facet/set-cell`
+     (the old debug functions, ported before U11) refuse there now too. A
+     tool that cannot act says why (an unknown id, the fight or the walk
+     for Teleport, "every connection is established already").
+  4. Teleport. Old: refused in a fight or a walk; cleared the plan, set
+     the spot, sent `arrive`. Ported: the same refusal, then the world's
+     arrival (`placeAt`, `world/arrived`): the hunt stops, the plan is
+     cleared, the spot is discovered and noted as a safe spot where it is
+     one, the map around it is revealed. A jump is a change of place: the
+     Ascent panel's picked band goes back to the player's band, the
+     Location panel holds as at an arrival (U9f).
+  5. "Centromere swaps settle at once". Old: kept in localStorage outside
+     the save, so it survived a reload. Ported: until the page reloads; the
+     brief allows no new storage key.
+  6. "Festival token". Old: the token's seed from `Math.random`. Ported:
+     from the kernel's seeded draw (`ctx.rng`).
+  7. The Skills panel's row under an open technique. Old, dev builds only:
+     🐞, the reps field and "Set reps", the three forms (the technique's
+     own pressed), "Clear fork" while a fork is chosen, "Reset". Ported:
+     the same controls and order, sending `martial/debug-set`,
+     `martial/clear-fork` and `martial/reset`; a refusal shows in the
+     panel's reason line.
+- Differences kept, for the user to confirm:
+  1. The Activities row. A label wider than its cell (220 px a cell in
+     gothic at 1,440 px) is cut with an ellipsis, its words kept as the
+     button's name; on the dev server, gothic 4 (floor 17's base "🟡 Break
+     Brimstone from the Warm Rock", the Hamlet forge's cost line, the
+     Quay's "💣 Craft Cast a Ship's Cannon" and "🧨 Craft Pack Powder
+     Charges"), Iron Threshold 6 (gothic's, "🔨 Swing Practice Hammers" and
+     "⚫ Craft Cast Cannonballs"), dark, light and parchment 5 (gothic's and
+     "🔨 Swing Practice Hammers"). The hunt first and the search second
+     (the old: the content's order). The first cell kept empty at the 11
+     places that list the search and no hunt (floor 6's Pens and Kitchens,
+     floor 12's Landing, floor 17's Cave Crack, floor 18's five obelisks,
+     floor 19's Side Tomb and Treasury). The other activities two places
+     list: the room searches (each alone at its place, the first cell) and
+     the iron ingot's craft (the third cell at the city's Forges and floor
+     17's Hamlet Forge, the second at floor 15's Workshop; the three stand
+     in three regions). Where the browser draws scrollbars, the row is
+     narrower by a thin scrollbar at every place (10 px in Edge, 3.3 px a
+     cell), as the buff and condition boxes keep their gutter (U9f).
+  2. The stop detail's mark at the head's end, apart from the stop's word.
+  3. The tower list: every row keeps the side slot's room (35.6 px in
+     gothic, 40.8 in Iron Threshold, 41.3 in dark, light and parchment),
+     its name cut that much sooner. At floor 17 on the dev server, every
+     fold open (22 rows), the names cut that were whole before: gothic 3
+     (floor 18's Necropolis Road, floor 11's Stronghold Road, floor 1's
+     Flooded Offices; 4 cut in all), Iron Threshold 4 (the Necropolis Road,
+     floor 14's Final Mission, the Flooded Offices, the Foot of the Ascent;
+     6 in all), dark, light and parchment 5 (the Final Mission, floor 9's
+     North Ward, floor 7's South Ward, floor 4's Greenwood, the Foot of the
+     Ascent; 9 in all).
+  4. The footer's save line in a slot 97.7 px wide in gothic, 106 in Iron
+     Threshold and 109.1 in dark, light and parchment: room kept after a
+     shorter line.
+  5. The debug panel: its switch in the footer (the old: the header); with
+     the dev log open too, the panel covers the dev log's top (its tabs and
+     Close): close the panel to reach them; "Centromere swaps settle at
+     once" lasts until the page reloads.
+- Tests: `tests/reservedBoxes.test.ts` 85 (80 at U9i): the Activities
+  cells (three of one width a line, a button filling its cell, its label
+  and cost line cut), their order at seven places (the hunt first, the
+  search second, the kept first cell) and the activities two places list;
+  the row's width the box's less a thin scrollbar's room in both states;
+  the mark at the stop detail's head's end; the tower rows' side slot with
+  every ride time of the content within it. `tests/storageRefused.test.ts`
+  9 (8 at U9i): the footer's save slot with its four sizers, the line of
+  every hour of the day within one, tabular figures.
+  `tests/debugTools.test.ts` (new, 44): each new command acts
+  as the old tool did on a seeded game and says why where it cannot; the
+  29 debug commands refuse first in a production build (read from the
+  source: vitest folds `import.meta.env.PROD` before a test can set it),
+  and every debug command the panel and the Skills row send is among them.
+  `tests/debugPanel.test.ts` (new, 7): the switch and the Forge link in a
+  dev build only, every tool of the old panel by its words, the panel
+  fixed with its own scroll, its scroll padding and its foot above the dev
+  log's button, no state written by the panel. `tests/themes.test.ts`
+  (U9b's cues): the gutter box listed as a box that scrolls and takes no
+  focus (a pseudo-element, not drawn), so it draws no ring; the list's
+  check requires a `::before` or `::after` rule with `overflow-y: scroll`
+  and `visibility: hidden`. Each new hold taken back, one at a time, in a
+  worktree at `1be58a3`, fails its case (10 runs, 8 cases): the cells,
+  their order and the kept cell, the label's cut, the mark's place, the
+  tower side slot, the footer's slot and its figures, the panel's foot,
+  the panel's scroll padding, the Activities row's gutter.
+- The build (`vite build` of a worktree at `5bc5700` and again at
+  `1be58a3`, its `dist` read): none of the panel's words or test ids, none
+  of the Skills row's; each debug command's handler built as its refusal
+  alone (56 sites in the bundle, 26 reasons, every one a handler's whole
+  body). No change in `src/kernel/`, no migration, no storage key;
+  `tests/outcomeDigests.ts` unchanged.
+- The browser check (Edge headless, its own profile, 1,440 x 900, five
+  themes, the dev server on 5602 and the build without the art on 5603, a
+  worktree at `5bc5700` with no font or image in its `dist`): box sampling
+  every 200 ms over U9i's 102 windows a theme and U11's (the dev server
+  12: the debug panel opened and shut over the seven panels U9b samples,
+  two tools used, the jump from floor 7's Docks to floor 6's Great Hall by
+  Teleport after a press on the lower band's line, floor 6 cleared with
+  its stop picked in the map, the walk from the Drop to the Shrine, 40 s
+  of the footer; the build 3: the clear, the walk, the footer). The dev
+  server: 114 windows, 5,285 to 5,301 samples a theme, 161 to 176 drawn
+  boxes moved (U9i: 206 to 212). The build: 105 windows, 5,180 to 5,223
+  samples, 162 to 166 moved (U9i: 189 to 197). None changed place on
+  either build. Gone against U9i's logs, every box that changed place
+  there: the stop detail's mark (55 boxes on the dev server and 53 on the
+  build over the five themes), the Activities buttons at two arrivals (20
+  and 20), the footer's run time (8 and 4), floor 7's row's side text at
+  the line's arrival (5 and 5). Every moved box is in a class named
+  before (U9i's list), the sizes only: the Location panel's end, the
+  map's stop detail lines, the map's plan width, title and fold texts,
+  the Ascent slot's blocks, the Stations caption, the Activities dim line,
+  the Sea, Festival and harbor ends, the place line, the clone buttons;
+  one more on the dev server in light: the Character panel's conditions,
+  the last row giving way to "None." in the box of fixed height (U9f), a
+  window that ran past the last condition's end this time. The debug
+  panel: opened and shut over each of the seven panels, no box of the
+  game moved (0 moves in six windows; in the World panel's window one,
+  the Stations caption, as in the footer's window with the panel shut);
+  the switch pressed and underlined while open, the same box either way;
+  the note line "No tool used yet." then the tool's line; the jump: the
+  Ascent slot back on the player's band (middle) with its line pressed
+  and marked as the location, the place line "The Great Hall"; the
+  footer's save slot the same box across a save (97.7 px in gothic, 106
+  in Iron Threshold, 109.1 in dark, light and parchment on the dev
+  server). Three windows on the build missed their row's press (U9i's
+  known build-only miss) and were run again alone, each acting this time
+  and taking the missed window's place in the counts: the start of an
+  attempt from the Foot with the clone row (gothic), the ride to floor 17
+  after the royale's win (dark), the ride from floor 11 to floor 10
+  (light). No page exception or console error.
+- After the drawn-scrollbar findings (`1be58a3`, the worktree rebuilt, no
+  font or image in its `dist`): U9e's four walks on floor 17 and U11's
+  windows again, five themes, both builds. The dev server: 16 windows a
+  theme, 539 to 555 samples, 8 to 10 drawn boxes moved; the build: 7
+  windows, 279 to 287 samples, 5 moved; none changed place, each in a
+  class named above (the Stations caption, the Ascent slot's blocks and
+  the stop detail's lines at the clear, the map title and the place line
+  at the jump); the U9e walks 0 moved but one Stations caption (dark, the
+  dev server), as at `5bc5700` (0); the U11 windows class for class as at
+  `5bc5700`. The sampling's Edge hides its scrollbars, so the gutter box is
+  0 px wide there and the layout is the one sampled at `5bc5700`. Five of
+  the ten U11 runs did not start their browser (its DevTools port still
+  held by the walk run's browser in the same job); gothic, Iron Threshold
+  and dark were run again on both builds. No page exception or console
+  error.
+- Hit-tests (`elementFromPoint` at five points of each control, five
+  themes, both builds, at `5bc5700`): U11's round, on the dev server 124
+  controls and 620 points a theme (the debug switch; the panel open, its
+  71 controls; the dev log's button with the panel open; the Skills
+  panel's row under an open technique, 6; the Activities cells at the
+  Drop and the Pens; the stop detail's ride; the tower list's 19 rows), on
+  the build 43 and 215 (no switch, panel or Skills row): 0 covered. U9i's
+  rounds again: U9e's 88 controls and 435 to 440 points a theme, U9f's
+  paused round 127 to 130 and 635 to 650, U9g's 195 and 970, U9i's 80 and
+  400, 0 covered on both builds; the kept copies (47, 56, 103 and 16) take
+  no click and are inert. At `1be58a3` U9e's and U11's rounds again:
+  U9e's 88 to 90 controls and 440 to 450 points a theme, U11's 124 and 620
+  on the dev server and 43 and 215 on the build, 0 covered.
+- Drawn scrollbars (Edge drawing its scrollbars, five themes): U9g's
+  check over every box that scrolls (the Activities box at eight
+  activities, one row and the Anvil's ten; the Stations row; the clone
+  box; the buff box; the condition chips and list), 0 problems on both
+  builds. At `5bc5700` it found the Activities cells narrowing 3.3 px each
+  when the box began to scroll (on the build 215 to 211.7 px in gothic,
+  213.7 to 210.3 in Iron Threshold; U9i's buttons, as wide as their text,
+  did not); at `1be58a3` the cells keep one width in both states
+  on both builds (211.7 px in gothic, dark, light and parchment; Iron
+  Threshold 210.3 on the build and 206.3 on the dev server with the art)
+  (moved 0; Kystel's Anvil's box with its other items
+  hidden by the check draws its first item 7.3 to 8.4 px higher, a state
+  of the check, as in U9i). The debug panel on the dev server, scrolled to
+  its end: its bar in its gutter, the panel's box unchanged, 68 controls
+  by Tab a theme; at `5bc5700` 1.3 to 4.1 px of a ring was cut at its
+  foot, after the scroll padding every ring whole. Tab through the
+  band lines and the Workbenches (U9i's 18 controls a theme): every ring
+  whole on both builds.
+- Found, not fixed: `CLAUDE.md:63-65` still says ports U0 to U9 skip the
+  phone width check; D3 (section 1) now says the check waits until the
+  user takes up U10.
+- Not checked: the phone width (D3); the old build in a browser (its
+  behaviour is read from its code); a debug command sent in a running
+  build (the build has no switch and no panel to send one; the refusal is
+  read from the source and the built bundle).
 
 ## 3. How a port is checked
 
@@ -3095,3 +3361,4 @@ panel and evolution pick; Knockout dialog (shorter, same role).
 | 2026-12-02 | U9h | `ui-u9h` | The Ascent panel's growth and the states U9g did not reach (the user's word, 2026-12-01: no jumps), compared line by line in section 2, U9h (3 lines). The holds (`a38d584`): each Ascent card's terms in one cell with every list it can show later this run, laid out, not drawn (the lockout's line on floors 15 and 16, floor 16's two refusals, the sealed line, the gate's and the clear terms at their widest per status still ahead; a band hub's gate), so a term that comes moves no band (before U9h a card that gained one moved every band under it); the card's name and sub line one line each, counts in tabular figures; the forfeit note at the panel's end; the line past the top rung's room kept from the first draw. Kept for the user to confirm: room kept empty (floors 15 and 16 at 127.1 px from the first draw in gothic, a floor not yet open at its longest list, the line past the top rung), names cut at one line, the forfeit note at the panel's end. Not held, named, a question for the user with each hold's cost: a band's top floor cleared (the next band and the one after it come above the others, 197.2 px at floor 6 in gothic), an arrival in a band the panel drew folded (62.4 to 135.1 px), a route from a ladder place with Workbenches to a city bench place (the Workbenches 618.5 px up in gothic; its hold keeps 606.5 px empty at places without a ladder). Tests: `tests/reservedBoxes.test.ts` 68 (60 at U9g); each new case shown to fail with its hold taken back (4 runs, 8 cases); `tests/desertPanels.test.ts` reads the kept copy of the line past floor 20. `tests/outcomeDigests.ts` unchanged; no change in `src/kernel/`; no `.ts` file under `src/systems/` or `src/kernel/` changed, so no view cost or speed run. `npm run verify` (`VITEST_MAX_FORKS=4`) at `a38d584`: the main checkout, svelte-check 0 errors and 0 warnings in 1,054 files, unit 4,817 passed (181 files, 1 skipped, 4 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14 (the three outcome digests as recorded), the build; one run during five browser runs failed a budget test on wall-clock time (7,874 ms against 7,700 ms) and passed run alone; a worktree without `src/assets/licensed/` and without the Facet core, as CI, svelte-check clean in 1,054 files, unit 4,644 passed (179 files, 3 skipped, 109 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14, the build. Browser (Edge headless, 1,440 x 900, five themes, the dev server and the build without the art, at `a38d584`): the seven states U9g did not reach, each reached in every theme on both builds; box sampling over 90 windows a theme (U9g's 67 and 23 for U9h), 305 drawn boxes moved per theme on the dev server and 151 to 156 on the build, none changing place but the band that opens at an arrival on the dev server (named; the harness opens it in the map's list before the ride on the build), each class named in section 2; hit-tests 195 controls and 970 points a theme on the dev server and 193 and 960 on the build, 0 covered, the kept room's 51 controls inert (U9f's rounds, paused during the walk, 128 to 130 controls, U9e's 88 and 435 or 440 points, 0 covered). Found, not fixed: on the royale field the map card drops a picked row before the next frame (section 2, U9h). Not checked: the phone width (D3); the old build in a browser (its behaviour is read from its code and tests). |
 | 2026-12-02 | Map pick | `fix-map-pick` | The map card's dropped pick, found in U9h (section 2, U9h, "Found, not fixed"; on `ui-u9h`). On the royale field a row picked in the map's tower list was dropped at the next tick, so the Foot's forfeit (two presses) could not be reached while the game ran; paused, the pick held. The reset effect of `atlas/MapCard.svelte` read `view.spot.id`, and Svelte tracks the signal read, `view`: the world's view is a new object at every publish while the world moves (on the royale field 30 in 3 s, one a tick; walking, 11 in 11 ticks with the spot id unchanged; standing idle, 1 in 50). The old effect read `gs.spot` alone, a field of its state proxy. The effect reads `hereId`, a `$derived` of the id, now: the row picked holds until the player stands on another stop, as in the old build. The same fault in `atlas/StopDetail.svelte`: its refusal line was cleared by an effect that read `stop?.key`, and `stop` is a new object at every publish while the game runs (`ladderInput` reads `game.view`), so a refusal was dropped at the next tick; it reads `stopKey`, a `$derived` of the key, now. The card's other effects, checked: the journey end's reset (`endId`, a string; it keeps the row picked through a ride, the old rule), the close at a change of region, floor or fold (`shownRegion`, `shownArea`, `mapOpen`), Show in map (`mapRequest`), the click card's keys and follow (`selected`) and the tower list's scroll (`hereKey`) each run again on a value of their own. Three run again at every publish and change nothing then: the forfeit's disarm (`sectionView`; it disarms only with no attempt live or no tower list drawn, when no forfeit button is drawn), the pin check (`plan`; a pin still on the plan stays picked) and the trail (`chart.journey`; `nextTrail` keeps the trail of the same leg); the old card's pin check and trail ran the same way. Two `.svelte` files and a test changed; no `.ts` file under `src/`, no rule. Tests: `tests/mapPick.test.ts` (4; 3 fail on main): the two resets, the journey end's reset, and every `void` key of the card, the tower list and the stop detail is a `$derived` of the file's own, not a field read (no effect runs in node: source checks, as in `tests/reservedBoxes.test.ts`). Browser: Edge headless with its own profile, 1,440 x 900, gothic, the branch's dev server on 5612 with the art, U9h's seed `fest16royale`, the game running: the Foot's row pressed, the pick held for 3 s (400 frames, 30 new world views), the first ride press armed the forfeit and the arm held for 2 s, the second rode to the Foot and ended the attempt; with main's effect put back, the pick showed at 10 ms and was dropped at 91 ms, at the next tick. Not checked in a browser: a refusal on the stop detail (a ride button is offered only where the ride is taken, so none came); the build; the phone width (D3). `npm run verify` (`VITEST_MAX_FORKS=4`) at main `2f9e1ba` with this change. This worktree with `src/assets/licensed/` and the Facet core copied in from the main checkout (the main checkout itself is on `ui-u9h`): svelte-check 0 errors and 0 warnings in 1,055 files, unit 4,813 passed (182 files, 1 skipped, 4 skipped tests, 63 todo), budget 4, speed 6, John 14, the build. A worktree without `src/assets/licensed/` and without the Facet core, as CI: svelte-check clean in 1,055 files, unit 4,640 passed (180 files, 3 skipped, 109 skipped tests, 63 todo), budget-world 3, speed 6, John 14, the build; the whole chain passed (exit 0) on the tree before the last comment edits. Under load from other programs (34 % with no test running, a game and Godot most of it) the wall-clock budgets missed: budget 2 of 4 in each of three runs without the art (8 hours of ticks 2,443 to 2,557 ms, limit 2,420; a floor 1 table 7,908 to 8,325 ms, limit 7,700; on a quiet machine 2,000 and 5,971 ms, U7c's row), budget-world 2 of 3 in each of two runs with the art (Woods Edge 14,557 ms, then the Tunnels 14,412 ms, limit 14,300). The two projects load none of the changed files (203 and 189 files traced, no `.svelte` file, no Facet file), so main runs the same code there. Found, not fixed: the old `ui/lib/rideArm.svelte.ts` cleared an armed forfeit when the spot underfoot, a walk or ride, or the 600 px layout changed (`syncArm`, run by an effect root); `atlas/ladder.svelte.ts` hides the arm away from its spot (`armedKey`) but keeps it, so walking away and back (between floor 15's places in the preparation) shows "Confirm: forfeit the festival" again and one press forfeits (read in the code, not checked in a browser). |
 | 2026-12-03 | U9i | `ui-u9i` | The user's two picks of 2026-12-02 for U9h's three questions (the user's word, 2026-12-01: no jumps), compared line by line in section 2, U9i (2 lines). The band slot (`bce8c9e`): the Ascent panel lays out every band of the tower in one cell, each with every card it can list this run at U9h's kept heights, and draws one, the band of the floor underfoot or of the band hub here (at the tower's hub, the highest band listed in full); under the slot one line per band in the old order, highest first (a band listed in full a button, pressed while shown, the player's own marked as the location; the next band named; a blank line above it); a line's press shows its band until the next change of place or a press on the player's own band's line; no band folds in the panel (the map's tower section keeps its folds). The Workbenches (`ee2932e`): above the Ascent panel again, under the clone row, as the old drew them; at every ladder place the heading and copies of the bench lists of the three ladder places with benches (floor 15's Hall and Workshop, Kystel's Anvil) in one cell, not drawn, inert, without test ids, the place's own list drawn over them; a city place keeps no room. The Location panel's hold comment and the test file's head (`3eda88e`). Kept for the user to confirm: the slot's empty room under a shorter band (a page loaded at a band: 0 to 98.8 px in gothic, 0 to 102.4 in Iron Threshold; in a session held from a run's start up to 135.1 px in gothic and 169.6 in Iron Threshold), the lines (seven at 32 px; five blank at a fresh run's start), one band drawn at a time, the Workbenches' room at every ladder place without benches (140.9 px in gothic, 133.7 in Iron Threshold, 140.3 in dark, light and parchment). Tests: `tests/reservedBoxes.test.ts` 80 (68 at U9h); each new case shown to fail with its hold taken back (14 runs, 12 cases); four existing cases follow the new markup and order, none loosened. `tests/outcomeDigests.ts` unchanged; no change in `src/kernel/`; no `.ts` file under `src/` changed, so no view cost or speed run. `npm run verify` (`VITEST_MAX_FORKS=4`) at `3eda88e`: the main checkout, svelte-check 0 errors and 0 warnings in 1,055 files, unit 4,833 passed (182 files, 1 skipped, 4 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14 (the three outcome digests as recorded), the build; two earlier runs during the browser runs missed a wall-clock budget (a floor 1 table 8,206 ms against 7,700; the Tunnels 14,524 ms against 14,300 at 57 % load), and run in pairs with main at `fc7230a`, alternating at the same load, both projects passed on both trees (the floor 1 table 6,543 and 6,208 ms on main, 6,454 and 6,006 on the branch; the Tunnels 10,118 and 10,266 on main, 10,058 and 10,477 on the branch); a worktree without `src/assets/licensed/` and without the Facet core, as CI, svelte-check clean in 1,055 files, unit 4,660 passed (180 files, 3 skipped, 109 skipped tests, 63 todo; `tests/reservedBoxes.test.ts` 80 with the clone row's case skipped, which needs the Facet core), budget 4, budget-world 3, speed 6, John 14, the build. Browser (Edge headless, 1,440 x 900, five themes, the dev server and the build without the art at `ee2932e`): box sampling over 102 windows a theme (U9h's 90 and 12 for U9i: each band's top floor cleared, rides across two band boundaries each way, a line's press and its return, a line's press and a ride), 206 to 212 drawn boxes moved per theme on the dev server and 190 to 197 on the build, none of the Ascent panel or the Workbenches changing place; gone against U9h: the band that opened at an arrival (130 boxes a theme on the dev server), the Location panel's end at the walks at the ladder bench places, the panel's shrink at the royale's end (U9f's hold keeps it now); each class named in section 2; hit-tests 0 covered (U9i's round 80 controls and 400 points a theme, U9g's 195 and 970 on the dev server and 193 to 195 and 960 to 970 on the build, U9f's 128 to 130, U9e's 88), kept copies inert; focus by Tab through the band lines and the Workbenches, 18 controls a theme, every ring whole; drawn scrollbars, 0 problems. Found, not fixed, each a box that moves with the state: the map's stop detail's "you are here" mark after the stop's word (`atlas/StopDetail.svelte:60-61`, 9 to 13 px), the Activities row's buttons each their text's width (`world/LocationPanel.svelte:251`, the hunt 6 to 20 px at an arrival), the footer's save line past its 15ch (`src/ui/App.svelte:508-511`, the run time 1 to 2 px). Not checked: the phone width (D3); the old build in a browser (its behaviour is read from its code and tests); a second tower (the content has one). |
+| 2026-12-03 | U11 | `ui-u11` | Part one: the debug panel and the last boxes that move (the user's word, 2026-12-01: no jumps), compared line by line in section 2, U11 (4 lines for the boxes, 7 for the panel). The boxes U9i found moving (`4948174`): the map's stop detail's "you are here" mark at the head line's end; the Activities row standing in three cells of one width a line (the hunt first, the place's search second, the first cell kept where the search stands without a hunt; a longer label cut); the tower list's side text in a slot as wide as "8m 88s", "here" and "forfeit"; the footer's save line in a slot as wide as its widest line, tabular figures. D3 (`9b563d1`): the phone width check waits until the user takes up U10; U11 desktop only. The debug panel (`9d02b55`, `5bc5700`): dev builds only, its switch "🐞 Debug" in the footer before the Forge link; every tool of the old `panels/DebugPanel.svelte` in the old order and words, each a command (23 new, dev-only, each in the system that owns the state; 29 debug commands refuse first thing in a production build); the old Skills panel's technique overrides under an open technique; Teleport an arrival through the world (`world/arrived`: the Ascent panel's picked band dropped, the Location panel's hold as at an arrival, U9f); "Centromere swaps settle at once" until a reload (no new storage key); the Festival token's seed from `ctx.rng`; the panel fixed in the bottom right corner, its foot above the dev log's button. The drawn-scrollbar check's two findings (`1be58a3`): the Activities row the box's width less a thin scrollbar's room in every state (an empty box that always has a thin scrollbar, laid out and not drawn, while the box does not scroll; before, the cells narrowed 3.3 px each when the box began to scroll); the debug panel's scroll padding a pixel past the ring's reach (before, Tab scrolled a control into view with 1.3 to 4.1 px of its ring cut). Kept for the user to confirm: labels cut at a cell's width (gothic 4, Iron Threshold 6, dark, light and parchment 5 on the dev server), the hunt first and the search second, the first cell kept empty at 11 places, the row narrower by a thin scrollbar where the browser draws scrollbars (3.3 px a cell); the mark apart from the stop's word; the tower rows' side slot (names cut sooner: gothic 3, Iron Threshold 4, dark, light and parchment 5 more at floor 17, every fold open); the save line's slot; the switch in the footer, the panel over the dev log's top while both are open, the swaps setting until a reload. Tests: `tests/reservedBoxes.test.ts` 85 (80 at U9i), `tests/storageRefused.test.ts` 9 (8), `tests/debugTools.test.ts` 44 (new), `tests/debugPanel.test.ts` 7 (new); `tests/themes.test.ts` lists the gutter box as a box that scrolls and takes no focus (a pseudo-element, not drawn), so it draws no ring; each new hold taken back fails its case (10 runs, 8 cases, at `1be58a3`). No change in `src/kernel/`, no migration, no storage key; `tests/outcomeDigests.ts` unchanged. The build (`vite build` of a worktree at `5bc5700` and at `1be58a3`, its `dist` read): none of the panel's words or test ids, none of the Skills row's; each debug command's handler built as its refusal alone (56 sites, 26 reasons). `npm run verify` (`VITEST_MAX_FORKS=4`) at `1be58a3`: the main checkout, svelte-check 0 errors and 0 warnings in 1,058 files, unit 4,890 passed (184 files, 1 skipped, 4 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14 (the three outcome digests as recorded), the build (its first run failed one case, `tests/themes.test.ts` reading the gutter box as a box that scrolls without a ring; listed, run again); a worktree without `src/assets/licensed/` and without the Facet core, as CI, svelte-check clean in 1,058 files, unit 4,717 passed (182 files, 3 skipped, 109 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14, the build; earlier, the same passed at `9d02b55` as CI and on `5bc5700`'s tree in the main checkout (unit 4,889). Earlier runs during the browser runs, at 59 to 100 % load, missed wall-clock limits (at item 1 three unit cases and the budget and budget-world projects, at item 3 one budget-world case); run in pairs with main at `2823365` at the same load, main missed them too (the budget project in both pairs on both trees; budget-world in four runs of four on main, three of four on the branch); the later projects passed one at a time. View cost, `scripts/view-cost.ts` on John's saves written from main's worktree (`2823365`), both trees as worktrees on drive C: (the branch at `1be58a3`), alternating, machine load 24 to 85 % at the start of each run (the user's applications open), microseconds per view, medians (main; branch): five pairs, floor 1 296; 306 (above main's 289 to 301), floor 6 1,894; 1,916, floor 7 646; 650, floor 16 1,112; 1,086, floor 17 1,942; 1,938; five more pairs, floor 1 318; 324, floor 6 2,074; 1,831, floor 7 676; 656, floor 16 1,222; 1,160, floor 17 2,003; 2,009; over the ten, floor 1 301; 309, floor 6 1,953; 1,885, floor 7 652; 651, floor 16 1,135; 1,123, floor 17 1,962; 1,939, every branch median inside main's spread. Views built per view equal on every floor (13.0, 18.8, 12.9, 16.8, 18.3); `--check` on the branch, twice: no stale view. The branch changes no view: its system code is the debug commands' handlers and the items system's minting and rune grant moved into helpers the debug grants share (`mintItem`, `addRunes`). Speed, the `speed` project in six alternating pairs on the same trees, load 33 to 69 % (a figure is a time ratio, lower is faster; main; branch): floor 1 31.77, 30.05, 32.23, 32.44, 30.93, 32.16; 27.83, 31.84, 31.21, 33.87, 31.15, 34.16, floor 6 63.00, 62.33, 64.30, 77.89, 57.78, 63.78; 69.64, 58.72, 66.39, 61.91, 71.03, 60.91, town 10.38, 10.07, 10.31, 9.04, 9.69, 10.61; 10.05, 9.91, 9.95, 9.35, 9.71, 10.61, floor 7 40.39, 39.96, 42.70, 46.17, 33.62, 41.00; 41.93, 44.50, 48.73, 42.74, 42.44, 41.13; every run passed; after the first three pairs the branch medians of floors 6 and 7 read above main's spread (66.39 and 44.50), so three more ran; over the six, medians floor 1 31.96; 31.53, floor 6 63.39; 64.15, town 10.19; 9.93, floor 7 40.70; 42.59, every branch median inside main's spread. Browser (Edge headless, its own profile, 1,440 x 900, five themes, the dev server on 5602 and the build without the art on 5603): box sampling at `5bc5700` over U9i's 102 windows a theme and U11's (the dev server 12, the build 3), 161 to 176 drawn boxes moved per theme on the dev server (U9i: 206 to 212) and 162 to 166 on the build (U9i: 189 to 197), none changing place; gone against U9i: the stop detail's mark, the Activities buttons at two arrivals, the footer's run time, floor 7's row's side text; the debug panel opened and shut over the seven panels, no box of the game moved; three build windows that missed their row's press run again alone. At `1be58a3`: U9e's four walks and U11's windows again, both builds, none changing place (the dev server 16 windows a theme, 8 to 10 boxes moved; the build 7, 5 moved), the sampling's Edge hiding its scrollbars, so the gutter box is 0 px there. Hit-tests at `5bc5700`, 0 covered: U11's round 124 controls and 620 points a theme on the dev server (the switch, the panel's 71, the dev log's button, the Skills row's 6), 43 and 215 on the build; U9i's rounds again (U9e's 88, U9f's 127 to 130, U9g's 195, U9i's 80 controls), kept copies inert; at `1be58a3` U9e's and U11's rounds again, 0 covered. Drawn scrollbars (Edge drawing them): U9g's check over every box that scrolls, 0 problems on both builds; at `5bc5700` it found the Activities cells narrowing 3.3 px each when the box began to scroll, held at `1be58a3` (one width in both states on both builds); the debug panel scrolled to its end, its box unchanged, 68 controls by Tab a theme, every ring whole after the scroll padding; Tab through the band lines and the Workbenches, 18 controls a theme on both builds, every ring whole. Found, not fixed: `CLAUDE.md:63-65` still says ports U0 to U9 skip the phone width check. Not checked: the phone width (D3); the old build in a browser (its behaviour is read from its code); a debug command sent in a running build (no switch or panel there; the refusal read from the source and the built bundle). |
