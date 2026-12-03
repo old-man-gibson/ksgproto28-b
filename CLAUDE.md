@@ -61,8 +61,10 @@ decisions and ports).
 - `src/ui/tokens.css` is the only stylesheet. Every other style is
   component-scoped. No `:global`.
 - Check every panel in a browser at desktop width and at phone width.
-  During the UI step, ports U0 to U9 skip the phone width check
-  (`docs/UI.md`, decision D3).
+  During the UI step the phone width check waits until U10 is taken up
+  (`docs/UI.md`, decision D3). U10 is skipped for now (the user,
+  2026-12-02: desktop first), so U0 to U11 were checked at desktop width
+  only.
 
 ## Writing rule
 

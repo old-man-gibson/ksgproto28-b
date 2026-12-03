@@ -293,7 +293,7 @@ px above the view right after its scroll. Since then `pressSel` measures
 again before it gives up (`RETRY`); gothic's four attempt windows, the
 last rerun, pressed with it at the first try.
 
-U11b's run on the dev server: the branch at `84c2f32` (the one time format
+U11b's run on the dev server: the branch at `84c2f32` (`f78deb9` on main) (the one time format
 of U11b in), with the Facet core, gothic only, `--base
 http://localhost:5604/`: 202 moved boxes against U9i's 206 (5,108
 samples), every window acted, no `RETRY`, no `UNCLASSED` line, no page
