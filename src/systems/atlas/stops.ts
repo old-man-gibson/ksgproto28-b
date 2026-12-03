@@ -5,6 +5,7 @@
  * the layout half of the old `ui/lib/ladderView.ts`.
  */
 import type { DeepReadonly } from '../../kernel';
+import { ticksToSpan, ticksToTime } from '../clock';
 import {
   bandBaseIndex,
   BANDS,
@@ -24,7 +25,6 @@ import {
 } from '../ladder';
 import { AREAS, SPOTS, type WorldView } from '../world';
 import { PLAN_HEIGHT } from './geom';
-import { ticksToTime } from './route';
 
 /**
  * The row under the plan in a tower region (the tower section and the picked
@@ -205,15 +205,6 @@ export interface StopView {
 
 const sealedTerm = (): RungTerm => ({ icon: '', text: 'The way up is not cleared.', dim: true });
 
-/** "45s", "12m", "2h 5m": a wait (old `msToTime`). */
-function waitText(ticks: number): string {
-  const s = Math.floor(ticks / 10);
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m`;
-  return `${Math.floor(m / 60)}h ${m % 60}m`;
-}
-
 /** A term in words: its progress when it counts to more than one ("(42 of 60)"), a check mark once met. */
 const termOf = (icon: string) => (t: DeepReadonly<{ text: string; current: number; needed: number; met: boolean }>): RungTerm => ({
   icon,
@@ -231,7 +222,7 @@ export function rungTerms(input: LadderInput, rung: Rung): RungTerm[] {
   const reached = rung.status === 'open' || rung.status === 'cleared';
   const verdict = input.verdicts[rung.id];
   if (rung.shut) {
-    return [{ icon: '🔒', text: `Shut after a lost festival attempt: ${waitText(input.lockoutLeft)} of play, or the next prestige.`, dim: false }];
+    return [{ icon: '🔒', text: `Shut after a lost festival attempt: ${ticksToSpan(input.lockoutLeft)} of play, or the next prestige.`, dim: false }];
   }
   if (reached && verdict?.kind === 'refuse') return [{ icon: '🚪', text: verdict.msg, dim: true }];
   if (rung.status === 'gated') {

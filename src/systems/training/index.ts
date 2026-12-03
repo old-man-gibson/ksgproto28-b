@@ -28,7 +28,6 @@ import {
   PLAYER,
   registry,
   skipped,
-  TPS,
   type Command,
   type Ctx,
   type DeepReadonly,
@@ -37,6 +36,7 @@ import {
 } from '../../kernel';
 import attributes, { ATTRIBUTE_LIST } from '../attributes';
 import bonus, { bankTicks } from '../bonus';
+import { ticksToSpan } from '../clock';
 import { fightWon, startStaged } from '../combat';
 import counters, { bumpCounter, clearCounter, counterValue, setCounter } from '../counters';
 import items, { SIZE_LADDER, wielderRank } from '../items';
@@ -224,16 +224,6 @@ export interface TrainingView {
   actions: TrainingAction[];
 }
 
-/** The old `msToTime` of a tick count. */
-function ticksToTime(ticks: number): string {
-  const s = Math.floor(ticks / TPS);
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m`;
-  const h = Math.floor(m / 60);
-  return `${h}h ${m % 60}m`;
-}
-
 function dareView(ctx: ReadCtx & DerivedReads, spot: SpotDef): DareView {
   const dare = spot.dare!;
   const def = MONSTERS[dare.monsterId];
@@ -256,7 +246,7 @@ function dareView(ctx: ReadCtx & DerivedReads, spot: SpotDef): DareView {
     takesMore: entries.filter(([, v]) => v! < 0).map(([t, v]) => `${t} +${Math.round(-v! * 100)}%`),
     hp: Math.floor(resourceValue(ctx.read(resources), 'hp')),
     maxHp: Math.floor(statOf(ctx, 'maxHp')),
-    banked: ticksToTime(ctx.read(bonus).banked),
+    banked: ticksToSpan(ctx.read(bonus).banked),
     every: dare.every,
   };
 }

@@ -69,6 +69,7 @@
   import Figure from '../../ui/components/Figure.svelte';
   import Tip from '../../ui/components/Tip.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
+  import { ticksToTime } from '../clock';
   import facet from '../facet';
   import { fmt, pct } from '../items/format';
   import martial, { BASE_TECHNIQUE_SLOTS, MAX_DRILLED, toggleDrill, type TechniqueRow } from '../martial';
@@ -83,7 +84,7 @@
   import { ink } from '../../ui/ink';
   import { TimedSlots } from '../../ui/slots';
   import EntryConfig from './EntryConfig.svelte';
-  import { rankNote, stepTarget, ticksText, tuned, visibleIds, whenText, statusLong } from './rotationText';
+  import { rankNote, stepTarget, tuned, visibleIds, whenText, statusLong } from './rotationText';
 
   /**
    * The Combat panel's Active Skills list: every active in the order the
@@ -359,14 +360,14 @@
                     {@const bare = card.spec}
                     {#if bare.desc}<div class="tip-line base">{bare.desc}</div>{/if}
                     {#each spellCardLines(bare) as line, i (i)}<div class="tip-line line">{line}</div>{/each}
-                    <div class="tip-line sub">{targetLabel(bare)} · {card.cost} · ⟳ every {ticksText(bare.cooldown)}</div>
+                    <div class="tip-line sub">{targetLabel(bare)} · {card.cost} · ⟳ every {ticksToTime(bare.cooldown)}</div>
                     {#if isUtilityWorking(bare)}
                       <div class="tip-line sub">Cast now: {s.utility === null ? 'ready, ✨ casts it on you.' : s.utility}</div>
                     {/if}
                   {:else if card.gene}
                     {#each card.gene.lines as line, i (i)}<div class="tip-line line">{line}</div>{/each}
                     <div class="tip-line sub">
-                      From your {card.gene.from} · ⟳ every {ticksText(card.cooldown ?? 0)} · rewrite the centromere in the Chromosome panel to change it
+                      From your {card.gene.from} · ⟳ every {ticksToTime(card.cooldown ?? 0)} · rewrite the centromere in the Chromosome panel to change it
                     </div>
                   {/if}
                   {#if status && statusLong(status, posName)}
@@ -429,7 +430,7 @@
   <ul class="small buffs" aria-label="Buffs" data-testid="fight-buffs">
     {#each buffRows as row (row.key)}
       {#if row.item}
-        <li class="buff" data-name={row.item.name}>▲ {row.item.name} <Figure text="({ticksText(row.item.ticksLeft)})" widest={BUFF_WIDEST} align="start" /></li>
+        <li class="buff" data-name={row.item.name}>▲ {row.item.name} <Figure text="({ticksToTime(row.item.ticksLeft)})" widest={BUFF_WIDEST} align="start" /></li>
       {:else}
         <li class="gap" aria-hidden="true"></li>
       {/if}

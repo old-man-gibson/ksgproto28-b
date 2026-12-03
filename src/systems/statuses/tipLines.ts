@@ -7,6 +7,7 @@
  * Read by the rail's condition chips and the battle stage's foe card.
  */
 import type { DeepReadonly } from '../../kernel';
+import { ticksToTime } from '../clock';
 import { describeMod, fmt, pct } from '../items/format';
 import { RESOURCES } from '../resources';
 import { STATUSES, type StatusDef, type StatusRemoval } from './defs';
@@ -15,18 +16,6 @@ import type { StatusView } from './index';
 
 /** Ticks per second, for a per-tick figure read per second. */
 const TPS = 10;
-
-/**
- * "5s", "1m 5s": whole seconds (the old `ticksToTime`). A copy of `atlas/route.ts`
- * `ticksToTime`: that module reaches the world and combat, which import this
- * system. One of the copies UI port U11 merges.
- */
-function ticksToTime(ticks: number): string {
-  const s = ticks / 10;
-  if (s < 60) return `${Math.round(s)}s`;
-  const m = Math.floor(s / 60);
-  return `${m}m ${Math.round(s % 60)}s`;
-}
 
 const typeName = (type: string): string => type.charAt(0).toUpperCase() + type.slice(1);
 const poolName = (id: string): string => (RESOURCES as Record<string, { name: string } | undefined>)[id]?.name ?? id;

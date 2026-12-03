@@ -12,6 +12,7 @@
  * rebuilt for the motion.
  */
 import { lineUnder } from './spawn';
+import { ticksToTime } from '../clock';
 import { MONSTERS } from '../monsters';
 
 // ---- layout ----
@@ -95,13 +96,6 @@ export interface IdleInput {
   canHunt: boolean;
 }
 
-/** "5s", "1m 5s" (old `ticksToTime`). */
-function ticksText(ticks: number): string {
-  const s = ticks / 10;
-  if (s < 60) return `${Math.round(s)}s`;
-  return `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
-}
-
 /** What the stage says between fights. The old idle block, case for case. */
 export function idleLine(i: IdleInput): string {
   if (i.recovering) return '💫 Recovering from a knockout. Hunting resumes when recovery ends.';
@@ -109,7 +103,7 @@ export function idleLine(i: IdleInput): string {
     return `🛌 Resting before the next fight: HP ${Math.floor(i.hpShare * 100)}% of ${Math.round(i.restAt * 100)}%.`;
   if (i.cleared) return `🏞️ ${i.spotName} is cleared. Nothing here fights any more.`;
   if (i.nobodyLeft) return `🍃 No monsters are available at ${i.spotName} right now.`;
-  if (i.hunting) return `🔍 Searching for the next fight${i.respawnTicks > 0 ? ` — ${ticksText(i.respawnTicks)}` : '…'}`;
+  if (i.hunting) return `🔍 Searching for the next fight${i.respawnTicks > 0 ? ` — ${ticksToTime(i.respawnTicks)}` : '…'}`;
   if (i.startBelow) return `Not hunting. Start ${i.startBelow.icon} ${i.startBelow.name} below.`;
   if (i.canHunt) return 'Choose a hunt in the Location panel to fight here.';
   return `Nothing to fight at ${i.spotName}.`;

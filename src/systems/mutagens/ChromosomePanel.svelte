@@ -5,9 +5,9 @@
   import Tip from '../../ui/components/Tip.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
   import { describeGrant, geneAbilityLines, geneArmNotes, geneModCondition, modEffective, mutagenLines, type GeneReads } from '../../ui/geneLines';
-  import { ticksToTime } from '../../ui/job';
   import { LAYER, pushOverlay } from '../../ui/overlays';
   import { attrName } from '../attributes';
+  import { ticksToTime } from '../clock';
   import benches, { DISCIPLINES, slotAccepts, startBench, stopBench, type Placement } from '../benches';
   import CloneBenchButton from '../facet/CloneBenchButton.svelte';
   import { describeMod, fmt } from '../items';

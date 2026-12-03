@@ -5,19 +5,12 @@
  * `noRouteSummary`, `nextTrail`, `journeySpots`, `routeLegs`).
  */
 import type { DeepReadonly } from '../../kernel';
+import { ticksToTime } from '../clock';
 import { FLOOR_BY_AREA, FLOORS, type FloorDef } from '../ladder';
 import { edgesFrom, pathTicks, SPOTS, type ChartView } from '../world';
 import type { RouteLeg } from './plan';
 
 type Chart = DeepReadonly<ChartView>;
-
-/** "5s", "1m 5s": whole seconds (old `ticksToTime`). */
-export function ticksToTime(ticks: number): string {
-  const s = ticks / 10;
-  if (s < 60) return `${Math.round(s)}s`;
-  const m = Math.floor(s / 60);
-  return `${m}m ${Math.round(s % 60)}s`;
-}
 
 /** "1.2 s", "2 s", "18 s", "1m 5s": whole seconds from ten up, a tenth below. */
 export function legTime(ticks: number): string {

@@ -13,6 +13,7 @@
  */
 import type { DeepReadonly } from '../kernel';
 import { DISCIPLINES, type BenchesView } from '../systems/benches';
+import { ticksToTime } from '../systems/clock';
 import { restTarget, type CombatView } from '../systems/combat';
 import type { ResourcesView } from '../systems/resources';
 import type { WorldView } from '../systems/world';
@@ -43,14 +44,6 @@ export interface JobViews {
 
 const clamp01 = (n: number): number => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0);
 const pctText = (share: number): string => `${Math.round(clamp01(share) * 100)}%`;
-
-/** "5s", "1m 5s": whole seconds (old `ticksToTime`). */
-export function ticksToTime(ticks: number): string {
-  const s = ticks / 10;
-  if (s < 60) return `${Math.round(s)}s`;
-  const m = Math.floor(s / 60);
-  return `${m}m ${Math.round(s % 60)}s`;
-}
 
 /** The player's HP over the ceiling in force (old `hpFraction`). */
 function hpShare(resources: JobViews['resources']): number {

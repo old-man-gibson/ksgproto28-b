@@ -104,7 +104,8 @@ import CharacterPanel from '../src/systems/attributes/CharacterPanel.svelte';
 import ActiveSkills, { ACTION_WHEN, BUFF_WIDEST, CLOCK_WHEN, CLOCK_WIDEST, NOT_READY, TECHNIQUE_WHEN } from '../src/systems/combat/ActiveSkills.svelte';
 import BattleStage from '../src/systems/combat/BattleStage.svelte';
 import CombatPanel, { HUNT_WIDEST, RUNNING } from '../src/systems/combat/CombatPanel.svelte';
-import { statusShort, ticksText, whenText, type StatusState } from '../src/systems/combat/rotationText';
+import { ticksToTime } from '../src/systems/clock';
+import { statusShort, whenText, type StatusState } from '../src/systems/combat/rotationText';
 import { sizeOf, WIDE_SLOTS } from '../src/systems/combat/stage';
 import { MIRACLE_LIST } from '../src/systems/divine';
 import { CORE, grantFacet, switchFacet } from '../src/systems/facet';
@@ -369,10 +370,10 @@ describe('the Active Skills cards: the right-hand slot in a reserved box (UI por
 
   it('the count fits CLOCK_WIDEST for every count under 10 minutes, and every cooldown in content is under 10 minutes', () => {
     for (let ticks = 1; ticks < 6000; ticks++) {
-      if (!clockFits(`⟳ ${ticksText(ticks)}`)) expect.fail(`⟳ ${ticksText(ticks)} is wider than ${CLOCK_WIDEST}`);
+      if (!clockFits(`⟳ ${ticksToTime(ticks)}`)) expect.fail(`⟳ ${ticksToTime(ticks)} is wider than ${CLOCK_WIDEST}`);
     }
     // The check can fail: "10m 10s" needs a fourth digit.
-    expect(clockFits(`⟳ ${ticksText(6100)}`)).toBe(false);
+    expect(clockFits(`⟳ ${ticksToTime(6100)}`)).toBe(false);
     const cooldowns: number[] = [];
     const walk = (v: unknown, key = ''): void => {
       if (Array.isArray(v)) v.forEach((x) => walk(x));
@@ -637,7 +638,7 @@ describe('the battle stage: a foe’s picture takes the monster’s size, its na
 
 describe('the Active Skills buffs: one to a row, each countdown in a slot as wide as BUFF_WIDEST (UI ports U9d, U9f)', () => {
   /** A countdown as the row reads it. */
-  const count = (ticks: number) => `(${ticksText(ticks)})`;
+  const count = (ticks: number) => `(${ticksToTime(ticks)})`;
 
   it('BUFF_WIDEST holds eight minute digits: every count to 99,999,999 minutes fits, an eleventh digit does not', () => {
     expect(BUFF_WIDEST).toEqual(['(88888888m 88s)']);
@@ -729,7 +730,7 @@ describe('the Active Skills buffs: one to a row, each countdown in a slot as wid
     expect(source).toContain('const buffRows = $derived.by(() => buffSlots.place(fight.buffs));');
     expect(source).toContain('{#each buffRows as row (row.key)}');
     expect(source).toContain(
-      '<li class="buff" data-name={row.item.name}>▲ {row.item.name} <Figure text="({ticksText(row.item.ticksLeft)})" widest={BUFF_WIDEST} align="start" /></li>',
+      '<li class="buff" data-name={row.item.name}>▲ {row.item.name} <Figure text="({ticksToTime(row.item.ticksLeft)})" widest={BUFF_WIDEST} align="start" /></li>',
     );
     expect(source).toContain('<li class="gap" aria-hidden="true"></li>');
     const box = ruleOf(css, '.buffs');

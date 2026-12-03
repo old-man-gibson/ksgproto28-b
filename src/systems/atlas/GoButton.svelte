@@ -1,9 +1,9 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { send, viewOf } from '../../ui/game.svelte';
+  import { ticksToTime } from '../clock';
   import combat from '../combat';
   import world, { goAndDoCommand, SPOTS, travelTo } from '../world';
-  import { ticksToTime } from './route';
 
   /**
    * A go link outside the map (the Quests panel): walk to `spot`, and with

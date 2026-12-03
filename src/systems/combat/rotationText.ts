@@ -8,6 +8,7 @@
  * `core/systems/triggers.ts`.
  */
 import type { DeepReadonly } from '../../kernel';
+import { ticksToTime } from '../clock';
 import type { SkillTrigger } from './triggers';
 
 type Triggers = Readonly<Record<string, DeepReadonly<SkillTrigger> | undefined>>;
@@ -44,14 +45,6 @@ export function slotTarget(visible: readonly string[], id: string, slot: number)
 export function stepTarget(visible: readonly string[], id: string, dir: -1 | 1): string | null | undefined {
   const from = visible.indexOf(id);
   return slotTarget(visible, id, dir === -1 ? from - 1 : from + 2);
-}
-
-
-/** "5s", "1m 5s" (old `ticksToTime`). */
-export function ticksText(ticks: number): string {
-  const s = ticks / 10;
-  if (s < 60) return `${Math.round(s)}s`;
-  return `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
 }
 
 /** A technique's status, as the martial view publishes it (`TechniqueStatus`). */
@@ -99,7 +92,7 @@ export function statusShort(s: StatusState, posIcon: (id: string) => string): st
     case 'state':
       return STATE_SHORT[s.needs];
     case 'cooldown':
-      return ticksText(s.ticks);
+      return ticksToTime(s.ticks);
     case 'position':
       return `⏳ ${s.from.map(posIcon).join('')}`;
     case 'trigger':
@@ -144,10 +137,10 @@ export function whenText(
   posIcon: (id: string) => string,
 ): string {
   if (off) return 'off';
-  if (speaking !== undefined && speaking > 0) return `winding up — ${ticksText(speaking)}`;
-  if (cd > 0) return `⟳ ${ticksText(cd)}`;
+  if (speaking !== undefined && speaking > 0) return `winding up — ${ticksToTime(speaking)}`;
+  if (cd > 0) return `⟳ ${ticksToTime(cd)}`;
   if (status && status.kind !== 'ready' && status.kind !== 'cooldown') return status.kind === 'primed' ? 'primed' : statusShort(status, posIcon);
-  return base !== undefined ? `⟳ ${ticksText(base)}` : 'ready';
+  return base !== undefined ? `⟳ ${ticksToTime(base)}` : 'ready';
 }
 
 /** Trigger events by name (old `TRIGGER_EVENTS`). */

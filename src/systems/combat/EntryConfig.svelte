@@ -2,8 +2,8 @@
   import Modal from '../../ui/components/Modal.svelte';
   import { send, viewOf } from '../../ui/game.svelte';
   import { geneAbilityLines, type GeneReads } from '../../ui/geneLines';
-  import { ticksToTime } from '../../ui/job';
   import { spellCardLines, targetLabel } from '../../ui/spellLines';
+  import { ticksToTime } from '../clock';
   import { ink } from '../../ui/ink';
   import {
     describeCondition,

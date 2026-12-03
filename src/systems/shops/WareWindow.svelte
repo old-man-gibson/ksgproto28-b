@@ -3,8 +3,8 @@
   import Modal from '../../ui/components/Modal.svelte';
   import { restoreText } from '../../ui/foodLines';
   import GlyphText from '../../ui/icons/GlyphText.svelte';
-  import { ticksToTime } from '../../ui/job';
   import { grantLine } from '../../ui/spellLines';
+  import { ticksToTime } from '../clock';
   import { condsText, describeMod, fmt, ITEMS, SLOT_NAMES, WIELD_NAMES, wieldOf } from '../items';
   import { MATERIALS, QUALITY_TIERS } from '../materials';
   import { damageTypeName } from '../mutagens';

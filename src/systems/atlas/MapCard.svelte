@@ -3,7 +3,7 @@
   import { tileSheetPresent } from '../../ui/licensed';
   import { portal } from '../../ui/portal';
   import { send, viewOf } from '../../ui/game.svelte';
-  import clock from '../clock';
+  import clock, { ticksToTime } from '../clock';
   import combat from '../combat';
   import ladder, { FLOOR_BY_AREA } from '../ladder';
   import weather, { openSkyRegion } from '../weather';
@@ -35,7 +35,6 @@
     placeName,
     routeLegs,
     routeSummary,
-    ticksToTime,
     type RouteLine,
   } from './route';
   import { CARD_W, cardTab, placeCard, selectionStep, type Box, type CardFocus, type SelectEvent } from './select';

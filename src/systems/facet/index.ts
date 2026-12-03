@@ -28,7 +28,7 @@ import { flaskUsed } from '../alchemy';
 import { attrXpNeeded, registerXpRouter } from '../attributes';
 import { benchOwner, DISCIPLINES, type AssembledPlacement, type Placement } from '../benches';
 import bonus, { bankTicks } from '../bonus';
-import clock, { TICKS_PER_GAME_MINUTE, totalTicksOf } from '../clock';
+import clock, { TICKS_PER_GAME_MINUTE, ticksToSpan, totalTicksOf } from '../clock';
 import combat, {
   ABILITY_RUN,
   enemyKilled,
@@ -462,16 +462,6 @@ function grantable(): EvolutionChoice[] {
   return Object.keys(Facet.bank ?? {}).map(choiceOf);
 }
 
-/** The old `msToTime` of a tick count: the bonus time bank as the old window read it. */
-function ticksToTime(ticks: number): string {
-  const s = Math.floor(ticks / TPS);
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m`;
-  const h = Math.floor(m / 60);
-  return `${h}h ${m % 60}m`;
-}
-
 /** The clones of the held ability, for the panels. Call inside `withReads`. */
 function cloneView(ctx: ViewCtx<FacetState>): CloneView | null {
   const rules = rulesOf(ctx.state.docs);
@@ -761,7 +751,8 @@ const facet = defineSystem<FacetState, FacetView>({
               from: from.reading?.name ?? 'Your ability',
               icon: from.reading?.icon ?? '✦',
               choices: (from.offer as string[]).map(choiceOf),
-              banked: ticksToTime(ctx.read(bonus).banked),
+              // The bonus time bank as the old window read it (`msToTime`).
+              banked: ticksToSpan(ctx.read(bonus).banked),
             }
           : null,
         inFight: !!ctx.read(combat).fight,

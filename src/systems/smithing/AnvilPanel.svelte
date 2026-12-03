@@ -3,6 +3,7 @@
   import { send, viewOf } from '../../ui/game.svelte';
   import attributes from '../attributes';
   import benches, { benchPace, startBench, stopBench } from '../benches';
+  import { ticksToTime } from '../clock';
   import { familySkillFor, SLOT_NAMES, WIELD_NAMES } from '../items';
   import { MATERIALS } from '../materials';
   import smithing, {
@@ -34,7 +35,6 @@
     pairStatLines,
     pieceLines,
     slotRole,
-    ticksToTime,
     withPart,
     type PartFamilyId,
   } from './anvilView';

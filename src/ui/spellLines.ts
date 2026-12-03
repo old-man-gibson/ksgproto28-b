@@ -9,11 +9,11 @@
  *
  * Pure: it reads content only, never a view.
  */
+import { ticksToTime } from '../systems/clock';
 import { describeMod, fmt, pct } from '../systems/items';
 import { RESOURCES } from '../systems/resources';
 import { counterEfficiency, matchCeiling, OTHERS_POWER, type SpellSpec } from '../systems/spellcraft';
 import { immuneText, STATUSES, type StatusApplication } from '../systems/statuses';
-import { ticksToTime } from './job';
 
 const TPS = 10;
 

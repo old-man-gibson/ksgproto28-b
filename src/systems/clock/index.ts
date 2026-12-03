@@ -3,7 +3,7 @@
  * of a tick count. Port of the old `systems/clock.ts` and of the calendar
  * part of `data/climate.data.ts`. See README.md in this folder.
  */
-import { defineCommand, defineSystem, handle, OK, registry, s, skipped, type DeepReadonly, type RecordOf } from '../../kernel';
+import { defineCommand, defineSystem, handle, OK, registry, s, skipped, TPS, type DeepReadonly, type RecordOf } from '../../kernel';
 import holyDaysData from './content/holy_days.json';
 import monthsData from './content/months.json';
 import moonPhasesData from './content/moon_phases.json';
@@ -230,6 +230,38 @@ export const MOON_ICONS: Record<MoonPhaseId, string> = {
 export function formatMoon(moon: MoonState, withDay = false): string {
   const day = withDay ? ` (day ${moon.age + 1} of ${moon.cycleDays})` : '';
   return `${moon.name}: ${moon.phaseName}${day}`;
+}
+
+// ---- Spans of play time: the old `msToTime` and `ticksToTime` ----
+//
+// One copy of each (UI port U11b; `tests/timeFormat.test.ts`). They live here
+// because this system imports no other: every system and the UI can import
+// them from this index without an import cycle. Real seconds, `TPS` ticks a
+// second, not game minutes.
+
+/** "45s", "12m", "2h 5m" from whole seconds. */
+function spanText(seconds: number): string {
+  if (seconds < 60) return `${seconds}s`;
+  const m = Math.floor(seconds / 60);
+  if (m < 60) return `${m}m`;
+  return `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+
+/** "45s", "12m", "2h 5m": whole seconds under a minute, whole minutes under an hour, then hours and minutes. The old `msToTime`. */
+export function msToTime(ms: number): string {
+  return spanText(Math.floor(ms / 1000));
+}
+
+/** `msToTime` of a tick count: "45s", "12m", "2h 5m". */
+export function ticksToSpan(ticks: number): string {
+  return spanText(Math.floor(ticks / TPS));
+}
+
+/** "5s", "1m 5s": seconds rounded, minutes and seconds from a minute up. The old `ticksToTime`. */
+export function ticksToTime(ticks: number): string {
+  const s = ticks / TPS;
+  if (s < 60) return `${Math.round(s)}s`;
+  return `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
 }
 
 // ---- Chronosense: the clock as the player can read it ----

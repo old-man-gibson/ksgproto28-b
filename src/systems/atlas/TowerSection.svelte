@@ -11,8 +11,8 @@
 
 <script lang="ts">
   import Figure from '../../ui/components/Figure.svelte';
+  import { ticksToTime } from '../clock';
   import { setBandOpen } from './ladder.svelte';
-  import { ticksToTime } from './route';
   import { MARK_ICON, rideDuration, type StopView, type TowerSection } from './stops';
 
   /**

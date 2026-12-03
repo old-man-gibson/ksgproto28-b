@@ -9,6 +9,7 @@
  * view's), never a view itself.
  */
 import { attrName } from '../systems/attributes';
+import { ticksToTime } from '../systems/clock';
 import { describeMod, fmt, pct } from '../systems/items';
 import {
   atGrade,
@@ -25,7 +26,6 @@ import {
 } from '../systems/mutagens';
 import { BASE_SPEED, STAT_NAMES, type AttributeId, type ContentMod, type DerivedStats, type StatKey } from '../systems/stats';
 import { STATUSES } from '../systems/statuses';
-import { ticksToTime } from './job';
 
 const typeName = (type: string): string => damageTypeName(type as never).toLowerCase();
 

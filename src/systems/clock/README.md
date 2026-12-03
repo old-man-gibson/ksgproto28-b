@@ -14,6 +14,14 @@ Port of: old `systems/clock.ts` and the calendar part of
   28 days plus 4 holy days, 368 days. A holy day belongs to no month and no
   week, and the moons hold still on it.
 - `formatDate`, `formatTime`, `formatMoon`, `moonlight`, `MOON_ICONS`.
+- The old build's two formats of a span of play time, one copy each (UI
+  port U11b; `tests/timeFormat.test.ts`): `msToTime(ms)` "45s", "12m",
+  "2h 5m" (whole seconds under a minute, whole minutes under an hour), the
+  same of a tick count as `ticksToSpan(ticks)`, and `ticksToTime(ticks)`
+  "5s", "1m 5s" (seconds rounded). Real seconds at `TPS` ticks a second,
+  not game minutes. They live here because this system imports no other:
+  every system and the UI import them from this index without an import
+  cycle.
 
 ## Slice
 

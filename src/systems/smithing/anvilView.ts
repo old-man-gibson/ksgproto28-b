@@ -122,14 +122,6 @@ export function materialColor(matId: string): string {
 
 // ---------- Text ----------
 
-/** Ticks as the old `ticksToTime` wrote them: "8s", "2m 5s". No equivalent exists in `src/ui/`. */
-export function ticksToTime(ticks: number): string {
-  const s = ticks / 10;
-  if (s < 60) return `${Math.round(s)}s`;
-  const m = Math.floor(s / 60);
-  return `${m}m ${Math.round(s % 60)}s`;
-}
-
 /** A kind as the pickers write it: "Long blade 2×6". */
 export function kindLabel(kind: PartKindDef): string {
   return `${kind.name} ${kind.w}×${kind.l}`;

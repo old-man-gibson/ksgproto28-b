@@ -3,11 +3,11 @@
   import Button from '../../ui/components/Button.svelte';
   import Tip from '../../ui/components/Tip.svelte';
   import { importSaveFile, send, viewOf } from '../../ui/game.svelte';
-  import { ticksToTime } from '../../ui/job';
   import { reveal } from '../../ui/reveal';
   import { importLine } from '../../ui/saveFile';
   import ArtIcon from '../../ui/icons/ArtIcon.svelte';
   import { targetNow } from '../../ui/tutorialScreen';
+  import { ticksToTime } from '../clock';
   import { exertionLines } from '../combat/styleText';
   import { describeMod, ITEMS } from '../items';
   import { STYLES } from '../styles';
