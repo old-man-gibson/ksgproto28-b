@@ -12,15 +12,16 @@ hold and is not part of this step.
 |---|---|---|---|
 | D1 | Iron Threshold layout as the base for every theme | Approve | Branch `ui-iron-r64` is rebased and becomes U0's base. Every later port builds inside it. The layout applies to all themes; Iron Threshold stays one theme. |
 | D2 | Strict port for the UI | Approve | The old UI is the specification for what the player can see and do: every readout, control and dialog. Placement and look may change to fit the shell. Game rules do not change. |
-| D3 | Phone: a basic check per port, the phone shell last | Hold | Phone is left out of the ports. U0 to U9 make no phone changes and take no 375 px screenshots. U10 is still on the list (marked Approve) and is confirmed with the user before it starts. |
+| D3 | Phone: a basic check per port, the phone shell last | Hold | Phone is left out of the ports. No port makes a phone change or takes a 375 px screenshot until the user takes up U10 (skipped for now; the user, 2026-12-02: desktop first). U11 is desktop only. U10 is still on the list (marked Approve) and is confirmed with the user before it starts. |
 | D4 | Port all 11 old themes | Reject | U9 ports gothic only, beside Iron Threshold. The other ten old themes are not ported. |
 | D5 | Keep the Bestiary's unrecorded counter | Reject | The counter is removed in U0. No readout counts what the player has not met. |
 | D6 | Cut the view cost in U0 | Approve | U0 measures `kernel.view()` and cuts it, in its own commit with a `docs/KERNEL.md` decision. |
 | D7 | Old proposal B1 (return report) in U3 | Hold | U3 ports the old offline summary. B1 is a later change after parity. |
 
-The rule in `CLAUDE.md` to check every panel at phone width is suspended for
-U0 to U9 by D3. `docs/REBUILD.md` section 3 ("Themes and the phone layout
-exist from the first panel") is likewise deferred to U10.
+The rule in `CLAUDE.md` to check every panel at phone width is suspended by
+D3 until the user takes up U10; U11 is desktop only. `docs/REBUILD.md`
+section 3 ("Themes and the phone layout exist from the first panel") likewise
+waits for U10.
 
 ## 2. Ports
 
