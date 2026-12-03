@@ -122,7 +122,8 @@ npm run boxes -- sample --dev --jobs 5
 
 The baseline's build is a build of a checkout without `src/assets/licensed/`
 (no font or image in its `dist`) and with the Facet core installed
-(`npm run facet:install`, `docs/SETUP.md`). Without the core the clone seeds
+(`npm run facet:install -- <source>`, `docs/SETUP.md`; `<source>` the Facet
+repository or the old KSG repository). Without the core the clone seeds
 draw no clone row (`src/systems/facet/index.ts`: no core, `clones: null`),
 and the 20 windows on those seeds do not compare with the baseline.
 
@@ -132,7 +133,7 @@ From a checkout with the art, build in a worktree without it:
 git worktree add ../ksgb-boxes HEAD
 cd ../ksgb-boxes
 npm ci
-npm run facet:install
+npm run facet:install -- <source>
 npx vite build --outDir .scratch-boxes/dist
 npx vite preview --outDir .scratch-boxes/dist --port 5605 --strictPort
 npm run boxes -- sample --build --base http://localhost:5605/ --jobs 5
@@ -291,6 +292,16 @@ the point: "row covered by nothing at 951,-775 in 1440 x 900", the row 775
 px above the view right after its scroll. Since then `pressSel` measures
 again before it gives up (`RETRY`); gothic's four attempt windows, the
 last rerun, pressed with it at the first try.
+
+U11b's run on the dev server: the branch at `84c2f32` (the one time format
+of U11b in), with the Facet core, gothic only, `--base
+http://localhost:5604/`: 202 moved boxes against U9i's 206 (5,108
+samples), every window acted, no `RETRY`, no `UNCLASSED` line, no page
+exception or console error. The differences are counts inside known
+classes: no `footer` move this time (4 at U9i), `map stop detail` 18
+against 19 (empty) and 14 against 12 (size), `map title` 13 against 15,
+`panel end` 38 against 36, `stations caption` 10 against 11. Ten headless
+browsers of another session ran on the machine for most of it.
 
 ## 7. Changing it
 
