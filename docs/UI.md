@@ -3364,3 +3364,184 @@ panel and evolution pick; Knockout dialog (shorter, same role).
 | 2026-12-02 | Map pick | `fix-map-pick` | The map card's dropped pick, found in U9h (section 2, U9h, "Found, not fixed"; on `ui-u9h`). On the royale field a row picked in the map's tower list was dropped at the next tick, so the Foot's forfeit (two presses) could not be reached while the game ran; paused, the pick held. The reset effect of `atlas/MapCard.svelte` read `view.spot.id`, and Svelte tracks the signal read, `view`: the world's view is a new object at every publish while the world moves (on the royale field 30 in 3 s, one a tick; walking, 11 in 11 ticks with the spot id unchanged; standing idle, 1 in 50). The old effect read `gs.spot` alone, a field of its state proxy. The effect reads `hereId`, a `$derived` of the id, now: the row picked holds until the player stands on another stop, as in the old build. The same fault in `atlas/StopDetail.svelte`: its refusal line was cleared by an effect that read `stop?.key`, and `stop` is a new object at every publish while the game runs (`ladderInput` reads `game.view`), so a refusal was dropped at the next tick; it reads `stopKey`, a `$derived` of the key, now. The card's other effects, checked: the journey end's reset (`endId`, a string; it keeps the row picked through a ride, the old rule), the close at a change of region, floor or fold (`shownRegion`, `shownArea`, `mapOpen`), Show in map (`mapRequest`), the click card's keys and follow (`selected`) and the tower list's scroll (`hereKey`) each run again on a value of their own. Three run again at every publish and change nothing then: the forfeit's disarm (`sectionView`; it disarms only with no attempt live or no tower list drawn, when no forfeit button is drawn), the pin check (`plan`; a pin still on the plan stays picked) and the trail (`chart.journey`; `nextTrail` keeps the trail of the same leg); the old card's pin check and trail ran the same way. Two `.svelte` files and a test changed; no `.ts` file under `src/`, no rule. Tests: `tests/mapPick.test.ts` (4; 3 fail on main): the two resets, the journey end's reset, and every `void` key of the card, the tower list and the stop detail is a `$derived` of the file's own, not a field read (no effect runs in node: source checks, as in `tests/reservedBoxes.test.ts`). Browser: Edge headless with its own profile, 1,440 x 900, gothic, the branch's dev server on 5612 with the art, U9h's seed `fest16royale`, the game running: the Foot's row pressed, the pick held for 3 s (400 frames, 30 new world views), the first ride press armed the forfeit and the arm held for 2 s, the second rode to the Foot and ended the attempt; with main's effect put back, the pick showed at 10 ms and was dropped at 91 ms, at the next tick. Not checked in a browser: a refusal on the stop detail (a ride button is offered only where the ride is taken, so none came); the build; the phone width (D3). `npm run verify` (`VITEST_MAX_FORKS=4`) at main `2f9e1ba` with this change. This worktree with `src/assets/licensed/` and the Facet core copied in from the main checkout (the main checkout itself is on `ui-u9h`): svelte-check 0 errors and 0 warnings in 1,055 files, unit 4,813 passed (182 files, 1 skipped, 4 skipped tests, 63 todo), budget 4, speed 6, John 14, the build. A worktree without `src/assets/licensed/` and without the Facet core, as CI: svelte-check clean in 1,055 files, unit 4,640 passed (180 files, 3 skipped, 109 skipped tests, 63 todo), budget-world 3, speed 6, John 14, the build; the whole chain passed (exit 0) on the tree before the last comment edits. Under load from other programs (34 % with no test running, a game and Godot most of it) the wall-clock budgets missed: budget 2 of 4 in each of three runs without the art (8 hours of ticks 2,443 to 2,557 ms, limit 2,420; a floor 1 table 7,908 to 8,325 ms, limit 7,700; on a quiet machine 2,000 and 5,971 ms, U7c's row), budget-world 2 of 3 in each of two runs with the art (Woods Edge 14,557 ms, then the Tunnels 14,412 ms, limit 14,300). The two projects load none of the changed files (203 and 189 files traced, no `.svelte` file, no Facet file), so main runs the same code there. Found, not fixed: the old `ui/lib/rideArm.svelte.ts` cleared an armed forfeit when the spot underfoot, a walk or ride, or the 600 px layout changed (`syncArm`, run by an effect root); `atlas/ladder.svelte.ts` hides the arm away from its spot (`armedKey`) but keeps it, so walking away and back (between floor 15's places in the preparation) shows "Confirm: forfeit the festival" again and one press forfeits (read in the code, not checked in a browser). |
 | 2026-12-03 | U9i | `ui-u9i` | The user's two picks of 2026-12-02 for U9h's three questions (the user's word, 2026-12-01: no jumps), compared line by line in section 2, U9i (2 lines). The band slot (`bce8c9e`): the Ascent panel lays out every band of the tower in one cell, each with every card it can list this run at U9h's kept heights, and draws one, the band of the floor underfoot or of the band hub here (at the tower's hub, the highest band listed in full); under the slot one line per band in the old order, highest first (a band listed in full a button, pressed while shown, the player's own marked as the location; the next band named; a blank line above it); a line's press shows its band until the next change of place or a press on the player's own band's line; no band folds in the panel (the map's tower section keeps its folds). The Workbenches (`ee2932e`): above the Ascent panel again, under the clone row, as the old drew them; at every ladder place the heading and copies of the bench lists of the three ladder places with benches (floor 15's Hall and Workshop, Kystel's Anvil) in one cell, not drawn, inert, without test ids, the place's own list drawn over them; a city place keeps no room. The Location panel's hold comment and the test file's head (`3eda88e`). Kept for the user to confirm: the slot's empty room under a shorter band (a page loaded at a band: 0 to 98.8 px in gothic, 0 to 102.4 in Iron Threshold; in a session held from a run's start up to 135.1 px in gothic and 169.6 in Iron Threshold), the lines (seven at 32 px; five blank at a fresh run's start), one band drawn at a time, the Workbenches' room at every ladder place without benches (140.9 px in gothic, 133.7 in Iron Threshold, 140.3 in dark, light and parchment). Tests: `tests/reservedBoxes.test.ts` 80 (68 at U9h); each new case shown to fail with its hold taken back (14 runs, 12 cases); four existing cases follow the new markup and order, none loosened. `tests/outcomeDigests.ts` unchanged; no change in `src/kernel/`; no `.ts` file under `src/` changed, so no view cost or speed run. `npm run verify` (`VITEST_MAX_FORKS=4`) at `3eda88e`: the main checkout, svelte-check 0 errors and 0 warnings in 1,055 files, unit 4,833 passed (182 files, 1 skipped, 4 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14 (the three outcome digests as recorded), the build; two earlier runs during the browser runs missed a wall-clock budget (a floor 1 table 8,206 ms against 7,700; the Tunnels 14,524 ms against 14,300 at 57 % load), and run in pairs with main at `fc7230a`, alternating at the same load, both projects passed on both trees (the floor 1 table 6,543 and 6,208 ms on main, 6,454 and 6,006 on the branch; the Tunnels 10,118 and 10,266 on main, 10,058 and 10,477 on the branch); a worktree without `src/assets/licensed/` and without the Facet core, as CI, svelte-check clean in 1,055 files, unit 4,660 passed (180 files, 3 skipped, 109 skipped tests, 63 todo; `tests/reservedBoxes.test.ts` 80 with the clone row's case skipped, which needs the Facet core), budget 4, budget-world 3, speed 6, John 14, the build. Browser (Edge headless, 1,440 x 900, five themes, the dev server and the build without the art at `ee2932e`): box sampling over 102 windows a theme (U9h's 90 and 12 for U9i: each band's top floor cleared, rides across two band boundaries each way, a line's press and its return, a line's press and a ride), 206 to 212 drawn boxes moved per theme on the dev server and 190 to 197 on the build, none of the Ascent panel or the Workbenches changing place; gone against U9h: the band that opened at an arrival (130 boxes a theme on the dev server), the Location panel's end at the walks at the ladder bench places, the panel's shrink at the royale's end (U9f's hold keeps it now); each class named in section 2; hit-tests 0 covered (U9i's round 80 controls and 400 points a theme, U9g's 195 and 970 on the dev server and 193 to 195 and 960 to 970 on the build, U9f's 128 to 130, U9e's 88), kept copies inert; focus by Tab through the band lines and the Workbenches, 18 controls a theme, every ring whole; drawn scrollbars, 0 problems. Found, not fixed, each a box that moves with the state: the map's stop detail's "you are here" mark after the stop's word (`atlas/StopDetail.svelte:60-61`, 9 to 13 px), the Activities row's buttons each their text's width (`world/LocationPanel.svelte:251`, the hunt 6 to 20 px at an arrival), the footer's save line past its 15ch (`src/ui/App.svelte:508-511`, the run time 1 to 2 px). Not checked: the phone width (D3); the old build in a browser (its behaviour is read from its code and tests); a second tower (the content has one). |
 | 2026-12-03 | U11 | `ui-u11` | Part one: the debug panel and the last boxes that move (the user's word, 2026-12-01: no jumps), compared line by line in section 2, U11 (4 lines for the boxes, 7 for the panel). The boxes U9i found moving (`4948174`): the map's stop detail's "you are here" mark at the head line's end; the Activities row standing in three cells of one width a line (the hunt first, the place's search second, the first cell kept where the search stands without a hunt; a longer label cut); the tower list's side text in a slot as wide as "8m 88s", "here" and "forfeit"; the footer's save line in a slot as wide as its widest line, tabular figures. D3 (`9b563d1`): the phone width check waits until the user takes up U10; U11 desktop only. The debug panel (`9d02b55`, `5bc5700`): dev builds only, its switch "🐞 Debug" in the footer before the Forge link; every tool of the old `panels/DebugPanel.svelte` in the old order and words, each a command (23 new, dev-only, each in the system that owns the state; 29 debug commands refuse first thing in a production build); the old Skills panel's technique overrides under an open technique; Teleport an arrival through the world (`world/arrived`: the Ascent panel's picked band dropped, the Location panel's hold as at an arrival, U9f); "Centromere swaps settle at once" until a reload (no new storage key); the Festival token's seed from `ctx.rng`; the panel fixed in the bottom right corner, its foot above the dev log's button. The drawn-scrollbar check's two findings (`1be58a3`): the Activities row the box's width less a thin scrollbar's room in every state (an empty box that always has a thin scrollbar, laid out and not drawn, while the box does not scroll; before, the cells narrowed 3.3 px each when the box began to scroll); the debug panel's scroll padding a pixel past the ring's reach (before, Tab scrolled a control into view with 1.3 to 4.1 px of its ring cut). Kept for the user to confirm: labels cut at a cell's width (gothic 4, Iron Threshold 6, dark, light and parchment 5 on the dev server), the hunt first and the search second, the first cell kept empty at 11 places, the row narrower by a thin scrollbar where the browser draws scrollbars (3.3 px a cell); the mark apart from the stop's word; the tower rows' side slot (names cut sooner: gothic 3, Iron Threshold 4, dark, light and parchment 5 more at floor 17, every fold open); the save line's slot; the switch in the footer, the panel over the dev log's top while both are open, the swaps setting until a reload. Tests: `tests/reservedBoxes.test.ts` 85 (80 at U9i), `tests/storageRefused.test.ts` 9 (8), `tests/debugTools.test.ts` 44 (new), `tests/debugPanel.test.ts` 7 (new); `tests/themes.test.ts` lists the gutter box as a box that scrolls and takes no focus (a pseudo-element, not drawn), so it draws no ring; each new hold taken back fails its case (10 runs, 8 cases, at `1be58a3`). No change in `src/kernel/`, no migration, no storage key; `tests/outcomeDigests.ts` unchanged. The build (`vite build` of a worktree at `5bc5700` and at `1be58a3`, its `dist` read): none of the panel's words or test ids, none of the Skills row's; each debug command's handler built as its refusal alone (56 sites, 26 reasons). `npm run verify` (`VITEST_MAX_FORKS=4`) at `1be58a3`: the main checkout, svelte-check 0 errors and 0 warnings in 1,058 files, unit 4,890 passed (184 files, 1 skipped, 4 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14 (the three outcome digests as recorded), the build (its first run failed one case, `tests/themes.test.ts` reading the gutter box as a box that scrolls without a ring; listed, run again); a worktree without `src/assets/licensed/` and without the Facet core, as CI, svelte-check clean in 1,058 files, unit 4,717 passed (182 files, 3 skipped, 109 skipped tests, 63 todo), budget 4, budget-world 3, speed 6, John 14, the build; earlier, the same passed at `9d02b55` as CI and on `5bc5700`'s tree in the main checkout (unit 4,889). Earlier runs during the browser runs, at 59 to 100 % load, missed wall-clock limits (at item 1 three unit cases and the budget and budget-world projects, at item 3 one budget-world case); run in pairs with main at `2823365` at the same load, main missed them too (the budget project in both pairs on both trees; budget-world in four runs of four on main, three of four on the branch); the later projects passed one at a time. View cost, `scripts/view-cost.ts` on John's saves written from main's worktree (`2823365`), both trees as worktrees on drive C: (the branch at `1be58a3`), alternating, machine load 24 to 85 % at the start of each run (the user's applications open), microseconds per view, medians (main; branch): five pairs, floor 1 296; 306 (above main's 289 to 301), floor 6 1,894; 1,916, floor 7 646; 650, floor 16 1,112; 1,086, floor 17 1,942; 1,938; five more pairs, floor 1 318; 324, floor 6 2,074; 1,831, floor 7 676; 656, floor 16 1,222; 1,160, floor 17 2,003; 2,009; over the ten, floor 1 301; 309, floor 6 1,953; 1,885, floor 7 652; 651, floor 16 1,135; 1,123, floor 17 1,962; 1,939, every branch median inside main's spread. Views built per view equal on every floor (13.0, 18.8, 12.9, 16.8, 18.3); `--check` on the branch, twice: no stale view. The branch changes no view: its system code is the debug commands' handlers and the items system's minting and rune grant moved into helpers the debug grants share (`mintItem`, `addRunes`). Speed, the `speed` project in six alternating pairs on the same trees, load 33 to 69 % (a figure is a time ratio, lower is faster; main; branch): floor 1 31.77, 30.05, 32.23, 32.44, 30.93, 32.16; 27.83, 31.84, 31.21, 33.87, 31.15, 34.16, floor 6 63.00, 62.33, 64.30, 77.89, 57.78, 63.78; 69.64, 58.72, 66.39, 61.91, 71.03, 60.91, town 10.38, 10.07, 10.31, 9.04, 9.69, 10.61; 10.05, 9.91, 9.95, 9.35, 9.71, 10.61, floor 7 40.39, 39.96, 42.70, 46.17, 33.62, 41.00; 41.93, 44.50, 48.73, 42.74, 42.44, 41.13; every run passed; after the first three pairs the branch medians of floors 6 and 7 read above main's spread (66.39 and 44.50), so three more ran; over the six, medians floor 1 31.96; 31.53, floor 6 63.39; 64.15, town 10.19; 9.93, floor 7 40.70; 42.59, every branch median inside main's spread. Browser (Edge headless, its own profile, 1,440 x 900, five themes, the dev server on 5602 and the build without the art on 5603): box sampling at `5bc5700` over U9i's 102 windows a theme and U11's (the dev server 12, the build 3), 161 to 176 drawn boxes moved per theme on the dev server (U9i: 206 to 212) and 162 to 166 on the build (U9i: 189 to 197), none changing place; gone against U9i: the stop detail's mark, the Activities buttons at two arrivals, the footer's run time, floor 7's row's side text; the debug panel opened and shut over the seven panels, no box of the game moved; three build windows that missed their row's press run again alone. At `1be58a3`: U9e's four walks and U11's windows again, both builds, none changing place (the dev server 16 windows a theme, 8 to 10 boxes moved; the build 7, 5 moved), the sampling's Edge hiding its scrollbars, so the gutter box is 0 px there. Hit-tests at `5bc5700`, 0 covered: U11's round 124 controls and 620 points a theme on the dev server (the switch, the panel's 71, the dev log's button, the Skills row's 6), 43 and 215 on the build; U9i's rounds again (U9e's 88, U9f's 127 to 130, U9g's 195, U9i's 80 controls), kept copies inert; at `1be58a3` U9e's and U11's rounds again, 0 covered. Drawn scrollbars (Edge drawing them): U9g's check over every box that scrolls, 0 problems on both builds; at `5bc5700` it found the Activities cells narrowing 3.3 px each when the box began to scroll, held at `1be58a3` (one width in both states on both builds); the debug panel scrolled to its end, its box unchanged, 68 controls by Tab a theme, every ring whole after the scroll padding; Tab through the band lines and the Workbenches, 18 controls a theme on both builds, every ring whole. Found, not fixed: `CLAUDE.md:63-65` still says ports U0 to U9 skip the phone width check. Not checked: the phone width (D3); the old build in a browser (its behaviour is read from its code); a debug command sent in a running build (no switch or panel there; the refusal read from the source and the built bundle). |
+
+## 7. Still boxes
+
+The rules that keep a box still when the game's state changes, from the
+hand-over notes of U9b to U9i, as the code holds them after U9i. Paths
+under `src/systems/` are given from there. A box that grows still moves
+what follows it; what a port let move is named in its section 2 entry.
+`tests/reservedBoxes.test.ts` holds most rules (one `describe` a rule,
+named with its port). `npm run boxes` samples a change in a browser
+(`docs/BOXES.md`).
+
+### 7.1 Hidden sizers
+
+- A figure beside other things is a `Figure`
+  (`src/ui/components/Figure.svelte`) with constant `widest` texts, laid
+  out in the figure's grid cell and not drawn: the slot is as wide as the
+  widest. `align="start"` for a count read after a name (the buff line);
+  the default is `end`. The `data-testid` goes on the Figure (`testid`),
+  so a test reads the figure, not the sizers.
+- A slot whose text comes from content gets every text it can show as a
+  sizer, from content. The widest in pixels is not the longest in
+  characters: "⚔️ Fight Through the Tunnels" is wider than "⚔️ Lie in Wait
+  for the Convoy" in every theme. `combat/CombatPanel.svelte`
+  `HUNT_WIDEST` and `RUNNING`; `stations/StationsRow.svelte` `STAY_WIDEST`
+  ("Stay here", "Stop at" each place, "Unknown place").
+- A count that changes with the tick gets a constant sizer that covers
+  every count it can show, and a test holds the format's widest shape to
+  it: `combat/ActiveSkills.svelte` `CLOCK_WIDEST` ("⟳ 8m 88s"; a test
+  holds every cooldown in content under 10 min) and `BUFF_WIDEST`
+  ("(88888888m 88s)", every count to 99,999,999 minutes);
+  `src/ui/RateChip.svelte` `RATE_WIDEST`; `stations/StationsRow.svelte`
+  `TIME_WIDEST` (a new mark after the time joins `TIME_MARKS`; a test
+  holds every route in content under ten minutes). A card's own full
+  cooldown is no upper bound: a mastery rung lowers it mid-countdown, and
+  a psionic bias can lengthen a cast's cooldown over the bare reading.
+- `fmt()` (`items/format.ts`) writes six characters at a rounding edge
+  ("10.00K" for 9,996 to 9,999, "100.0K" for 99,950 to 99,999): a
+  `min-width: 5ch` slot does not hold it.
+- Sizer constants live in the component's `<script module>`, exported for
+  the tests (`combat/ActiveSkills.svelte` `TECHNIQUE_WHEN`, `CLOCK_WHEN`,
+  `ACTION_WHEN`, `NOT_READY`). In a `.ts` file under `src/systems/` they
+  would be in the system's runtime import graph.
+
+### 7.2 Kept room
+
+- A Location panel section the old drew only while standing keeps its
+  room while walking: laid out, `visibility: hidden` and `inert` (class
+  `away`). Where the player last stood comes from
+  `atlas/standing.svelte.ts`: `noteStanding(viewOf)` while standing,
+  `lastStanding()` while walking. The record runs from the page's start
+  (started by the Location panel's `<script module>` with the page's
+  `viewOf`); on a page loaded during a walk it holds the leg's start
+  (`standingAt`). Users: `world/LocationPanel.svelte` `keptBenches` and
+  `keptLadder`, `atlas/AscentPanel.svelte` `input`. A system's `.ts` file
+  may not import the UI (`tests/structure.test.ts`). The other way: the
+  section goes at the panel's end, with nothing drawn after it.
+- What comes and goes with the place stands after the section's fixed
+  card, in boxes of its own, with nothing drawn after them: the Sea's sign
+  row and convoy card (`sea/SeaReadout.svelte`), the Festival's
+  preparation or field card (`festival/FestivalReadout.svelte`).
+- Buttons that differ per place go in a box of one row that scrolls
+  inside, its gutter kept, its status one line
+  (`facet/CloneActivities.svelte`). The Activities box
+  (`world/LocationPanel.svelte`) is two button rows of `--act-h`; the row
+  fills it, and `.over` (a ResizeObserver: the box's scrollHeight over its
+  clientHeight) turns on `overflow-y: auto` only when the row is taller,
+  so floor 0's pointer ring is not clipped where the row fits. A control
+  in the row has the box's 4 px padding (`--ring-reach`) for its ring.
+- A box that scrolls keeps `scrollbar-gutter: stable`. The sampler runs
+  with hidden scrollbars and cannot see a gutter that comes.
+- The Stations row (`stations/StationsRow.svelte`) is two lines of fixed
+  height (`.head`, `.body`); a station's slot is half the line; "Back" is
+  a `.tag` in the newest station's button.
+- The map card's title stands in a slot of 22rem (`atlas/MapCard.svelte`).
+
+### 7.3 Slots
+
+- A list whose items come and go draws through `src/ui/slots.ts`:
+  `IdSlots` (items with an id) or `TimedSlots` (the fight's buffs: no id,
+  pushed at the end, dropped in place, all one tick lower each tick). An
+  item keeps its slot while it lasts; an ended item's slot stays empty
+  until a new item takes it; the slots reset when the list empties. Draw
+  a slot's `key`, and an empty `li` or `span` of the same size for
+  `item: null`. Each slot has one size (rows of one height, chips of one
+  width), or a slot that fills or empties moves the ones after it. Users:
+  `combat/BattleStage.svelte`, `combat/ActiveSkills.svelte`,
+  `stations/StationsRow.svelte`, `statuses/StatusList.svelte`,
+  `src/ui/Vitals.svelte`; `tests/slots.test.ts`.
+- The battle stage (`combat/BattleStage.svelte`): a foe's actor is scaled
+  by its slot only (`--s`), the picture (`.pic`: aura, sprite, ring,
+  shadow) by the size class (`--size`); `.enemy .body` keeps 1.3 x 104 px,
+  the largest size class in content (a test holds it). The aura and the
+  ring are always in the picture's markup (`.on` draws them), so a
+  monster with an aura shifts no child index.
+
+### 7.4 Kept copies, laid out and not drawn
+
+- A section whose lines change with the state lays out every variant in
+  one grid cell (`grid-area: 1 / 1`) and draws the current one
+  (`.off { visibility: hidden; }`, `inert` on a variant with controls):
+  `festival/FestivalReadout.svelte` `.phases`, `sea/SeaReadout.svelte`
+  `.descs`. The cell is as tall as the tallest variant at every width.
+- An Ascent card lays out every term list it can show later in the run in
+  its `.terms` cell: `termSets` in `atlas/AscentPanel.svelte`, built by
+  `floorSets` and `hubSets` from `rungTerms` and `hubTerms` with changed
+  inputs. A new source of a card's terms (a new refusal, a new status, a
+  new festival line) adds its list there, or the card grows when it
+  comes. `tests/reservedBoxes.test.ts` walks the festival's refusals over
+  every phase and place of floors 15 and 16.
+- The line past the top rung keeps its room from the panel's first draw
+  (`endRoom`, class `off`, `aria-hidden`). The forfeit note stands at the
+  Ascent panel's end; when the attempt ends, its room stays in the tower
+  it was drawn in while the panel is open (`noteTower`).
+- A text test that looks for a line, a band's name or a bench's label
+  skips the kept copies (`aria-hidden`, class `off`, no test ids), as
+  `tests/desertPanels.test.ts` does.
+
+### 7.5 The Location panel's hold
+
+- A section that comes or goes with the place stands under the Ascent
+  panel, at the panel's end (the Sea, Festival and Sky readouts). The
+  Workbenches stand above the Ascent panel (U9i).
+- Before a change of place reaches the page, the panel takes its height
+  as its least height (`min-height`, in `$effect.pre` on `holdKey`), and
+  `giveBack` returns the room once that cannot pull the frame's scroll
+  back: at once when the frame does not reach the panel's end, else when
+  the player scrolls up from it (`world/LocationPanel.svelte` `panelEl`,
+  `holdKey`, `giveBack`). `holdKey` is the Activities' place with walking
+  or standing, the festival attempt's phase and the harbor side (the last
+  two: a section goes with no change of place, U9g). A new change that
+  removes a section with no change of place joins `holdKey`.
+- The hold can keep a large empty room at the panel's end in a scrolled
+  frame until the player scrolls up (1,285 px at the royale's end in the
+  sampler's scroll since U9i). Read `panelHeld` in the `sections` probe
+  and `held` in the `parts` probe (`docs/BOXES.md`) before taking a panel
+  size change for a fault.
+- A debug jump or a seeded state is a change of place for the hold and
+  for the Ascent panel (`placeKey` resets `picked`, 7.6).
+
+### 7.6 The Ascent panel's holds and the band slot
+
+- While the panel is open, each card and each band of the slot takes its
+  height as its least height before a change of the ladder reaches the
+  page (`holdAt` in `$effect.pre` on `kept`), a change of floor included;
+  the panel's own box only while a section after it is laid out
+  (`laidOutAfter`). The panel opened again starts from the ladder's own
+  heights (`atlas/AscentPanel.svelte`).
+- The band slot (`data-testid="ascent-slot"`): `rooms` lays out every
+  band of the tower in one grid cell, each with every card it can list
+  this run (each floor of the band with a rung, and the band's hub),
+  listed or not; one band is drawn, the others `off` and `aria-hidden`.
+  The slot is as tall as the tallest band. A new band, a new tower or a
+  new card source must be in its band's `rooms` entry, or the slot grows
+  when it comes. A jump or a seeded state that clears floors changes which
+  bands are listed in full (a blank line gets the next band's name, a
+  named line becomes a button); the slot keeps its height.
+- A band picked on a line stays in the slot until the next change of
+  place or of walking (`placeKey`) or a press on the player's own band's
+  line (`picked`).
+
+### 7.7 The bench room
+
+- At a ladder place the Workbenches' room is the tallest bench list of
+  the ladder places with benches, laid out in one grid cell
+  (`.bench-room`) and not drawn where none stand (`off`), so the Ascent
+  panel under it stands at one height at every ladder place
+  (`world/LocationPanel.svelte` `LADDER_BENCH_SPOTS`, `ladderRooms`).
+  `LADDER_BENCH_SPOTS` reads the content (places with benches that
+  `towerAt` places on a tower): a new ladder place with benches joins the
+  room, and a list taller than one row raises the room at every ladder
+  place. A city place keeps no room.
+
+### 7.8 For U10 (phone width)
+
+- The Ascent slot holds the tallest band at every width, and each card's
+  terms cell the longest list: check the slot, the card heights and the
+  lines at phone width (more terms wrap; a line's name, sub line and count
+  on one line; names and sub lines cut at one line).
+- The bench room: more rows of its 14rem columns at a narrow width.
+- The battle stage at 250 px: check the back rank's bars against the top
+  line (since U9d the actor is 31.2 px times its slot's scale taller).
