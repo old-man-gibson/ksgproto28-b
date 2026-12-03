@@ -16,7 +16,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { listFiles, readText } from './helpers';
-import { contrast as contrastOf, deltaE00, mix, remapInk } from './themeColor';
+import { contrast as contrastOf, deltaE00, mix, remapInk, simulate, type Deficiency } from './themeColor';
 import { DEFAULT_THEME, THEMES, themeFor, themeLabel } from '../src/ui/theme.svelte';
 import { ink, inkCss } from '../src/ui/ink';
 import { QUALITY_TIER_LIST } from '../src/systems/materials';
@@ -354,6 +354,140 @@ describe('theme gothic: the old values', () => {
       const expected = remapInk(fill, 0.42, 1);
       expect(deltaE00(value('gothic', `--pool-${p}-ink`), expected), `--pool-${p}-ink`).toBeLessThan(1);
     }
+  });
+});
+
+// ---- colour vision between the bars (UI port U11b; the old tests/themes.test.ts, old docs/THEMES.md section 7) ----
+
+/**
+ * The bars the Vitals box draws together (`src/ui/Vitals.svelte`) and the
+ * token each fill reads there: the pools through `FILL`, the XP row and the
+ * action bar through their inline backgrounds.
+ */
+const SIDE_BY_SIDE: [string, string][] = [
+  ['HP', '--pool-hp'],
+  ['stamina', '--pool-stamina'],
+  ['mana', '--pool-mana'],
+  ['spirit', '--pool-spirit'],
+  ['focus', '--pool-focus'],
+  ['action', '--color-accent'],
+  ['XP', '--pool-xp'],
+];
+
+interface VisionException {
+  a: string;
+  b: string;
+  kind: Deficiency;
+  /** ΔE00 between the two simulated fills; the test holds it within 0.15. */
+  measured: number;
+  reason: string;
+}
+
+const LABELLED = 'Each row of the Vitals box carries its name, and a pool its icon.';
+const OLD_GOTHIC = `The old gothic pool fills, under 8 in the old check too (old tests/themes.test.ts). ${LABELLED}`;
+const IRON = `The Iron Threshold pool fills, Resurrect 64 swatches (docs/IRON.md). ${LABELLED}`;
+const DARK = `The dark theme's pool fills (tokens.css :root): HP the danger colour, focus the old base theme's #e07b39; the old base theme's HP and focus stood 7.99 apart for this viewer. ${LABELLED}`;
+const LIGHT = `The light theme's pool fills: HP, stamina and spirit its danger, ok and warn colours (tokens.css :root), focus #d16e29 (UI port U9). ${LABELLED}`;
+const PARCHMENT = `The parchment theme's pool fills: HP, stamina, mana and spirit its danger, ok, accent and warn colours (tokens.css :root), focus #c46118 (UI port U9). ${LABELLED}`;
+/**
+ * The action bar in the colour of another bar. The old build drew it in its
+ * own `--action`; the rebuild reads `--color-accent` (`src/ui/Vitals.svelte`).
+ * Found in UI port U11b; the colour is the user's pick.
+ */
+const sameAs = (bar: string, why: string) =>
+  `The action bar reads --color-accent, and ${why}: the ${bar} fill, one colour for every viewer. The old build drew the action bar in its own --action. Found in UI port U11b; the colour waits on the user. ${LABELLED}`;
+const ACCENT_IS_MANA = sameAs('mana', "this theme's --pool-mana is var(--color-accent) (tokens.css :root)");
+const ACCENT_IS_XP = sameAs('XP', "this theme's --pool-xp is its accent, #fbb954");
+const asBar = (bar: string) => `The action bar is the ${bar} fill in this theme (the ${bar} and action pair, 0): this pair's distance is the ${bar} pair's. ${LABELLED}`;
+
+/** The pairs under 8 ΔE00, per theme. The old base theme is not ported (D4); its pairs are in docs/UI.md section 2, U11. */
+const VISION_EXCEPTIONS: Record<string, VisionException[]> = {
+  gothic: [
+    { a: 'mana', b: 'spirit', kind: 'protan', measured: 4.02, reason: OLD_GOTHIC },
+    { a: 'mana', b: 'spirit', kind: 'deutan', measured: 1.8, reason: OLD_GOTHIC },
+    { a: 'stamina', b: 'focus', kind: 'deutan', measured: 5.64, reason: OLD_GOTHIC },
+    {
+      a: 'stamina',
+      b: 'action',
+      kind: 'protan',
+      measured: 4.34,
+      reason: `The action bar reads the gothic accent #c9a45c; the old gothic --action #d2b042 stood 9.01 from stamina for this viewer. Found in UI port U11b; the colour waits on the user. ${LABELLED}`,
+    },
+  ],
+  iron: [
+    { a: 'mana', b: 'spirit', kind: 'protan', measured: 3.83, reason: IRON },
+    { a: 'mana', b: 'spirit', kind: 'deutan', measured: 2.39, reason: IRON },
+    { a: 'focus', b: 'XP', kind: 'deutan', measured: 6.51, reason: IRON },
+    { a: 'action', b: 'XP', kind: 'protan', measured: 0, reason: ACCENT_IS_XP },
+    { a: 'action', b: 'XP', kind: 'deutan', measured: 0, reason: ACCENT_IS_XP },
+    { a: 'focus', b: 'action', kind: 'deutan', measured: 6.51, reason: asBar('XP') },
+  ],
+  dark: [
+    { a: 'HP', b: 'focus', kind: 'deutan', measured: 5.55, reason: DARK },
+    { a: 'mana', b: 'action', kind: 'protan', measured: 0, reason: ACCENT_IS_MANA },
+    { a: 'mana', b: 'action', kind: 'deutan', measured: 0, reason: ACCENT_IS_MANA },
+  ],
+  light: [
+    { a: 'stamina', b: 'spirit', kind: 'protan', measured: 7.56, reason: LIGHT },
+    { a: 'stamina', b: 'focus', kind: 'protan', measured: 7.1, reason: LIGHT },
+    { a: 'HP', b: 'spirit', kind: 'deutan', measured: 2.48, reason: LIGHT },    { a: 'mana', b: 'action', kind: 'protan', measured: 0, reason: ACCENT_IS_MANA },
+    { a: 'mana', b: 'action', kind: 'deutan', measured: 0, reason: ACCENT_IS_MANA },
+  ],
+  parchment: [
+    { a: 'HP', b: 'mana', kind: 'protan', measured: 7.08, reason: PARCHMENT },
+    { a: 'stamina', b: 'mana', kind: 'protan', measured: 6.54, reason: PARCHMENT },
+    { a: 'stamina', b: 'spirit', kind: 'protan', measured: 5.38, reason: PARCHMENT },
+    { a: 'stamina', b: 'focus', kind: 'protan', measured: 7.61, reason: PARCHMENT },
+    { a: 'mana', b: 'spirit', kind: 'protan', measured: 3.4, reason: PARCHMENT },
+    { a: 'spirit', b: 'focus', kind: 'protan', measured: 7.93, reason: PARCHMENT },
+    { a: 'HP', b: 'stamina', kind: 'deutan', measured: 5.64, reason: PARCHMENT },
+    { a: 'HP', b: 'mana', kind: 'deutan', measured: 1.69, reason: PARCHMENT },
+    { a: 'HP', b: 'spirit', kind: 'deutan', measured: 4.28, reason: PARCHMENT },
+    { a: 'stamina', b: 'mana', kind: 'deutan', measured: 6.54, reason: PARCHMENT },
+    { a: 'stamina', b: 'XP', kind: 'deutan', measured: 4.75, reason: PARCHMENT },
+    { a: 'mana', b: 'spirit', kind: 'deutan', measured: 2.62, reason: PARCHMENT },
+    { a: 'mana', b: 'action', kind: 'protan', measured: 0, reason: ACCENT_IS_MANA },
+    { a: 'mana', b: 'action', kind: 'deutan', measured: 0, reason: ACCENT_IS_MANA },
+    { a: 'HP', b: 'action', kind: 'protan', measured: 7.08, reason: asBar('mana') },
+    { a: 'stamina', b: 'action', kind: 'protan', measured: 6.54, reason: asBar('mana') },
+    { a: 'spirit', b: 'action', kind: 'protan', measured: 3.4, reason: asBar('mana') },
+    { a: 'HP', b: 'action', kind: 'deutan', measured: 1.69, reason: asBar('mana') },
+    { a: 'stamina', b: 'action', kind: 'deutan', measured: 6.54, reason: asBar('mana') },
+    { a: 'spirit', b: 'action', kind: 'deutan', measured: 2.62, reason: asBar('mana') },
+  ],
+};
+
+describe('the bars drawn together: the tokens the Vitals box reads (UI port U11b)', () => {
+  it('the pools through FILL, the XP row and the action bar inline', () => {
+    const source = readText('src/ui/Vitals.svelte');
+    for (const [bar, token] of SIDE_BY_SIDE.slice(0, 5)) expect(source, bar).toContain(`${bar === 'HP' ? 'hp' : bar}: 'var(${token})',`);
+    expect(source).toContain(`style:width="{share(level.levelXp, level.xpToNext)}%" style:background={'var(--pool-xp)'}`);
+    expect(source).toContain(`style:width="{fight.inFight ? Math.min(100, fight.playerBar * 100) : 0}%" style:background={'var(--color-accent)'}`);
+  });
+});
+
+describe.each(THEMES)('theme %s: the bars drawn together, for protan and deutan viewers (UI port U11b)', (theme) => {
+  it('each pair at least 8 ΔE00 apart (Machado 2009, severity 1), or listed with its value and the reason', () => {
+    const exceptions = VISION_EXCEPTIONS[theme] ?? [];
+    const unexplained: string[] = [];
+    const seen = new Set<VisionException>();
+    for (const kind of ['protan', 'deutan'] as Deficiency[]) {
+      for (let i = 0; i < SIDE_BY_SIDE.length; i++) {
+        for (let j = i + 1; j < SIDE_BY_SIDE.length; j++) {
+          const [[a, ta], [b, tb]] = [SIDE_BY_SIDE[i], SIDE_BY_SIDE[j]];
+          const d = deltaE00(simulate(value(theme, ta), kind), simulate(value(theme, tb), kind));
+          if (d >= 8) continue;
+          const hit = exceptions.find((e) => e.kind === kind && ((e.a === a && e.b === b) || (e.a === b && e.b === a)));
+          if (!hit) unexplained.push(`${a} / ${b} (${kind}): ${d.toFixed(2)}`);
+          else {
+            seen.add(hit);
+            if (Math.abs(hit.measured - d) > 0.15) unexplained.push(`${a} / ${b} (${kind}): measured ${d.toFixed(2)}, the list says ${hit.measured}`);
+          }
+        }
+      }
+    }
+    const stale = exceptions.filter((e) => !seen.has(e)).map((e) => `${e.a} / ${e.b} (${e.kind}) no longer under 8`);
+    expect([...unexplained, ...stale]).toEqual([]);
   });
 });
 
