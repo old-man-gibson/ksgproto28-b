@@ -524,11 +524,13 @@
 </div>
 
 <style>
-  /* Over the page in the bottom right corner, over the dev log's button: opening it moves no box of the game. */
+  /* Over the page in the bottom right corner, opening it moves no box of the game. Its bottom sits above the dev log's
+     button (a tap high) and so above the footer's line: the footer's switch and the dev log's button stay in reach
+     while it is open. */
   .debug {
     position: fixed;
     right: var(--space-3);
-    bottom: var(--space-3);
+    bottom: calc(var(--space-3) + var(--tap) + var(--space-2));
     z-index: 11;
     box-sizing: border-box;
     width: min(22rem, calc(100vw - 2 * var(--space-3)));

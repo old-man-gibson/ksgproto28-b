@@ -112,6 +112,15 @@ describe('the panel', () => {
     expect(rule).toContain('scrollbar-gutter: stable;');
   });
 
+  it("sits above the dev log's button, a tap high, so the footer's switch stays in reach while it is open", () => {
+    const css = readFileSync('src/ui/DebugPanel.svelte', 'utf8');
+    const rule = css.slice(css.indexOf('.debug {'), css.indexOf('}', css.indexOf('.debug {')));
+    expect(rule).toContain('bottom: calc(var(--space-3) + var(--tap) + var(--space-2));');
+    const devLog = readFileSync('src/ui/DevLog.svelte', 'utf8');
+    expect(devLog).toMatch(/\.dev-log \{[^}]*bottom: var\(--space-3\);/);
+    expect(readFileSync('src/ui/components/Button.svelte', 'utf8')).toContain('min-height: var(--tap);');
+  });
+
   it('writes no state: every tool sends a command', () => {
     const source = readFileSync('src/ui/DebugPanel.svelte', 'utf8');
     expect(source).not.toMatch(/\bgame\.view\b|\.state\.\w+\s*=[^=]|localStorage|sessionStorage/);
