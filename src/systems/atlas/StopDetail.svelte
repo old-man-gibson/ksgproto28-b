@@ -120,7 +120,10 @@
     white-space: nowrap;
   }
 
+  /* At the head's end, where the ride button stands for any other stop (a stop underfoot has no ride): the stop's word
+     before it changes width with the stop's mark, and the mark keeps its place (UI port U11). */
   .here {
+    margin-left: auto;
     color: var(--map-here);
   }
 

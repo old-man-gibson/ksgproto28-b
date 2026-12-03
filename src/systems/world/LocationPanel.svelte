@@ -50,6 +50,22 @@
   const endKnown = $derived(!!end && !!view.chart.spots[end]?.known);
   const endActivities = $derived(end && endKnown ? spotActivities(getSpot(end)) : []);
 
+  /**
+   * The Activities row standing (UI port U11): cells of one width, so no
+   * button's place depends on the labels before it. The two activities many
+   * places list, the hunt and the search of the place (`explore`), come first
+   * in their own cells, so an arrival that finds one at both places leaves it
+   * where it stood: the hunt in the first cell, the search in the second.
+   * Where a place lists the search and no hunt, the first cell is kept empty.
+   * The rest follow in the content's order.
+   */
+  const rowActs = $derived.by(() => {
+    const hunt = view.activities.filter((a) => a.id === 'hunt');
+    const search = view.activities.filter((a) => a.id === 'explore');
+    const rest = view.activities.filter((a) => a.id !== 'hunt' && a.id !== 'explore');
+    return { keepFirst: hunt.length === 0 && search.length > 0, list: [...hunt, ...search, ...rest] };
+  });
+
   function run(result: { ok: boolean; reason?: string }) {
     lastReason = result.ok ? null : (result.reason ?? 'refused');
   }
@@ -244,8 +260,9 @@
     <p class="desc">{view.spot.desc}</p>
     <!-- Two rows of buttons standing and walking, at every place: more scroll inside (UI port U9e). -->
     <div class="acts-box" class:over={actsOver} data-testid="location-activities-box" bind:this={actsBox}>
-      <div class="acts" data-testid="location-activities" bind:this={actsRow}>
-        {#each view.activities as a (a.id)}
+      <div class="acts" class:cells={rowActs.list.length > 0} data-testid="location-activities" bind:this={actsRow}>
+        {#if rowActs.keepFirst}<span class="act-kept" aria-hidden="true"></span>{/if}
+        {#each rowActs.list as a (a.id)}
           {@const pointed = tutorialTarget === `activity:${a.id}`}
           <!-- The wrapper is the button's size: the tutorial's outline and ring are drawn around it, never inside the row. -->
           <span class="act" class:tutorial-target={pointed} class:glow={pointed} data-testid="activity-{a.id}">
@@ -256,7 +273,7 @@
               title={a.blocked ?? a.kind}
               onclick={() => run(send(selectActivity({ activity: view.activity?.id === a.id ? null : a.id })))}
             >
-              {a.icon} {a.name}{#if a.detail}<span class="detail">{a.detail}</span>{/if}
+              <span class="act-label">{a.icon} {a.name}</span>{#if a.detail}<span class="detail">{a.detail}</span>{/if}
             </Button>
           </span>
         {/each}
@@ -463,6 +480,19 @@
     margin-inline-end: calc(-1 * var(--space-2));
   }
 
+  /* Standing at a place with activities: three cells of one width a line (UI port U11). A button fills its cell and
+     cuts a longer label with an ellipsis; a button's place depends on its index only. The strut is not needed: the
+     first line holds buttons. */
+  .acts-box > .acts.cells {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-content: start;
+  }
+
+  .acts-box > .acts.cells::before {
+    content: none;
+  }
+
   .acts-box.over {
     overflow-y: auto;
     /* Room for a focused button's ring when it is scrolled into view, and a pixel more: the scroll stops at a whole
@@ -504,6 +534,21 @@
     border-radius: var(--radius);
   }
 
+  /* In a cell the button takes the cell's width (a track with no least width: the button may be narrower than its
+     label, which is cut). */
+  .cells > .act {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .act-label {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   /* Floor 0's pointer (old `.tutorial-glow`): a steady accent outline and a
      ring that widens off it, visible in every frame. Outline and shadow take
      no room, so the row does not move. */
@@ -525,8 +570,11 @@
   /* Four lines, whatever the text: a longer description scrolls inside. */
   .detail {
     display: block;
+    overflow: hidden;
     color: var(--color-text-dim);
     font-size: var(--text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* One column width for every bench, so a longer name or a level gaining a digit moves no other button. */

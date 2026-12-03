@@ -11,6 +11,7 @@
   import Button from './components/Button.svelte';
   import CombatStats from './CombatStats.svelte';
   import DevLog from './DevLog.svelte';
+  import Figure from './components/Figure.svelte';
   import { MODE } from './env';
   import { msToTime } from './format';
   import { closeOffline, game, persists, setAsideBrokenSave, stepTicks, stepToLine, togglePause, viewOf } from './game.svelte';
@@ -37,6 +38,21 @@
   import Worn from './Worn.svelte';
 
   const DEV = import.meta.env.DEV;
+
+  /** The save line's clock: the time of day in the page's locale. */
+  const clock = (at: number) => new Date(at).toLocaleTimeString();
+
+  /**
+   * The footer's save line at its widest (UI port U11): the lines with no
+   * time, and the word with a two-digit hour in the morning and in the
+   * evening. The line stands in a slot as wide as the widest, in tabular
+   * figures, so a save at another time moves nothing after it.
+   */
+  const SAVE_WIDEST: readonly string[] = [
+    'Not saving',
+    'Not saved yet',
+    ...[10, 22].map((hour) => footerSaveLine({ loadError: null, savedAt: new Date(2000, 0, 1, hour, 58, 58).getTime() }, persists, clock)),
+  ];
 
   /** Ticks since the new game, as h:mm:ss. The old header showed it as "Game time". */
   function gameTime(tick: number): string {
@@ -275,9 +291,7 @@
 
   <footer class:dev={DEV}>
     <span>Mode: {MODE}</span>
-    <span class="saved" class:memory={!persists} data-testid="footer-saved">
-      {footerSaveLine(game, persists, (at) => new Date(at).toLocaleTimeString())}
-    </span>
+    <span class="saved"><Figure text={footerSaveLine(game, persists, clock)} widest={SAVE_WIDEST} align="start" testid="footer-saved" /></span>
     <span class="run">Run time <span class="num">{gameTime(game.view.tick)}</span></span>
     <span class="spacer"></span>
     {#if DEV}
@@ -504,15 +518,11 @@
     padding-right: 9rem;
   }
 
-  /* The time of the last save and the run time change as the game runs: boxes of fixed width, so the footer does not move. */
+  /* The time of the last save and the run time change as the game runs: boxes of fixed width, so the footer does not
+     move. The save line's slot is as wide as its widest line (SAVE_WIDEST, "Kept in memory" where the browser refuses
+     site data), its figures of one width (UI port U11). */
   .saved {
-    display: inline-block;
-    min-width: 15ch;
-  }
-
-  /* "Kept in memory <time>", where the browser refuses site data, is the longer line: a wider fixed box. */
-  .saved.memory {
-    min-width: 26ch;
+    font-variant-numeric: tabular-nums;
   }
 
   .run .num {

@@ -98,7 +98,8 @@ import atlas from '../src/systems/atlas';
 import AscentPanel from '../src/systems/atlas/AscentPanel.svelte';
 import MapCard from '../src/systems/atlas/MapCard.svelte';
 import { benchesAt, lastStanding, noteStanding } from '../src/systems/atlas/standing.svelte';
-import { legTime } from '../src/systems/atlas/route';
+import { legTime, ticksToTime } from '../src/systems/atlas/route';
+import { SIDE_WIDEST } from '../src/systems/atlas/TowerSection.svelte';
 import CharacterPanel from '../src/systems/attributes/CharacterPanel.svelte';
 import ActiveSkills, { ACTION_WHEN, BUFF_WIDEST, CLOCK_WHEN, CLOCK_WIDEST, NOT_READY, TECHNIQUE_WHEN } from '../src/systems/combat/ActiveSkills.svelte';
 import BattleStage from '../src/systems/combat/BattleStage.svelte';
@@ -110,7 +111,7 @@ import { CORE, grantFacet, switchFacet } from '../src/systems/facet';
 import festival, { DARK_FLOOR, ROYALE_FLOOR, type FestivalAttemptView } from '../src/systems/festival';
 import FestivalReadout from '../src/systems/festival/FestivalReadout.svelte';
 import { fmt } from '../src/systems/items';
-import { BANDS, endNotice, FLOORS, floorsInBand, topRung } from '../src/systems/ladder';
+import { BANDS, endNotice, FLOORS, floorsInBand, rideTicks, topRung } from '../src/systems/ladder';
 import { entryPositions, MASTERY_LADDER, MAX_MASTERY_TIER, moveOf, POSITIONS, rungThreshold, TECHNIQUE_LIST } from '../src/systems/martial';
 import { MONSTER_LIST } from '../src/systems/monsters';
 import { PSIONIC } from '../src/systems/psionic/defs';
@@ -1871,5 +1872,97 @@ describe('the Location panel: the Workbenches above the Ascent panel, their room
     expect(walking.copies.map((c) => c.count)).toEqual(LISTS.map((l) => l.length));
     arrive(k);
     expect(roomOf(render(LocationPanel).body)).toBeNull();
+  });
+});
+
+// ---- UI port U11 ----
+
+describe('the boxes U9i found moving (UI port U11)', () => {
+  const location = styleOf('src/systems/world/LocationPanel.svelte');
+
+  /** The Activities row standing, as rendered: each cell in order, an activity's id or "kept" for the kept first cell. */
+  const cellsOf = (body: string) => {
+    const row = /<div class="acts[^"]*\bcells\b[^"]*" data-testid="location-activities">([\s\S]*?)<\/div>\s*<\/div>/.exec(bare(body));
+    return row ? [...row[1].matchAll(/class="act-kept[^"]*"|data-testid="activity-([^"]+)"/g)].map((m) => m[1] ?? 'kept') : null;
+  };
+
+  it('standing, the Activities row is three cells of one width a line; a button fills its cell and cuts a longer label', () => {
+    const cells = ruleOf(location, '.acts-box > .acts.cells');
+    expect(cells).toContain('display: grid;');
+    expect(cells).toContain('grid-template-columns: repeat(3, minmax(0, 1fr));');
+    expect(cells).toContain('align-content: start;');
+    // The strut of a row of dim lines takes a cell in a grid: none there.
+    expect(ruleOf(location, '.acts-box > .acts.cells::before')).toContain('content: none;');
+    const act = ruleOf(location, '.cells > .act');
+    expect(act).toContain('display: grid;');
+    expect(act).toContain('grid-template-columns: minmax(0, 1fr);');
+    expect(act).toContain('min-width: 0;');
+    for (const label of ['.act-label', '.detail']) {
+      for (const decl of ['overflow: hidden;', 'text-overflow: ellipsis;', 'white-space: nowrap;']) expect(ruleOf(location, label), label).toContain(decl);
+    }
+    // A place with activities draws the row in cells; walking, and a place with none, keep the line of U9e and U9g.
+    standingAt('f7_docks');
+    expect(cellsOf(render(LocationPanel).body)).toEqual(['hunt', 'camp_f7']);
+    standingAt('granary_gate');
+    expect(cellsOf(render(LocationPanel).body)).toBeNull();
+  });
+
+  it('the hunt in the first cell and the search of the place in the second wherever they stand; the first cell kept where the search stands without a hunt', () => {
+    for (const [spot, cells] of [
+      ['f6_great_hall', ['hunt']],
+      ['f6_drop', ['hunt', 'camp_f6_deep']],
+      ['f6_shrine', ['hunt', 'explore']],
+      ['f6_pens', ['kept', 'explore']],
+      ['f12_landing', ['kept', 'explore', 'camp_f12']],
+      ['the_sand', ['hunt', 'train_dex_sand', 'spar_sand']],
+      ['the_forges', ['job_bellows_threshold', 'train_str_forges', 'craft_iron_ingot']],
+    ] as const) {
+      standingAt(spot);
+      expect(cellsOf(render(LocationPanel).body), spot).toEqual(cells);
+    }
+    // The activity ids two places list: the hunt and the search keep their cells by the order above; the two searches
+    // of a room stand alone at their places (the first cell).
+    const places = new Map<string, string[]>();
+    for (const s of Object.values(SPOTS)) for (const a of s.activities ?? []) places.set(a.id, [...(places.get(a.id) ?? []), s.id]);
+    const shared = [...places].filter(([, at]) => at.length > 1).map(([id]) => id);
+    expect(shared.sort()).toEqual(['explore', 'hunt', 'search', 'search_room']);
+    for (const id of ['search', 'search_room']) for (const spot of places.get(id)!) expect(SPOTS[spot].activities.map((a) => a.id), spot).toEqual([id]);
+  });
+
+  it('the map’s stop detail: the "you are here" mark at the head’s end, where a ride stands for any other stop', () => {
+    const detail = styleOf('src/systems/atlas/StopDetail.svelte');
+    expect(ruleOf(detail, '.here')).toContain('margin-left: auto;');
+    expect(ruleOf(detail, '.ride')).toContain('margin-left: auto;');
+    // A stop underfoot offers no ride: the mark and the button never stand together.
+    standingAt('f1_landing');
+    const html = bare(render(MapCard).body);
+    const head = /data-testid="stop-detail">[\s\S]*?<div class="head[^"]*">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? '';
+    expect(head).toContain('you are here');
+    expect(head).not.toContain('stop-ride');
+  });
+
+  it('the map’s tower rows: the right cell in a slot as wide as SIDE_WIDEST, every ride in content within it', () => {
+    standingAt('f1_landing');
+    const html = bare(render(MapCard).body);
+    const rows = [...html.matchAll(/<button type="button" class="row[^"]*"[^>]*data-testid="stop-([^"]+)"[^>]*>([\s\S]*?)<\/button>/g)];
+    expect(rows.length).toBeGreaterThan(3);
+    for (const [, key, row] of rows) {
+      const side = /<span class="side[^"]*">([\s\S]*?)<\/span><\/span>\s*$/.exec(row)?.[1] ?? '';
+      const slot = slotsOf(side + '</span></span>');
+      expect(slot, key).toHaveLength(1);
+      expect(slot[0].sizers, key).toEqual([...SIDE_WIDEST]);
+      if (key === 'ascent_f1') expect(slot[0].text).toBe('here');
+    }
+    // Every ride in content at the base travel speed: from any floor to any other, the Foot (0) included.
+    const top = Math.max(...Object.values(FLOORS).map((f) => f.index));
+    for (let from = 0; from <= top; from++) {
+      for (let to = 0; to <= top; to++) {
+        const text = ticksToTime(rideTicks(from, to));
+        if (!SIDE_WIDEST.some((w) => shapeFits(text, w))) expect.fail(`${text} is wider than ${SIDE_WIDEST[0]}`);
+      }
+    }
+    // The check can fail: "10m 10s" needs a fourth digit ("10m 0s" has the shape of "8m 88s").
+    expect(ticksToTime(6100)).toBe('10m 10s');
+    expect(SIDE_WIDEST.some((w) => shapeFits(ticksToTime(6100), w))).toBe(false);
   });
 });

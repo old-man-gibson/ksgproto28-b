@@ -1,4 +1,16 @@
+<script module lang="ts">
+  /**
+   * The right cell's texts at their widest: a ride's time (`ticksToTime`;
+   * a ride of every floor takes 1m 30s at the base travel speed, the slot
+   * holds up to 9m 59s), "here" and "forfeit". The cell is as wide as the
+   * widest, so a row whose text changes (a ride starting, an arrival) keeps
+   * its cells (UI port U11).
+   */
+  export const SIDE_WIDEST: readonly string[] = ['8m 88s', 'here', 'forfeit'];
+</script>
+
 <script lang="ts">
+  import Figure from '../../ui/components/Figure.svelte';
   import { setBandOpen } from './ladder.svelte';
   import { ticksToTime } from './route';
   import { MARK_ICON, rideDuration, type StopView, type TowerSection } from './stops';
@@ -67,7 +79,7 @@
       {#if row.number !== null}<span class="num">{row.number}</span>{/if}
       {#if row.name}<span>{row.kind === 'bandHub' ? `${row.icon} ` : ''}{row.name}</span>{/if}
     </span>
-    <span class="side" class:forfeit={row.action?.kind === 'forfeit'}>{side(row)}</span>
+    <span class="side" class:forfeit={row.action?.kind === 'forfeit'}><Figure text={side(row)} widest={SIDE_WIDEST} /></span>
   </button>
 {/snippet}
 
