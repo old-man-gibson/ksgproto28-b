@@ -222,7 +222,7 @@ handler.
 | `facet/choose-option { v }` | the held ability offers no choice; no option `v`; the choice cells are missing |
 | `facet/press { key }` | no fight is open; no ability is held; the action is not ready |
 | `facet/evolve { key }` | no evolution is on offer; the key is not on the offer |
-| `facet/set-cell { key, share }` | no held ability has the cell (old `debugSetCell`; the tests use it) |
+| `facet/set-cell { key, share }` | refused in a production build (UI port U11); no held ability has the cell (old `debugSetCell`; the tests and the debug panel use it) |
 | `facet/send-clone { activity }` | `"<id>" is not a gathering or job activity here`; `No Shadow Clone` (no clone cell, or a cap below 1); `Knocked out` |
 | `facet/send-clone-bench { discipline, placement, duration?, forge? }` | `no bench has the id "<id>"`; `no system works the bench "<id>"`; `No Shadow Clone`; `Knocked out` |
 | `facet/recall-clone { order }` | `no clone has the order <n>` |
@@ -389,3 +389,14 @@ rung tests (in `tests/martial.test.ts`); `nav.test.ts` parts for the tab
 - The evolution pick joins the overlay stack (`src/ui/overlays.ts`) as a
   window that holds play, with no close (old `EvolveModal`, `LAYER.hold`):
   while it is up, Escape closes nothing under it.
+
+
+## UI port U11
+
+- `facet/set-cell` is refused first in a production build
+  (`import.meta.env.PROD`): it is the old `debugSetCell`, and the debug
+  panel's "Charge" and "Statues to 99" buttons send it. The tests run in a
+  dev build and use it as before.
+- The debug panel's "Unique ability" list reads `bank` of the view and
+  sends `facet/grant`. Without the core the bank is empty and the panel
+  says so.

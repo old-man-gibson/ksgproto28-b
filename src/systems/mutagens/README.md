@@ -333,3 +333,21 @@ pairing, skip settling; `setSkipSettling` remains for tests).
   picker are on the overlay stack (`src/ui/overlays.ts`), as the old socket
   picker and refining bench's picker: Escape puts the later one away. An
   open card, a window and the log drawer take the Escape first.
+
+
+## UI port U11
+
+Dev-only commands for the debug panel; the debug controls left behind in
+step 3 (grant genes, fuse every pairing, skip settling) are ported. Each
+handler refuses first in a production build (`import.meta.env.PROD`).
+
+| Command | Effect | Skip reasons |
+|---|---|---|
+| `mutagens/debug-wire-all` | Every baseline edge established (the old "Wire every edge"). | refused in a production build; `every connection is established already` |
+| `mutagens/debug-fuse-all { quality }` | 5000 biomatter, 200 of each nuclease, then one fusion of every legal pairing at `quality` (the old `fuseEverything`). | refused in a production build; the system is shut (the unlock reason); `no grade has the id "<id>"` |
+| `mutagens/debug-clear-settling` | Ends the centromere's settling now (the old `clearSettling`). | refused in a production build; `the centromere is not settling` |
+
+`fuseOnce` is taken out of `mutagens/fuse`; the command behaves as before.
+The panel's "Centromere swaps settle at once" calls `setSkipSettling`, the
+module flag the tests use. It lasts until the page reloads and is stored
+nowhere (the old kept it in localStorage).

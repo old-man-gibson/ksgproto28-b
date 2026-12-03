@@ -3,7 +3,7 @@
  * `gold:earned` counter that the earning sites bumped beside it. See
  * README.md in this folder.
  */
-import { answer, defineRequest, defineSystem, type DeepReadonly } from '../../kernel';
+import { answer, defineCommand, defineRequest, defineSystem, handle, OK, skipped, type DeepReadonly } from '../../kernel';
 import { bumpCounter } from '../counters';
 import { migrations } from './migrations';
 
@@ -27,6 +27,16 @@ export const addGold = defineRequest<{ amount: number; earned: boolean }, number
  */
 export const spendGold = defineRequest<{ amount: number }, boolean>('gold/spend');
 
+/**
+ * DEBUG, not a player action (UI port U11; the old debug panel's "+1k gold"
+ * and "+1M gold"): add gold to the purse, not counted as earned. Refused in a
+ * production build.
+ */
+export const debugGiveGold = defineCommand<{ amount: number }>('gold/debug-give');
+
+/** A production build of the page: the debug command is refused. Tests, scripts and the dev server run it. */
+const PRODUCTION = (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true;
+
 export function goldOf(state: DeepReadonly<GoldState>): number {
   return state.gold;
 }
@@ -40,6 +50,15 @@ export default defineSystem<GoldState, GoldView>({
   version: 1,
   migrations,
   initial: () => ({ gold: 0 }),
+
+  commands: [
+    handle(debugGiveGold, (ctx, { amount }) => {
+      if (PRODUCTION) return skipped('the debug gold is refused in a production build');
+      if (!Number.isFinite(amount) || amount <= 0) return skipped(`an amount above 0, not ${amount}`);
+      ctx.state.gold += amount;
+      return OK;
+    }),
+  ],
 
   requests: [
     answer(addGold, (ctx, { amount, earned }) => {

@@ -10,6 +10,7 @@
   import Box from './components/Box.svelte';
   import Button from './components/Button.svelte';
   import CombatStats from './CombatStats.svelte';
+  import DebugPanel from './DebugPanel.svelte';
   import DevLog from './DevLog.svelte';
   import Figure from './components/Figure.svelte';
   import { MODE } from './env';
@@ -38,6 +39,8 @@
   import Worn from './Worn.svelte';
 
   const DEV = import.meta.env.DEV;
+  /** The debug tools are open (a dev build only; UI port U11). */
+  let debugOpen = $state(false);
 
   /** The save line's clock: the time of day in the page's locale. */
   const clock = (at: number) => new Date(at).toLocaleTimeString();
@@ -295,6 +298,10 @@
     <span class="run">Run time <span class="num">{gameTime(game.view.tick)}</span></span>
     <span class="spacer"></span>
     {#if DEV}
+      <!-- The debug tools (UI port U11): the old header's 🐞 button, here beside the Forge. -->
+      <button type="button" class="link debug" aria-pressed={debugOpen} data-testid="debug-toggle" onclick={() => (debugOpen = !debugOpen)}>
+        🐞 Debug
+      </button>
       <a class="link" href="/forge/">Forge</a>
     {/if}
     <!-- The old Menu (Save, Export, Import, Reset, the theme), at the footer's right end; it waits for the end of floor 0. -->
@@ -332,6 +339,9 @@
 
   {#if DEV}
     <DevLog />
+    {#if debugOpen}
+      <DebugPanel onclose={() => (debugOpen = false)} />
+    {/if}
   {/if}
 </div>
 
@@ -538,6 +548,20 @@
 
   .link {
     color: var(--color-accent);
+  }
+
+  /* The debug tools' switch (a dev build only, UI port U11): drawn as the Forge link, underlined while the tools are
+     open; the same size either way, so the footer does not move. */
+  button.debug {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  button.debug[aria-pressed='true'] {
+    text-decoration: underline;
   }
 
   .notice {

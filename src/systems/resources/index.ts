@@ -60,6 +60,17 @@ export * from './stamina';
 /** Command: opt in to, or out of, the style's exertion bargain. */
 export const setExerting = defineCommand<{ on: boolean }>('resources/set-exerting');
 
+/**
+ * DEBUG, not a player action (UI port U11; the old debug panel's "HP to
+ * 15%", for the abilities that read low health): set a pool to `share` of
+ * its true max. Outside a fight it holds until regeneration refills it.
+ * Refused in a production build.
+ */
+export const debugSetPoolShare = defineCommand<{ id: ResourceId; share: number }>('resources/debug-set-share');
+
+/** A production build of the page: the debug command is refused. Tests, scripts and the dev server run it. */
+const PRODUCTION = (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true;
+
 /** Request: spend from a pool, ignoring the reserve floor. */
 export const spendPool = defineEvent<{ id: ResourceId; amount: number }>('resources/spend');
 /** Request: spend from a pool, respecting the reserve floor. */
@@ -330,6 +341,15 @@ export default defineSystem<ResourcesState, ResourcesView>({
   },
 
   commands: [
+    handle(debugSetPoolShare, (ctx, { id, share }) => {
+      if (PRODUCTION) return skipped('the debug pool is refused in a production build');
+      if (!pool(id)) return skipped(`unknown pool "${id}"`);
+      if (!(share >= 0 && share <= 1)) return skipped(`a share from 0 to 1, not ${share}`);
+      const pools = poolsOf(ctx);
+      setResource(pools, id, share * trueMax(pools.stats, id));
+      return OK;
+    }),
+
     handle(setExerting, (ctx, { on: wanted }) => {
       if (ctx.state.exerting === wanted) return skipped(`exertion is already ${wanted ? 'on' : 'off'}`);
       ctx.state.exerting = wanted;

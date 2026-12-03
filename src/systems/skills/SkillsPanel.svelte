@@ -21,7 +21,20 @@
   import counters, { conditionsMet, type Condition } from '../counters';
   import { RECIPES } from '../crafting';
   import { describeMod, fmt, sumMods } from '../items';
-  import martial, { chooseFork, FORK_ARCHETYPES, homeSkillOf, POSITIONS, setSlotted, TECHNIQUES, type ForkArchetypeDef, type TechniqueRow } from '../martial';
+  import martial, {
+    chooseFork,
+    clearFork,
+    debugSetTechnique,
+    FORK_ARCHETYPES,
+    homeSkillOf,
+    POSITIONS,
+    resetTechnique,
+    setSlotted,
+    TECHNIQUES,
+    type ForkArchetypeDef,
+    type TechniqueForm,
+    type TechniqueRow,
+  } from '../martial';
   import { modCondition } from '../combat/styleText';
   import prestige from '../prestige';
   import quests from '../quests';
@@ -216,6 +229,15 @@
     lastReason = result.ok ? null : result.reason;
   }
 
+  // ---- the overrides of a technique, a dev build only (UI port U11; the old Skills panel's 🐞 row) ----
+  // A production build has no row: the block below is compiled out, and the commands refuse there too.
+  const DEV = import.meta.env.DEV;
+  let dbgReps = $state(1000);
+  const FORMS: TechniqueForm[] = ['rough', 'canonical', 'syncretic'];
+  function dbg(result: { ok: boolean; reason?: string }): void {
+    lastReason = result.ok ? null : (result.reason ?? null);
+  }
+
   const benchTitle = (row: DeepReadonly<TechniqueRow>) =>
     row.slotted
       ? 'Bench it. Frees a technique slot.'
@@ -319,6 +341,21 @@
                 {f.icon} {f.name} <span class="dim">({arch ? forkText(arch) : ''})</span>
               </button>
             {/each}
+          </div>
+        {/if}
+        {#if DEV}
+          <!-- 🐞 Overrides for testing the rungs, the fork and the forms. -->
+          <div class="dbg" data-testid="technique-debug">
+            <span class="dim">🐞</span>
+            <input type="number" min="0" max="99999" bind:value={dbgReps} aria-label="Reps" />
+            <button type="button" class="dbg-btn" onclick={() => dbg(send(debugSetTechnique({ technique: row.id, reps: Number(dbgReps) || 0 })))}>Set reps</button>
+            {#each FORMS as f (f)}
+              <button type="button" class="dbg-btn" aria-pressed={row.form === f} onclick={() => dbg(send(debugSetTechnique({ technique: row.id, form: f })))}>{f}</button>
+            {/each}
+            {#if row.path}
+              <button type="button" class="dbg-btn" onclick={() => dbg(send(clearFork({ technique: row.id })))}>Clear fork</button>
+            {/if}
+            <button type="button" class="dbg-btn danger" onclick={() => dbg(send(resetTechnique({ technique: row.id })))}>Reset</button>
           </div>
         {/if}
       </div>
@@ -920,6 +957,45 @@
   .tech-move,
   .fork-held {
     color: var(--color-accent);
+  }
+
+  /* The dev build's overrides on an open technique (UI port U11). */
+  .dbg {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    margin-top: var(--space-1);
+  }
+
+  .dbg input {
+    width: 4.5rem;
+    font: inherit;
+  }
+
+  .dbg-btn {
+    padding: 0 var(--space-2);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .dbg-btn[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .dbg-btn.danger {
+    color: var(--color-danger);
+  }
+
+  .dbg-btn:focus-visible,
+  .dbg input:focus-visible {
+    outline: var(--ring-w) solid var(--ring);
+    outline-offset: var(--ring-offset);
   }
 
   .fork-choice {

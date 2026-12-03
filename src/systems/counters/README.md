@@ -79,3 +79,14 @@ and `sea` counts the leg's kills from the counter it wrote.
 list of conditions names that are not in the given registries, as the old
 forge validator's messages ("condition names unknown skill 'x'"). Read by
 `veilIssues` (`bestiary`) and `loreIssues` (`npcs`).
+
+
+## UI port U11
+
+- Command `counters/debug-write { set?, add? }`, dev only, for the debug
+  panel: `set` writes a counter, `add` adds to it; each write emits
+  `counters/changed`. The panel uses it for "Open locked systems" (the
+  unlock counters), "Unlock every word" (the word unlock counters, as the
+  old `unlockAllWords`) and the martial "+1k counters". Skip reasons:
+  refused in a production build (`import.meta.env.PROD`, first); `the
+  counter "<key>" takes a number, not <value>`.

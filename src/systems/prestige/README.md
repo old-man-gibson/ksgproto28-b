@@ -130,3 +130,12 @@ the new run: the new run starts one tick earlier.
 - The review joins the overlay stack (`src/ui/overlays.ts`) as a window that
   holds play, with no close (old `PrestigeModal`, `LAYER.hold`): while it
   is up, Escape closes nothing under it.
+
+
+## UI port U11
+
+- Command `prestige/debug-hold-stronghold`, dev only, for the debug
+  panel's "Clear every floor below" above floor 11. Writes
+  `stronghold`, touches the legacy source and raises the stronghold
+  counter to 1. Skip reasons: refused in a production build
+  (`import.meta.env.PROD`, first); `the stronghold is already held`.

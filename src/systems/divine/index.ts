@@ -79,6 +79,17 @@ export const grantFavorAll = defineRequest<{ amount: number }, void>('divine/gra
  */
 export const meetDeity = defineRequest<{ deity: string }, boolean>('divine/meet');
 
+/**
+ * DEBUG, not a player action (UI port U11; the old debug panel's "Favor" and
+ * "All deities"): favour with one deity, or with every deity when `deity` is
+ * null, known or not. No log line, as the old. Refused in a production
+ * build.
+ */
+export const debugGrantFavor = defineCommand<{ deity: string | null; amount: number }>('divine/debug-grant-favor');
+
+/** A production build of the page: the debug command is refused. Tests, scripts and the dev server run it. */
+const PRODUCTION = (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true;
+
 // ---- view ----
 
 export interface DivineView {
@@ -106,6 +117,14 @@ const divine = defineSystem<DivineState, DivineView>({
   content: { miracles, deities, deity_tags: deityTags, divine_text: divineText },
 
   commands: [
+    handle(debugGrantFavor, (ctx, { deity, amount }) => {
+      if (PRODUCTION) return skipped('the debug favour is refused in a production build');
+      if (deity !== null && !DEITIES[deity]) return skipped(`no deity has the id "${deity}"`);
+      if (!Number.isFinite(amount) || amount <= 0) return skipped(`an amount above 0, not ${amount}`);
+      for (const d of deity === null ? DEITY_LIST : [DEITIES[deity]]) grantFavor(ctx.state, d.id, amount);
+      return OK;
+    }),
+
     handle(learnMiracle, (ctx, { miracle: id }) => {
       const check = checkMiracle(ctx, ctx.state, id);
       if (!check.ok) {

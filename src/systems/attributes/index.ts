@@ -4,7 +4,7 @@
  * `data/attributes.data.ts`. The effective-attribute layer is in the stats
  * system. See README.md in this folder.
  */
-import { defineEvent, defineSystem, on, PLAYER, registry, s, type Ctx, type DeepReadonly, type RecordOf } from '../../kernel';
+import { defineCommand, defineEvent, defineSystem, handle, OK, on, PLAYER, registry, s, skipped, type Ctx, type DeepReadonly, type RecordOf } from '../../kernel';
 import { raiseCounter } from '../counters';
 import { practicePayout } from '../practice';
 import { ATTRIBUTE_PROGRESSION, bandedXpNeeded, settleLevels } from '../progression';
@@ -113,6 +113,17 @@ export const grantAttrXpSplit = defineEvent<{ weights: Partial<Record<AttributeI
 export const attrLevelUp = defineEvent<{ attr: AttributeId; level: number }>('attributes/levelup');
 
 /**
+ * DEBUG, not a player action (UI port U11; the old debug panel's "Set every
+ * attribute"): every trained level set to `level`, the XP kept. No level
+ * event and no counter, as the old direct write. Refused in a production
+ * build.
+ */
+export const debugSetAttrLevels = defineCommand<{ level: number }>('attributes/debug-set-levels');
+
+/** A production build of the page: the debug command is refused. Tests, scripts and the dev server run it. */
+const PRODUCTION = (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true;
+
+/**
  * Takes an attribute XP grant instead of the attribute: true when it took it.
  * The old `setXpRouter` (Weakest Weapon Master's XP past the ceiling). Step 3,
  * the Facet port.
@@ -205,6 +216,17 @@ const system = defineSystem<AttributesState, AttributesView>({
       id: TRAINING_SOURCE,
       collect: ({ state, entity }) => (entity === PLAYER ? trainingMods(state) : []),
     },
+  ],
+
+  commands: [
+    handle(debugSetAttrLevels, (ctx, { level }) => {
+      if (PRODUCTION) return skipped('the debug attribute levels are refused in a production build');
+      if (!Number.isInteger(level) || level < 1) return skipped(`a whole level, 1 or more, not ${level}`);
+      for (const id of ATTRIBUTE_IDS) ctx.state.attrs[id].level = level;
+      ctx.touch(TRAINED_SOURCE);
+      ctx.touch(TRAINING_SOURCE);
+      return OK;
+    }),
   ],
 
   events: [

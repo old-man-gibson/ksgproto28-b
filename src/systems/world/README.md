@@ -420,3 +420,15 @@ cleared line: the Vermin Hall's "The vermin are driven out..." (old
   open. A press opens the bench's panel (`atlas` `BENCH_PANELS`) at that
   bench (`src/ui/panelRequest.svelte.ts`). Not drawn while walking, as the
   old drew the room only while standing.
+
+
+## UI port U11
+
+- Command `world/debug-teleport { spot }`, dev only, for the debug panel's
+  "Teleport" (the old `teleport`). Places the character at the spot through
+  `placeAt` and sends `world/arrived`: the hunt stops, the plan is cleared,
+  the spot is discovered and marked safe where it is safe, the map around
+  it is revealed. The old cleared the plan, set the spot and sent `arrive`.
+  Skip reasons: refused in a production build (`import.meta.env.PROD`,
+  first); `no spot has the id "<id>"`; `leave the fight or finish the walk
+  first`.

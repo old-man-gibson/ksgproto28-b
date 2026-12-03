@@ -34,3 +34,11 @@ its own action did not happen.
 
 - Every earning and spending site: drops call `gold/add` from `loot` now;
   jobs, tolls, quests and shops arrive with ports 6 and 7.
+
+
+## UI port U11
+
+- Command `gold/debug-give { amount }`, dev only, for the debug panel's
+  "+1k gold" and "+1M gold". Adds `amount` to the purse, as the old
+  `giveGold` did. Skip reasons: refused in a production build
+  (`import.meta.env.PROD`, first); `an amount above 0, not <n>`.

@@ -24,7 +24,7 @@ import {
   type SystemDef,
 } from '../../kernel';
 import { enemyKilled, fightWon } from '../combat';
-import counters, { conditionSchema, conditionsMet, counterValue, setCounter, type Condition, type ConditionReader } from '../counters';
+import counters, { conditionSchema, conditionsMet, counterValue, raiseCounter, setCounter, type Condition, type ConditionReader } from '../counters';
 import { floorXpKey, grantLevelXp, levelsLine } from '../levels';
 import { fillText, logLine, textSchema, type TextRecord } from '../log';
 import { conditionReader } from '../skills';
@@ -479,6 +479,16 @@ export const floorClearedEvent = defineEvent<{ floor: string }>('ladder/floor-cl
  */
 export const debugSkipWall = defineCommand<{ floor: string }>('ladder/debug-skip-wall');
 
+/**
+ * DEBUG, not a player action (UI port U11; the old debug panel's "Clear
+ * every floor below"): raise every counter the clear of each ladder floor
+ * under index `top` reads to its value, as if climbed. No clear is checked
+ * here: the ladder pays the clears at its next check, as the old panel left
+ * them. Floor 11's stronghold is the prestige system's
+ * (`prestige/debug-hold-stronghold`). Refused in a production build.
+ */
+export const debugClearBelow = defineCommand<{ top: number }>('ladder/debug-clear-below');
+
 /** A production build of the page: the debug skip is refused. Tests, scripts and the dev server run it. */
 const PRODUCTION = (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true;
 
@@ -612,6 +622,16 @@ const ladder = defineSystem<LadderState, LadderView>({
       }
       ctx.emit(setCounter, { key: floorXpKey(floor), value: 1 });
       ctx.emit(checkClears, undefined);
+      return OK;
+    }),
+
+    handle(debugClearBelow, (ctx, { top }) => {
+      if (PRODUCTION) return skipped('the debug clear is refused in a production build');
+      if (!Number.isInteger(top) || top < 1) return skipped(`the first floor left uncleared is a whole number, 1 or more, not ${top}`);
+      for (const def of Object.values(FLOORS)) {
+        if (def.bandId === undefined || def.index >= top) continue;
+        for (const c of def.clear ?? []) if (c.type === 'stat') ctx.emit(raiseCounter, { key: c.key, value: c.value });
+      }
       return OK;
     }),
   ],

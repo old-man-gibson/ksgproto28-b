@@ -502,6 +502,24 @@ export const setRoyalePlan = defineCommand<{ ids: string[] }>('festival/set-plan
 /** The climb into the royale begins (the world's ride, the `royale` verdict). */
 export const beginRoyaleRequest = defineRequest<void, void>('festival/begin-royale');
 
+/**
+ * DEBUG, not a player action (UI port U11; the old debug panel's "Festival
+ * clock +1 day"): the attempt's clock moves on by a day in the hub phase
+ * (it runs only while the game does). Refused outside the hub phase and in
+ * a production build.
+ */
+export const debugFestivalDay = defineCommand<void>('festival/debug-next-day');
+
+/**
+ * DEBUG (UI port U11; the old "Festival token"): a token into the
+ * stronghold stash, as the hundredth win of a run puts one. Its seed is
+ * drawn from the game's random stream. Refused in a production build.
+ */
+export const debugGiveToken = defineCommand<void>('festival/debug-give-token');
+
+/** A production build of the page: the debug commands are refused. Tests, scripts and the dev server run them. */
+const PRODUCTION = (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true;
+
 // ---- the door: holding and returning gear ----
 
 function say(ctx: F, id: string, params: Record<string, unknown> | undefined, kind: string): void {
@@ -1020,6 +1038,20 @@ const system = defineSystem<FestivalState, FestivalView>({
   },
 
   commands: [
+    handle(debugFestivalDay, (ctx) => {
+      if (PRODUCTION) return skipped('the debug festival clock is refused in a production build');
+      const run = ctx.state.run;
+      if (!run || run.phase !== 'prep') return skipped('no festival hub phase is in progress');
+      run.clock += TICKS_PER_DAY;
+      return OK;
+    }),
+
+    handle(debugGiveToken, (ctx) => {
+      if (PRODUCTION) return skipped('the debug festival token is refused in a production build');
+      ctx.state.legacy.tokens.push({ seed: Math.floor(ctx.rng.next() * 0x100000000) >>> 0 });
+      return OK;
+    }),
+
     handle(spendToken, (ctx, { index, choice }) => {
       const legacy = ctx.state.legacy;
       const token = legacy.tokens[index];

@@ -84,8 +84,14 @@ export const chooseOption = defineCommand<{ v: number }>('facet/choose-option');
 export const pressAction = defineCommand<{ key: string }>('facet/press');
 /** Take the held ability's evolution branch (old `chooseEvolution`). */
 export const chooseEvolution = defineCommand<{ key: string }>('facet/evolve');
-/** Set a cell of the held ability to a share of its cap (old `debugSetCell`, the debug panel's rows). */
+/**
+ * Set a cell of the held ability to a share of its cap (old `debugSetCell`,
+ * the debug panel's rows). DEBUG: refused in a production build (UI port U11).
+ */
 export const setCell = defineCommand<{ key: string; share: number }>('facet/set-cell');
+
+/** A production build of the page: the debug command is refused. Tests, scripts and the dev server run it. */
+const PRODUCTION = (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true;
 /** Send a Shadow Clone to a gathering or job activity at the player's spot (old `sendCloneToActivity`). */
 export const sendCloneCommand = defineCommand<{ activity: string }>('facet/send-clone');
 /** Send a Shadow Clone to run a bench layout at the player's spot, on its own clock (old `sendCloneToBench`). */
@@ -660,6 +666,7 @@ const facet = defineSystem<FacetState, FacetView>({
       return withCtx(ctx, () => (recallAll(ctx) > 0 ? OK : skipped('no clone is out')));
     }),
     handle(setCell, (ctx, { key, share }) => {
+      if (PRODUCTION) return skipped('the debug cell is refused in a production build');
       if (!CORE) return skipped(NO_CORE);
       const doc = ctx.state.docs.find((d) => d.cells?.some((c) => c.key === key));
       if (!doc) return skipped(`no held ability has the cell "${key}"`);

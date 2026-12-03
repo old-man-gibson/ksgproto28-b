@@ -154,3 +154,12 @@ that reads either declares `dependsOn: [LOCKS_SOURCE]`.
   `combatRegenMult`; `strained` is true while a fight halves it; `resting`
   is the pace's. The old card computed the same from `RECOVERY_MULT` and the
   activity.
+
+
+## UI port U11
+
+- Command `resources/debug-set-share { id, share }`, dev only, for the
+  debug panel's "HP to 15%". Sets the pool to `share` of its true maximum
+  through `setResource`. Skip reasons: refused in a production build
+  (`import.meta.env.PROD`, first); `unknown pool "<id>"`; `a share from 0
+  to 1, not <n>`.

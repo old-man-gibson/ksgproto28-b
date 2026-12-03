@@ -36,6 +36,7 @@ import statuses, { heldOf } from '../statuses';
 import world, { SPOTS } from '../world';
 import {
   BASELINE_EDGE,
+  BASELINE_LAYOUT,
   elementLines,
   edgeKey,
   elementOf,
@@ -317,6 +318,42 @@ export const cutEdge = defineCommand<{ a: string; b: string }>('mutagens/cut');
 export const restoreEdge = defineCommand<{ a: string; b: string }>('mutagens/restore');
 export const fuse = defineCommand<{ nuclease: string; id: string; quality: QualityTier }>('mutagens/fuse');
 export const unlockMutagens = defineCommand<{ lowerArm?: 'g' | 'i' }>('mutagens/unlock');
+/**
+ * DEBUG, not a player action (UI port U11; the old debug panel's "Wire every
+ * edge"): every connection of the baseline layout established, no histone
+ * paid and no fit checked, as the old direct write. Refused in a production
+ * build.
+ */
+export const debugWireAll = defineCommand<void>('mutagens/debug-wire-all');
+/**
+ * DEBUG (UI port U11; the old "Fuse all pairings"): 5000 biomatter and 200 of
+ * each nuclease, then for every legal pairing one mutagen at `quality`,
+ * fused through the bench's own fusion. Refused while the system is shut and
+ * in a production build.
+ */
+export const debugFuseAll = defineCommand<{ quality: QualityTier }>('mutagens/debug-fuse-all');
+/** DEBUG (UI port U11; the old "Clear settling"): end a settling period that is running. Refused in a production build. */
+export const debugClearSettling = defineCommand<void>('mutagens/debug-clear-settling');
+
+/** A production build of the page: the debug commands are refused. Tests, scripts and the dev server run them. */
+const PRODUCTION = (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true;
+
+/** One fusion at the bench: the check, the costs, the fused mutagen, the XP and the line. A refusal logs and changes nothing. */
+function fuseOnce(ctx: M, nuclease: string, id: string, quality: QualityTier): MutagenCheck {
+  const check = canFuse(mutagenReadsOf(ctx, ctx.state), nuclease, id, quality);
+  if (!check.ok) {
+    locked(ctx, check.reason!);
+    return check;
+  }
+  const fused = fusionOf(nuclease, id)!;
+  ctx.request(takeMaterial, { id: nuclease, qty: 1 });
+  ctx.request(takeMaterial, { id: 'biomatter', qty: FUSE_BIOMATTER });
+  ctx.request(takeGraded, { id, quality, qty: 1 });
+  ctx.request(grantGraded, { id: fused.id, quality: FUSED_GRADE, qty: 1 });
+  xp(ctx, 25, fused.id);
+  ctx.emit(logLine, { msg: text('fused', { icon: fused.icon, name: fused.name }), kind: 'item' });
+  return check;
+}
 
 /** The bench run's craft: one refinement of the subject. Old `refineOnce`. */
 export const refineRequest = defineRequest<{ placement: Placement; xpScale?: number }, boolean>('mutagens/refine');
@@ -650,18 +687,37 @@ const system: SystemDef<MutagensState, MutagensView> = defineSystem<MutagensStat
       return OK;
     }),
     handle(fuse, (ctx, { nuclease, id, quality }) => {
-      const check = canFuse(mutagenReadsOf(ctx, ctx.state), nuclease, id, quality);
-      if (!check.ok) {
-        locked(ctx, check.reason!);
-        return skipped(check.reason!);
+      const check = fuseOnce(ctx, nuclease, id, quality);
+      return check.ok ? OK : skipped(check.reason!);
+    }),
+    handle(debugWireAll, (ctx) => {
+      if (PRODUCTION) return skipped('the debug wiring is refused in a production build');
+      const established = ctx.state.chromosome.established;
+      const missing = BASELINE_LAYOUT.edges.map((e) => edgeKey(e.a, e.b)).filter((key) => !established.includes(key));
+      if (missing.length === 0) return skipped('every connection is established already');
+      established.push(...missing);
+      bodyChanged(ctx);
+      return OK;
+    }),
+    handle(debugFuseAll, (ctx, { quality }) => {
+      if (PRODUCTION) return skipped('the debug fusion is refused in a production build');
+      if (!ctx.state.unlocked) return skipped(text('reason_not_unlocked'));
+      if (!QUALITY_ORDER.includes(quality)) return skipped(`no grade has the id "${quality}"`);
+      ctx.request(grantMaterial, { id: 'biomatter', qty: 5000 });
+      for (const n of Object.values(NUCLEASES)) {
+        ctx.request(grantMaterial, { id: n.id, qty: 200 });
+        for (const m of Object.values(MUTATIONS)) {
+          if (m.rekey || !fusionOf(n.id, m.id)) continue;
+          ctx.request(grantGraded, { id: m.id, quality, qty: 1 });
+          fuseOnce(ctx, n.id, m.id, quality);
+        }
       }
-      const fused = fusionOf(nuclease, id)!;
-      ctx.request(takeMaterial, { id: nuclease, qty: 1 });
-      ctx.request(takeMaterial, { id: 'biomatter', qty: FUSE_BIOMATTER });
-      ctx.request(takeGraded, { id, quality, qty: 1 });
-      ctx.request(grantGraded, { id: fused.id, quality: FUSED_GRADE, qty: 1 });
-      xp(ctx, 25, fused.id);
-      ctx.emit(logLine, { msg: text('fused', { icon: fused.icon, name: fused.name }), kind: 'item' });
+      return OK;
+    }),
+    handle(debugClearSettling, (ctx) => {
+      if (PRODUCTION) return skipped('the debug settling clear is refused in a production build');
+      if (ctx.state.settleUntil <= totalTicksOf(ctx.read(clock))) return skipped('the centromere is not settling');
+      ctx.state.settleUntil = 0;
       return OK;
     }),
     handle(unlockMutagens, (ctx, { lowerArm }) => {

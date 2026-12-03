@@ -4,7 +4,7 @@
  * (`state.stats`, `bumpStat`, `raiseStat`, `setStat`) and of
  * `systems/conditions.ts`. See README.md in this folder.
  */
-import { answer, defineEvent, defineRequest, defineSystem, on, type DeepReadonly } from '../../kernel';
+import { answer, defineCommand, defineEvent, defineRequest, defineSystem, handle, OK, on, skipped, type DeepReadonly } from '../../kernel';
 import { migrations } from './migrations';
 
 export * from './conditions';
@@ -36,6 +36,17 @@ export const counterChanged = defineEvent<{ key: string; value: number }>('count
  */
 export const setCounterNow = defineRequest<{ key: string; value: number }, void>('counters/set-now');
 
+/**
+ * DEBUG, not a player action (UI port U11; the old debug panel's direct
+ * writes of `state.stats`): `set` overwrites counters ("Open locked
+ * systems", "Unlock every word"), `add` adds to them ("+1k counters"). Each
+ * write sends `counters/changed`. Refused in a production build.
+ */
+export const debugWriteCounters = defineCommand<{ set?: Record<string, number>; add?: Record<string, number> }>('counters/debug-write');
+
+/** A production build of the page: the debug command is refused. Tests, scripts and the dev server run it. */
+const PRODUCTION = (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true;
+
 // ---- reads ----
 
 export function counterValue(state: DeepReadonly<CountersState>, key: string): number {
@@ -62,6 +73,23 @@ export default defineSystem<CountersState, CountersView>({
   version: 1,
   migrations,
   initial: () => ({ counts: {} }),
+
+  commands: [
+    handle(debugWriteCounters, (ctx, { set = {}, add = {} }) => {
+      if (PRODUCTION) return skipped('the debug counters are refused in a production build');
+      const bad = [...Object.entries(set), ...Object.entries(add)].find(([, value]) => !Number.isFinite(value));
+      if (bad) return skipped(`the counter "${bad[0]}" takes a number, not ${bad[1]}`);
+      for (const [key, value] of Object.entries(set)) {
+        ctx.state.counts[key] = value;
+        ctx.emit(counterChanged, { key, value });
+      }
+      for (const [key, amount] of Object.entries(add)) {
+        ctx.state.counts[key] = (ctx.state.counts[key] ?? 0) + amount;
+        ctx.emit(counterChanged, { key, value: ctx.state.counts[key] });
+      }
+      return OK;
+    }),
+  ],
 
   events: [
     on(bumpCounter, (ctx, event) => {

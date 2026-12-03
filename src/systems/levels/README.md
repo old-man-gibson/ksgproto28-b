@@ -49,3 +49,12 @@ used here; `floor` and `band` are written by `ladder` (spine port 6);
 - What pays level XP: kills (`combat` emits `levels/grant-xp`, spine port
   4), floor clears (`ladder`, spine port 6), quest turn-ins (port 7).
 - `applyStartingLevel`: the prestige port emits `levels/raise-start`.
+
+
+## UI port U11
+
+- Command `levels/debug-grant-xp { xp }`, dev only, for the debug panel's
+  "+100 level XP" and "+1k level XP" (the old `giveLevelXp`). Emits
+  `levels/grant-xp`, the same path as earned XP. Skip reasons: refused in a
+  production build (`import.meta.env.PROD`, first); `an amount above 0,
+  not <n>`.

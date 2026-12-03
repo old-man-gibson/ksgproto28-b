@@ -47,6 +47,8 @@ import {
   RUNE_LIST,
   RUNES,
   AFFIX_LIST,
+  AFFIXES,
+  ITEMS,
   SIZE_LADDER,
   SLOT_IDS,
   SLOT_NAMES,
@@ -366,6 +368,48 @@ export const takeFromStash = defineCommand<{ index: number }>('items/take-from-s
  * uid no longer held is passed over. The old `sellItems`.
  */
 export const sellItems = defineCommand<{ uids: number[] }>('items/sell');
+
+/**
+ * DEBUG, not a player action (UI port U11; the old debug panel's item
+ * tools): put `qty` of each item in the pack, minted as a grant mints it (a
+ * `forged:<class>` stub is its exemplar), then `affix`: an affix id, `'roll'`
+ * for one drawn from the list, null for none; `slots`: that many empty rune
+ * slots, null for the rolled ones. Refused in a production build.
+ */
+export const debugGiveItems = defineCommand<{ defIds: string[]; qty: number; affix: string | null; slots: number | null }>(
+  'items/debug-give',
+);
+
+/**
+ * DEBUG (UI port U11): `qty` of each catalogue rune onto the pile, with the
+ * log line unless `silent` (the old debug panel's `grantRune` calls).
+ * Refused in a production build.
+ */
+export const debugGiveRunes = defineCommand<{ ids: string[]; qty: number; silent: boolean }>('items/debug-give-runes');
+
+/** A production build of the page: the debug commands are refused. Tests, scripts and the dev server run them. */
+const PRODUCTION = (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true;
+
+/**
+ * A new instance of an item, as a grant mints it: a `forged:<class>` id is a
+ * class stub with no numbers of its own, minted as the class's exemplar at
+ * Fair grade with no rune slots (old `createItem`); any other item rolls its
+ * rune slots (one draw).
+ */
+function mintItem(ctx: Ctx<ItemsState>, defId: string): ItemInstance {
+  const exemplar = forgedExemplarOf(defId);
+  if (exemplar) return { uid: nextUid(ctx.state), defId, slots: 0, runes: [], size: 'medium', forged: exemplar };
+  const def = itemDefOf({ defId });
+  return { uid: nextUid(ctx.state), defId, slots: def ? rollRuneSlots(ctx.rng, def) : 0, runes: [] };
+}
+
+/** Add catalogue runes to the pile, logged unless `silent` (old `grantRune`). */
+function addRunes(ctx: Ctx<ItemsState>, id: string, qty: number, silent: boolean): void {
+  ctx.state.runes[id] = (ctx.state.runes[id] ?? 0) + qty;
+  if (silent) return;
+  const rune = RUNES[id];
+  logOf(ctx, 'rune_found', { icon: rune?.icon ?? '🔮', name: rune?.name ?? id, qty: qty > 1 ? fillText(TEXT.times, { qty }) : '' }, 'loot');
+}
 
 // ---- selling ----
 
@@ -741,6 +785,37 @@ const system: SystemDef<ItemsState, ItemsView> = defineSystem<ItemsState, ItemsV
   ],
 
   commands: [
+    handle(debugGiveItems, (ctx, { defIds, qty, affix, slots }) => {
+      if (PRODUCTION) return skipped('the debug items are refused in a production build');
+      const unknown = defIds.find((id) => !ITEMS[id]);
+      if (unknown !== undefined) return skipped(`no item has the id "${unknown}"`);
+      if (!Number.isInteger(qty) || qty < 1) return skipped(`a whole number of items, 1 or more, not ${qty}`);
+      if (affix !== null && affix !== 'roll' && !AFFIXES[affix]) return skipped(`no affix has the id "${affix}"`);
+      if (slots !== null && (!Number.isInteger(slots) || slots < 0)) return skipped(`a whole number of rune slots, 0 or more, not ${slots}`);
+      for (const defId of defIds) {
+        for (let i = 0; i < qty; i++) {
+          const item = mintItem(ctx, defId);
+          if (affix === 'roll') item.affix = affixOfId(AFFIX_LIST[ctx.rng.int(AFFIX_LIST.length)].id);
+          else if (affix !== null) item.affix = affixOfId(affix);
+          if (slots !== null) {
+            item.slots = slots;
+            item.runes = [];
+          }
+          ctx.state.inventory.push(item);
+        }
+      }
+      return OK;
+    }),
+
+    handle(debugGiveRunes, (ctx, { ids, qty, silent }) => {
+      if (PRODUCTION) return skipped('the debug runes are refused in a production build');
+      const unknown = ids.find((id) => !RUNES[id]);
+      if (unknown !== undefined) return skipped(`no rune has the id "${unknown}"`);
+      if (!Number.isInteger(qty) || qty < 1) return skipped(`a whole number of runes, 1 or more, not ${qty}`);
+      for (const id of ids) addRunes(ctx, id, qty, silent);
+      return OK;
+    }),
+
     handle(equipItem, (ctx, { uid, slot }) => equipFromPack(ctx, uid, slot)),
 
     handle(unequipSlot, (ctx, { slot }) => {
@@ -805,22 +880,12 @@ const system: SystemDef<ItemsState, ItemsView> = defineSystem<ItemsState, ItemsV
 
   requests: [
     answer(grantItem, (ctx, { defId, size, affixChance, plain = false, stash = false, wear }) => {
-      // A `forged:<class>` id is a class stub with no numbers of its own:
-      // minted, it becomes the class's exemplar at Fair grade, with no rune
-      // slots (old `createItem`).
-      const exemplar = forgedExemplarOf(defId);
-      if (exemplar) {
-        const minted: ItemInstance = { uid: nextUid(ctx.state), defId, slots: 0, runes: [], size: 'medium', forged: exemplar };
-        ctx.state.inventory.push(minted);
-        return cloneJson(minted) as ItemInstance;
+      const item = mintItem(ctx, defId);
+      // A forged class's exemplar goes into the pack as it is (old `createItem`).
+      if (item.forged) {
+        ctx.state.inventory.push(item);
+        return cloneJson(item) as ItemInstance;
       }
-      const def = itemDefOf({ defId });
-      const item: ItemInstance = {
-        uid: nextUid(ctx.state),
-        defId,
-        slots: def ? rollRuneSlots(ctx.rng, def) : 0,
-        runes: [],
-      };
       if (size !== undefined && sizeRank(size) !== sizeRank('medium')) item.size = size;
       if (affixChance !== undefined && ctx.rng.chance(affixChance)) {
         item.affix = affixOfId(AFFIX_LIST[ctx.rng.int(AFFIX_LIST.length)].id);
@@ -927,17 +992,7 @@ const system: SystemDef<ItemsState, ItemsView> = defineSystem<ItemsState, ItemsV
       return take;
     }),
 
-    answer(grantRune, (ctx, { id, qty = 1, silent = false }) => {
-      ctx.state.runes[id] = (ctx.state.runes[id] ?? 0) + qty;
-      if (silent) return;
-      const rune = RUNES[id];
-      logOf(
-        ctx,
-        'rune_found',
-        { icon: rune?.icon ?? '🔮', name: rune?.name ?? id, qty: qty > 1 ? fillText(TEXT.times, { qty }) : '' },
-        'loot',
-      );
-    }),
+    answer(grantRune, (ctx, { id, qty = 1, silent = false }) => addRunes(ctx, id, qty, silent)),
 
     answer(stashItem, (ctx, { item }) => {
       if (!keepMarked(item)) return false;

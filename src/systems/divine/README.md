@@ -367,3 +367,13 @@ After the first report (the user's decision): "+1 favor (unassigned)" is
 off away from a Spellcrafting Table and reads "🔒 +1 favor at a
 Spellcrafting Table", as Receive reads its own; a UI gate only, as the old
 window's (the command does not check the spot, as the old one did not).
+
+
+## UI port U11
+
+- Command `divine/debug-grant-favor { deity, amount }`, dev only, for the
+  debug panel's "Favour" and "All deities" (the old `giveFavor`). Grants
+  favour through `grantFavor` to `deity`, or to every deity when `deity` is
+  `null`. Skip reasons: refused in a production build
+  (`import.meta.env.PROD`, first); `no deity has the id "<id>"`; `an amount
+  above 0, not <n>`.

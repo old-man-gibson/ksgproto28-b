@@ -33,7 +33,7 @@ import {
 import achievements, { totalTiers } from '../achievements';
 import attributes from '../attributes';
 import bonus, { bankTicks } from '../bonus';
-import counters, { conditionsMet, counterValue, setCounter, type Condition, type ConditionReader, type CountersState } from '../counters';
+import counters, { conditionsMet, counterValue, raiseCounter, setCounter, type Condition, type ConditionReader, type CountersState } from '../counters';
 import { addGold } from '../gold';
 import { clearLapsed, clearMet, floorSeenKey, floorsReachedThisRun, ladderFloors, registerBandPass, TOWERS } from '../ladder';
 import { raiseStartingLevel } from '../levels';
@@ -422,6 +422,15 @@ export const leaveReview = defineCommand<void>('prestige/leave-review');
  */
 export const debugHoldWall = defineCommand<void>('prestige/debug-hold-wall');
 
+/**
+ * DEBUG, not a player action (UI port U11; the old debug panel's "Clear
+ * every floor below" past floor 11): the legacy holds the stronghold, as
+ * after a run that held its wave, and this run's `legacy:stronghold`
+ * counter is 1, so the run does not end here. Refused in a production
+ * build.
+ */
+export const debugHoldStronghold = defineCommand<void>('prestige/debug-hold-stronghold');
+
 /** A production build of the page: the debug skip is refused. Tests, scripts and the dev server run it. */
 const PRODUCTION = (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true;
 
@@ -585,6 +594,15 @@ const system: SystemDef<PrestigeState, PrestigeView> = defineSystem<PrestigeStat
       if (PRODUCTION) return skipped('the debug skip is refused in a production build');
       if (ctx.state.stronghold) return skipped('the stronghold is already held');
       ctx.emit(setCounter, { key: STRONGHOLD_WALL_KEY, value: STRONGHOLD_WAVE });
+      return OK;
+    }),
+
+    handle(debugHoldStronghold, (ctx) => {
+      if (PRODUCTION) return skipped('the debug stronghold is refused in a production build');
+      if (ctx.state.stronghold && counterValue(ctx.read(counters), STRONGHOLD_KEY) >= 1) return skipped('the stronghold is already held');
+      ctx.state.stronghold = true;
+      ctx.touch(LEGACY_SOURCE);
+      ctx.emit(raiseCounter, { key: STRONGHOLD_KEY, value: 1 });
       return OK;
     }),
 

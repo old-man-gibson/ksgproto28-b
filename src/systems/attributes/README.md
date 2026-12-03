@@ -75,3 +75,12 @@ are not positioned elements.
 ## Left behind
 
 - The XP router (`setXpRouter`, Weakest Weapon Master past its ceiling).
+
+
+## UI port U11
+
+- Command `attributes/debug-set-levels { level }`, dev only, for the debug
+  panel's "Set every attribute" (the old `setAttrs`). Every attribute at
+  `level`; touches the trained and training sources. Skip reasons: refused
+  in a production build (`import.meta.env.PROD`, first); `a whole level, 1
+  or more, not <n>`.

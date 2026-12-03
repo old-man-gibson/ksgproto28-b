@@ -105,6 +105,19 @@ export const climbHub = defineCommand<{ band: string }>('world/climb-hub');
 /** The caravan: waypoint to waypoint for gold. */
 export const fastTravel = defineCommand<{ to: string }>('world/fast-travel');
 
+/**
+ * DEBUG, not a player action (UI port U11; the old debug panel's Teleport):
+ * stand the player at a spot with no road walked, free and from anywhere,
+ * through `placeAt` (the skip of floor 0): the activity, the journey and an
+ * opening waiting are dropped, a new spot is discovered, the arrival is
+ * sent. Refused in a fight and on a walk, which have their own exits, and
+ * in a production build.
+ */
+export const debugTeleport = defineCommand<{ spot: string }>('world/debug-teleport');
+
+/** A production build of the page: the debug command is refused. Tests, scripts and the dev server run it. */
+const PRODUCTION = (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true;
+
 // ---- requests (the knockout system) ----
 
 /** Start or stop an activity without ending a knockout return. False when refused. */
@@ -614,6 +627,14 @@ const world = defineSystem<WorldState, WorldView>({
   tick: runWorldTick,
 
   commands: [
+    handle(debugTeleport, (ctx, { spot }) => {
+      if (PRODUCTION) return skipped('the debug teleport is refused in a production build');
+      if (!SPOTS[spot]) return skipped(`no spot has the id "${spot}"`);
+      if (ctx.read(combat).fight || ctx.state.travel) return skipped('leave the fight or finish the walk first');
+      placeAt(ctx, spot, false);
+      return OK;
+    }),
+
     handle(travelTo, (ctx, { to }) => {
       if (!SPOTS[to]) return skipped(`no spot has the id "${to}"`);
       if (ctx.state.travel) return skipped('a journey is under way');

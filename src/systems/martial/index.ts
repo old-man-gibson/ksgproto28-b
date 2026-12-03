@@ -704,10 +704,29 @@ export const toggleDrill = defineCommand<{ technique: string }>('martial/toggle-
 export const setSlotted = defineCommand<{ technique: string; on: boolean }>('martial/set-slotted');
 export const chooseFork = defineCommand<{ technique: string; fork: string }>('martial/choose-fork');
 export const toggleSheathe = defineCommand<void>('martial/toggle-sheathe');
-/** Debug: wipe a technique back to unknown. The old `resetTechnique`. */
+/** Debug: wipe a technique back to unknown. The old `resetTechnique`. Refused in a production build (UI port U11). */
 export const resetTechnique = defineCommand<{ technique: string }>('martial/reset');
-/** Debug: reopen the Honed choice. The old `clearFork`. */
+/** Debug: reopen the Honed choice. The old `clearFork`. Refused in a production build (UI port U11). */
 export const clearFork = defineCommand<{ technique: string }>('martial/clear-fork');
+/**
+ * DEBUG, not a player action (UI port U11; the old debug panel's "Learn /
+ * set" and "Learn all"): learn each technique in `form` as a teacher does
+ * (a known one is never downgraded); with `force` the form is set as given;
+ * `reps` above 0 sets the executions. Refused in a production build.
+ */
+export const debugLearnTechniques = defineCommand<{ ids: string[]; form: TechniqueForm; force: boolean; reps: number }>('martial/debug-learn');
+/**
+ * DEBUG (UI port U11; the old Skills panel's overrides on a technique row):
+ * set a known technique's form, its executions, or both. Refused for an
+ * unknown technique and in a production build.
+ */
+export const debugSetTechnique = defineCommand<{ technique: string; form?: TechniqueForm; reps?: number }>('martial/debug-set');
+/** DEBUG (UI port U11; the old "Reset all"): every technique back to unknown. Refused in a production build. */
+export const debugResetAllTechniques = defineCommand<void>('martial/debug-reset-all');
+
+/** A production build of the page: the debug commands are refused. Tests, scripts and the dev server run them. */
+const PRODUCTION = (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true;
+const FORMS: readonly TechniqueForm[] = ['rough', 'canonical', 'syncretic'];
 /** Save the current plan under a name; the same name overwrites. The old `saveLoadout` (UI port U6). */
 export const saveLoadout = defineCommand<{ name: string }>('martial/save-loadout');
 /** Put a saved plan back. It grants nothing. The old `applyLoadout` (UI port U6). */
@@ -1420,15 +1439,50 @@ const martial: SystemDef<MartialState, MartialView> = defineSystem<MartialState,
       return OK;
     }),
     handle(resetTechnique, (ctx, { technique }) => {
+      if (PRODUCTION) return skipped('the debug reset is refused in a production build');
       if (!ctx.state.techniques[technique]) return skipped('the technique is not known');
       delete ctx.state.techniques[technique];
       ctx.state.drilling = ctx.state.drilling.filter((d) => d !== technique);
       return OK;
     }),
     handle(clearFork, (ctx, { technique }) => {
+      if (PRODUCTION) return skipped('the debug fork clear is refused in a production build');
       const held = ctx.state.techniques[technique];
       if (!held?.path) return skipped('the technique has no fork');
       delete held.path;
+      return OK;
+    }),
+    handle(debugLearnTechniques, (ctx, { ids, form, force, reps }) => {
+      if (PRODUCTION) return skipped('the debug techniques are refused in a production build');
+      const unknown = ids.find((id) => !TECHNIQUES[id]);
+      if (unknown !== undefined) return skipped(`no technique has the id "${unknown}"`);
+      if (!FORMS.includes(form)) return skipped(`no form has the id "${form}"`);
+      if (!Number.isInteger(reps) || reps < 0) return skipped(`a whole number of reps, 0 or more, not ${reps}`);
+      for (const id of ids) {
+        learnTechnique(ctx, TECHNIQUES[id], form);
+        const held = ctx.state.techniques[id];
+        if (force) held.form = form;
+        if (reps > 0) held.executions = reps;
+      }
+      return OK;
+    }),
+    handle(debugSetTechnique, (ctx, { technique, form, reps }) => {
+      if (PRODUCTION) return skipped('the debug technique override is refused in a production build');
+      const held = ctx.state.techniques[technique];
+      if (!held) return skipped('the technique is not known');
+      if (form !== undefined && !FORMS.includes(form)) return skipped(`no form has the id "${form}"`);
+      if (reps !== undefined && !Number.isFinite(reps)) return skipped(`a number of reps, not ${reps}`);
+      if (form !== undefined) held.form = form;
+      if (reps !== undefined) held.executions = Math.max(0, Math.round(reps));
+      return OK;
+    }),
+    handle(debugResetAllTechniques, (ctx) => {
+      if (PRODUCTION) return skipped('the debug reset is refused in a production build');
+      if (Object.keys(ctx.state.techniques).length === 0) return skipped('no technique is known');
+      for (const id of Object.keys(ctx.state.techniques)) {
+        delete ctx.state.techniques[id];
+        ctx.state.drilling = ctx.state.drilling.filter((d) => d !== id);
+      }
       return OK;
     }),
     handle(saveLoadout, (ctx, { name }) => {

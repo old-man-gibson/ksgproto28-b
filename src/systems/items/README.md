@@ -325,3 +325,21 @@ Converted with `node scripts/convert-content.mjs items affixes runes`.
   view's `loadoutUids`, which the Pack and the slot picker pass. The array
   is the same object while the shelf is unchanged, so the marks rerun with
   the pack and the shelf only.
+
+
+## UI port U11
+
+Dev-only commands for the debug panel (`src/ui/DebugPanel.svelte`, the old
+`panels/DebugPanel.svelte`). Each handler refuses first in a production
+build (`import.meta.env.PROD`); `tests/debugTools.test.ts` reads that from
+the source, because vitest folds the flag to false.
+
+| Command | Effect | Skip reasons |
+|---|---|---|
+| `items/debug-give { defIds, qty, affix, slots }` | `qty` of each item into the pack (the old panel's `giveAllItems`, `giveAllItemsLoaded`, `giveChosenItem`). A forged exemplar is made as `items/grant` makes it; other items roll their rune slots. `affix`: an affix id, `'roll'` for one drawn from the affix list, `null` for none. `slots`: the rune slots of every item, emptied; `null` keeps the roll. | refused in a production build; `no item has the id "<id>"`; `a whole number of items, 1 or more, not <n>`; `no affix has the id "<id>"`; `a whole number of rune slots, 0 or more, not <n>` |
+| `items/debug-give-runes { ids, qty, silent }` | `qty` of each rune onto the pile (the old `giveRune`, `giveAllRunes`). `silent` writes no log line. | refused in a production build; `no rune has the id "<id>"`; `a whole number of runes, 1 or more, not <n>` |
+
+`mintItem` (one item as `items/grant` makes it) and `addRunes` (the pile and
+its log line, as `grantRune` wrote them) are taken out of those two paths
+for the debug commands to share. `items/grant` and `grantRune` behave as
+before.

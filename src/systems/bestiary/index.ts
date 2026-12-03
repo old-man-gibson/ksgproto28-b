@@ -10,11 +10,15 @@
  * `minKills` with no roll. A habitat is confirmed per spot by sightings.
  */
 import {
+  defineCommand,
   defineEvent,
   defineSystem,
+  handle,
+  OK,
   on,
   registry,
   s,
+  skipped,
   type Ctx,
   type DeepReadonly,
   type DerivedReads,
@@ -231,6 +235,18 @@ export const factLearned = defineEvent<{ monster: string; fact: string }>('besti
 /** A spot was confirmed as a species' habitat. */
 export const habitatConfirmed = defineEvent<{ monster: string; spot: string }>('bestiary/habitat');
 
+/**
+ * DEBUG, not a player action (UI port U11; the old debug panel's "Record
+ * every creature"): every species killed `kills` times through
+ * `recordKill`, so the book fills as hunting fills it: entries, facts, log
+ * lines. Habitats stay empty: those come from sightings at a spot. Refused
+ * in a production build.
+ */
+export const debugRecordKills = defineCommand<{ kills: number }>('bestiary/debug-record-kills');
+
+/** A production build of the page: the debug command is refused. Tests, scripts and the dev server run it. */
+const PRODUCTION = (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true;
+
 // ---- recording ----
 
 function ensureEntry(state: BestiaryState, monsterId: string): BestiaryEntry {
@@ -357,6 +373,15 @@ const system = defineSystem<BestiaryState, BestiaryView>({
   migrations,
   initial: () => ({ entries: {} }),
   content: { bestiary_facts: bestiaryFacts, bestiary_text: bestiaryText },
+
+  commands: [
+    handle(debugRecordKills, (ctx, { kills }) => {
+      if (PRODUCTION) return skipped('the debug record is refused in a production build');
+      if (!Number.isInteger(kills) || kills < 1) return skipped(`a whole number of kills, 1 or more, not ${kills}`);
+      for (const def of MONSTER_LIST) for (let i = 0; i < kills; i++) recordKill(ctx, def.id);
+      return OK;
+    }),
+  ],
 
   events: [
     // The old `encounter` bus event: one sighting per species per fight start.

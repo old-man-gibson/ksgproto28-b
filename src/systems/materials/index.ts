@@ -321,6 +321,17 @@ export const sellStackable = defineCommand<{ id: string; quality: QualityTier; q
 /** Sell every listed stack whole, with one log line. The old `sellStackablesBatch`. */
 export const sellStackablesBatch = defineCommand<{ refs: StackRef[]; noun?: string }>('materials/sell-batch');
 
+/**
+ * DEBUG, not a player action (UI port U11; the old debug panel's material
+ * tools): `qty` of each material into the store. A graded material comes at
+ * each grade in `grades` (C when none is given), a plain one as a count.
+ * Refused in a production build.
+ */
+export const debugGiveMaterials = defineCommand<{ ids: string[]; qty: number; grades?: QualityTier[] }>('materials/debug-give');
+
+/** A production build of the page: the debug command is refused. Tests, scripts and the dev server run it. */
+const PRODUCTION = (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true;
+
 // ---- prices ----
 
 /**
@@ -416,6 +427,21 @@ export default defineSystem<MaterialsState, MaterialsView>({
   ],
 
   commands: [
+    handle(debugGiveMaterials, (ctx, { ids, qty, grades: asked }) => {
+      if (PRODUCTION) return skipped('the debug materials are refused in a production build');
+      const grades: readonly QualityTier[] = asked ?? ['c'];
+      const unknown = ids.find((id) => !MATERIALS[id]);
+      if (unknown !== undefined) return skipped(`no material has the id "${unknown}"`);
+      if (!Number.isInteger(qty) || qty < 1) return skipped(`a whole number of units, 1 or more, not ${qty}`);
+      const badGrade = grades.find((q) => !QUALITY_ORDER.includes(q));
+      if (badGrade !== undefined) return skipped(`no grade has the id "${badGrade}"`);
+      for (const id of ids) {
+        if (isGraded(id)) for (const q of grades) addGraded(ctx.state, id, q, qty);
+        else ctx.state.counts[id] = (ctx.state.counts[id] ?? 0) + qty;
+      }
+      return OK;
+    }),
+
     handle(discardStackable, (ctx, { id, quality, qty }) => {
       const removed = removeStack(ctx.state, id, quality, qty);
       if (removed <= 0) return skipped(`no ${gradeLabel(id, quality)}${MATERIALS[id]?.name ?? id} is held`);

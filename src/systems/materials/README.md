@@ -122,3 +122,10 @@ carries the price of one unit per row and per grade. `materials` now imports
   plain counts and graded stock (the festival's door holding the
   provisions). `materials/return { materials, stock }`: adds them back on
   top of what is held.
+
+
+## UI port U11
+
+| Command | Effect | Skip reasons |
+|---|---|---|
+| `materials/debug-give { ids, qty, grades? }` | Dev only, for the debug panel (the old `giveMaterial`, `giveAllMaterials`). `qty` of each material: a graded one at each of `grades` (default `['c']`), a plain one once. | refused in a production build (`import.meta.env.PROD`, first); `no material has the id "<id>"`; `a whole number of units, 1 or more, not <n>`; `no grade has the id "<id>"` |

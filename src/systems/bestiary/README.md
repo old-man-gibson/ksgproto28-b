@@ -130,3 +130,12 @@ Tests: `tests/bestiary.test.ts`, the cages case of `tests/onboarding.test.ts`.
   search box reads "Search name or tag…" and Clear shows while a filter
   is on, as the old; its place is kept. The "Tags (n)" fold and its chip
   rows are gone.
+
+
+## UI port U11
+
+- Command `bestiary/debug-record-kills { kills }`, dev only, for the debug
+  panel's "Record every creature" (the old `recordAllCreatures`, 20 kills).
+  Records `kills` kills of every creature in the list. Skip reasons:
+  refused in a production build (`import.meta.env.PROD`, first); `a whole
+  number of kills, 1 or more, not <n>`.

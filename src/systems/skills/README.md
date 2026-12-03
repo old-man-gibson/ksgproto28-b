@@ -138,3 +138,15 @@ curve inline.
 - The counter `skill:levels` and the log lines are written after the handler
   returns, not inside it. A discovery pass that manifests two skills sees the
   counter as it was before the first.
+
+
+## UI port U11
+
+Dev-only commands for the debug panel (`src/ui/DebugPanel.svelte`). Each
+handler refuses first in a production build (`import.meta.env.PROD`). This
+system had no command before.
+
+| Command | Effect | Skip reasons |
+|---|---|---|
+| `skills/debug-set-level { id, level }` | The skill at `level` with 0 XP; touches the effects source (the old `setSkill`). | refused in a production build; `no skill has the id "<id>"`; `a whole level, 0 or more, not <n>` |
+| `skills/debug-seed-novelty { domain, keys }` | Writes each key into the novelty ledger of `domain` with the value 1. The panel's "Master every word" sends 20 keys per arcane word, `arcane:<word>,debugseed<i>`, as the old `masterAllWords`. | refused in a production build; `no novelty ledger has the id "<id>"` |

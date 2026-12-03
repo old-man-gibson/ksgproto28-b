@@ -336,3 +336,14 @@ regalia open), the regalia, `holds` (take-out shut).
   UI step).
 - The old field's fallback for an attempt saved without a field seed (the
   field drew its own): every attempt here draws its seed at the door.
+
+
+## UI port U11
+
+Dev-only commands for the debug panel. Each handler refuses first in a
+production build (`import.meta.env.PROD`).
+
+| Command | Effect | Skip reasons |
+|---|---|---|
+| `festival/debug-next-day` | The prep clock one day on (`TICKS_PER_DAY`). | refused in a production build; `no festival hub phase is in progress` |
+| `festival/debug-give-token` | One token into the legacy stash, its seed drawn from `ctx.rng` (the old `giveToken`). | refused in a production build |

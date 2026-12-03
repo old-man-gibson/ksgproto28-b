@@ -336,7 +336,7 @@ Commands:
 | `martial/set-slotted { technique, on }` | not known; already in a slot; all slots in use (also a log line) |
 | `martial/choose-fork { technique, fork }` | no technique has the id; the Honed choice is not open; the fork is not offered |
 | `martial/toggle-sheathe` | no weapon is wielded; only a dagger can be sheathed |
-| `martial/reset`, `martial/clear-fork` (debug) | not known; no fork |
+| `martial/reset`, `martial/clear-fork` (debug) | refused in a production build (UI port U11); not known; no fork |
 | `martial/save-loadout { name }` | a loadout needs a name (blank; the old returned silently) |
 | `martial/apply-loadout { name }`, `martial/delete-loadout { name }` | no loadout is named "<name>" (the old returned silently) |
 
@@ -542,3 +542,18 @@ The panels (UI port U6), placed as the old build placed them:
 - A move's own conditions read in the old words (`describeCondition` of
   `src/ui/triggerPicker.ts`; the event by its id, as the old planner wrote
   it).
+
+
+## UI port U11
+
+Dev-only commands for the debug panel and the Skills panel's dev row (the
+old Skills panel's technique overrides: set reps, set the form, clear the
+fork, reset). Each handler refuses first in a production build
+(`import.meta.env.PROD`); `martial/reset` and `martial/clear-fork` refuse
+there now too.
+
+| Command | Effect | Skip reasons |
+|---|---|---|
+| `martial/debug-learn { ids, form, force, reps }` | Each technique learned as a teacher teaches it (`learnTechnique`); `force` writes the form over a known one; `reps` above 0 writes the executions (the old `learnTech`, `learnAllTech`). | refused in a production build; `no technique has the id "<id>"`; `no form has the id "<id>"`; `a whole number of reps, 0 or more, not <n>` |
+| `martial/debug-set { technique, form?, reps? }` | A known technique's form and executions (reps rounded, at least 0). | refused in a production build; `the technique is not known`; `no form has the id "<id>"`; `a number of reps, not <n>` |
+| `martial/debug-reset-all` | Forgets every technique and empties the drills (the old `resetAllTech`). | refused in a production build; `no technique is known` |

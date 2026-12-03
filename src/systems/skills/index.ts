@@ -5,11 +5,15 @@
  */
 import {
   answer,
+  defineCommand,
   defineEvent,
   defineRequest,
   defineSystem,
+  handle,
+  OK,
   on,
   PLAYER,
+  skipped,
   registry,
   s,
   type Ctx,
@@ -443,6 +447,23 @@ export const skillUnlocked = defineEvent<{ id: string }>('skills/unlock');
 /** A skill's level rose to `level`. One event per level. */
 export const skillLevelUp = defineEvent<{ id: string; level: number }>('skills/levelup');
 
+/**
+ * DEBUG, not a player action (UI port U11; the old debug panel's "Set
+ * level"): the skill held at `level` with no XP, a locked one too. No level
+ * event and no log line, as the old direct write. Refused in a production
+ * build.
+ */
+export const debugSetSkillLevel = defineCommand<{ id: string; level: number }>('skills/debug-set-level');
+
+/**
+ * DEBUG (UI port U11; the old "Master every word"): write each key into the
+ * novelty ledger of `domain` as seen once. Refused in a production build.
+ */
+export const debugSeedNovelty = defineCommand<{ domain: NoveltyDomain; keys: string[] }>('skills/debug-seed-novelty');
+
+/** A production build of the page: the debug commands are refused. Tests, scripts and the dev server run them. */
+const PRODUCTION = (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true;
+
 // ---- modifier source ----
 
 const EFFECTS_SOURCE = 'skills/effects';
@@ -616,6 +637,25 @@ const system: SystemDef<SkillsState, SkillsView> = defineSystem<SkillsState, Ski
       id: EFFECTS_SOURCE,
       collect: ({ state, entity }) => (entity === PLAYER ? effectMods(state) : []),
     },
+  ],
+
+  commands: [
+    handle(debugSetSkillLevel, (ctx, { id, level }) => {
+      if (PRODUCTION) return skipped('the debug skill level is refused in a production build');
+      if (!SKILLS[id]) return skipped(`no skill has the id "${id}"`);
+      if (!Number.isInteger(level) || level < 0) return skipped(`a whole level, 0 or more, not ${level}`);
+      ctx.state.skills[id] = { level, xp: 0 };
+      ctx.touch(EFFECTS_SOURCE);
+      return OK;
+    }),
+
+    handle(debugSeedNovelty, (ctx, { domain, keys }) => {
+      if (PRODUCTION) return skipped('the debug novelty is refused in a production build');
+      if (!NOVELTY_DOMAINS.includes(domain)) return skipped(`no novelty ledger has the id "${domain}"`);
+      const ledger = (ctx.state.novelty[domain] ??= {});
+      for (const key of keys) ledger[key] = 1;
+      return OK;
+    }),
   ],
 
   requests: [

@@ -184,3 +184,15 @@ None: this system has no command and no request.
   map's route line prints a refused ride's terms only for a floor the ladder
   names. `RungView.unlocked` (`floorUnlocked`): the map's tower section offers
   a ride where `world/climb` takes it.
+
+
+## UI port U11
+
+- Command `ladder/debug-clear-below { top }`, dev only, for the debug
+  panel's "Clear every floor below" (the old `clearBelow`). Raises the stat
+  clear counters of every ladder floor whose index is below `top`. It does
+  not check the clears: the next tick does. Skip reasons: refused in a
+  production build (`import.meta.env.PROD`, first); `the first floor left
+  uncleared is a whole number, 1 or more, not <n>`.
+- The panel sends `prestige/debug-hold-stronghold` after it when `top` is
+  above 11, as the old wrote the stronghold.

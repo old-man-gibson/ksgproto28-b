@@ -6,7 +6,7 @@
  * - Paid by: kills, quest turn-ins, a floor's first clear in the run.
  * - Pays: +LEVEL_ATTR_BONUS to all six attributes per level above 1.
  */
-import { defineEvent, defineSystem, on, PLAYER, registry, type DeepReadonly } from '../../kernel';
+import { defineCommand, defineEvent, defineSystem, handle, OK, on, PLAYER, registry, skipped, type DeepReadonly } from '../../kernel';
 import { fillText, logLine, textSchema, type TextRecord } from '../log';
 import { ATTRIBUTE_IDS, statMod, type ModOrigin } from '../stats';
 import levelsTextData from './content/levels_text.json';
@@ -148,6 +148,16 @@ export const raiseStartingLevel = defineEvent<{ level: number }>('levels/raise-s
 /** The level rose to `level`. One event per level. */
 export const levelUp = defineEvent<{ level: number }>('levels/up');
 
+/**
+ * DEBUG, not a player action (UI port U11; the old debug panel's "+100 level
+ * XP" and "+1k level XP"): level XP through `levels/grant-xp`, as a kill pays
+ * it. Refused in a production build.
+ */
+export const debugGrantLevelXp = defineCommand<{ xp: number }>('levels/debug-grant-xp');
+
+/** A production build of the page: the debug command is refused. Tests, scripts and the dev server run it. */
+const PRODUCTION = (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true;
+
 // ---- modifier source ----
 
 const ATTRS_SOURCE = 'levels/attrs';
@@ -177,6 +187,15 @@ export default defineSystem<LevelsState, LevelsView>({
         return ATTRIBUTE_IDS.map((id) => statMod(id, 'add', fromLevel, `Level ${state.level}`, LEVEL));
       },
     },
+  ],
+
+  commands: [
+    handle(debugGrantLevelXp, (ctx, { xp }) => {
+      if (PRODUCTION) return skipped('the debug level XP is refused in a production build');
+      if (!Number.isFinite(xp) || xp <= 0) return skipped(`an amount above 0, not ${xp}`);
+      ctx.emit(grantLevelXp, { xp });
+      return OK;
+    }),
   ],
 
   events: [
