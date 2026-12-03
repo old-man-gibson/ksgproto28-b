@@ -29,9 +29,9 @@
   import SkyPanel from '../weather/SkyPanel.svelte';
   import AscentPanel from '../atlas/AscentPanel.svelte';
   import MapCard from '../atlas/MapCard.svelte';
-  import { benchesAt, lastStanding, noteStanding } from '../atlas/standing.svelte';
+  import { benchesAt, lastStanding, noteStanding, type BenchFeature } from '../atlas/standing.svelte';
   import StationsRow from '../stations/StationsRow.svelte';
-  import world, { cancelPlan, getSpot, selectActivity, setIntent, spotActivities } from './index';
+  import world, { cancelPlan, getSpot, selectActivity, setIntent, SPOTS, spotActivities, towerAt } from './index';
 
   // The Location panel. Layout rule: nothing here changes size or position
   // with per-tick or per-fight state. The place line, the status line and the
@@ -67,6 +67,24 @@
     noteStanding(viewOf);
     return view.travel ? lastStanding().benches : benchesHere;
   });
+
+  /** The place the sections show is a ladder place (the tower's hub, a band hub, a floor): standing, here; walking, where the player last stood. */
+  const keptLadder = $derived.by(() => {
+    noteStanding(viewOf);
+    return view.travel ? !!lastStanding().ladder : !!view.tower;
+  });
+
+  /**
+   * The ladder places with benches in content: floor 15's Hall and Workshop,
+   * Kystel's Anvil on floor 17. Their lists keep the Workbenches' room at
+   * every ladder place (UI port U9i).
+   */
+  const LADDER_BENCH_SPOTS = Object.values(SPOTS)
+    .filter((s) => (s.benches?.length ?? 0) > 0 && towerAt(s.id))
+    .map((s) => s.id);
+
+  /** Each ladder place's benches as the room shows them, for the kept room: laid out, not drawn. */
+  const ladderRooms = $derived(LADDER_BENCH_SPOTS.map((id) => benchesAt(viewOf(atlas).features, id)).filter((list) => list.length > 0));
 
   // The Activities box (UI port U9e): two rows of buttons in every state. It scrolls only when its row is taller;
   // otherwise it clips nothing (floor 0's pointer draws its ring past the button). A new place starts at the top.
@@ -266,36 +284,52 @@
        drawn only while standing (the old drew the clone buttons in the standing strip), its room kept while walking. -->
   <CloneActivities />
 
-  <!-- First of the place's sections (UI port U9f): the ladder stands at every place of a floor, and the sections below
-       it come and go with the place (the Sea readout on floor 11, the Festival readout). Nothing above it changes
-       height at a change of place; it does not get shorter while a section under it is laid out (UI port U9g). The
-       old drew it at the panel's end. -->
+  <!-- The benches standing here, as the old Location panel's 🛠️ Workbenches: furniture of the place, not drawn while
+       walking. A walk keeps the room of the ones where the player last stood, laid out and not drawn (UI port U9e).
+       Above the Ascent panel, as the old drew them (UI port U9i, the user's pick of 2026-12-02). At a ladder place
+       their room is the tallest list of the ladder places with benches, laid out and not drawn where none stand, so
+       the Ascent panel under them stands at one height at every ladder place. A city place keeps no room. -->
+  {#if keptBenches.length || keptLadder}
+    {@const away = !!view.travel}
+    {@const none = keptBenches.length === 0}
+    <h2 class:away class:off={none} inert={away || none}>🛠️ Workbenches</h2>
+    <div class="bench-room">
+      {#if keptLadder}
+        {#each ladderRooms as room, i (i)}
+          <div class="card benches off" aria-hidden="true" inert>
+            {#each room as b (b.bench)}{@render bench(b, false)}{/each}
+          </div>
+        {/each}
+      {/if}
+      {#if !none}
+        <div class="card benches" class:away inert={away} data-testid="location-benches">
+          {#each keptBenches as b (b.bench)}{@render bench(b, true)}{/each}
+        </div>
+      {/if}
+    </div>
+  {/if}
+
+  <!-- The place's ladder (UI port U9f): at every place of a floor, under the Workbenches' room (UI port U9i); the
+       sections below it come and go with the place (the Sea readout on floor 11, the Festival readout). Nothing above it
+       changes height at a change between ladder places; it does not get shorter while a section under it is laid out
+       (UI port U9g). The old drew it at the panel's end. -->
   <AscentPanel />
 
   <SeaPanel />
   <FestivalPanel />
   <SkyPanel />
-
-  <!-- The benches standing here, as the old Location panel's 🛠️ Workbenches: furniture of the place, not drawn while
-       walking. A walk keeps the room of the ones where the player last stood, laid out and not drawn (UI port U9e).
-       Last in the panel (UI port U9f): benches that come or go at an arrival move no box after them, and the room
-       they leave is held at the panel's end (`panelEl`). The old drew them above the place's other sections. -->
-  {#if keptBenches.length}
-    {@const away = !!view.travel}
-    <h2 class:away inert={away}>🛠️ Workbenches</h2>
-    <div class="card benches" class:away inert={away} data-testid="location-benches">
-      {#each keptBenches as b (b.bench)}
-        <button type="button" class="bench" data-testid="bench-{b.bench}" onclick={() => openPanelNow(BENCH_PANELS[b.bench], b.bench)}>
-          <span class="bench-icon" aria-hidden="true">{b.icon}</span>
-          <span class="bench-label">
-            <b>{b.label}</b>
-            <span class="dim">{benchLine(b.bench)}</span>
-          </span>
-        </button>
-      {/each}
-    </div>
-  {/if}
 </section>
+
+<!-- A bench's button. `live`: the list of the place shown; a copy that keeps the room has no test id. -->
+{#snippet bench(b: BenchFeature, live: boolean)}
+  <button type="button" class="bench" data-testid={live ? `bench-${b.bench}` : undefined} onclick={() => openPanelNow(BENCH_PANELS[b.bench], b.bench)}>
+    <span class="bench-icon" aria-hidden="true">{b.icon}</span>
+    <span class="bench-label">
+      <b>{b.label}</b>
+      <span class="dim">{benchLine(b.bench)}</span>
+    </span>
+  </button>
+{/snippet}
 
 <style>
   .panel {
@@ -446,6 +480,21 @@
   /* A section the old drew only while standing, kept in its place while walking: laid out, not drawn, inert. */
   .away {
     visibility: hidden;
+  }
+
+  /* The Workbenches' room kept at a ladder place where none stand, and a ladder place's list that keeps it: laid out,
+     not drawn (UI port U9i). */
+  .off {
+    visibility: hidden;
+  }
+
+  /* One cell for the list of the place shown and the ladder places' lists: the tallest sets its height (UI port U9i). */
+  .bench-room {
+    display: grid;
+  }
+
+  .bench-room > .benches {
+    grid-area: 1 / 1;
   }
 
   .act {

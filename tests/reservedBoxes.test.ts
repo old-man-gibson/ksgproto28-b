@@ -84,9 +84,10 @@ import { PLAYER, type Command, type Kernel } from '../src/kernel';
 import { ARCANE_WORD_LIST } from '../src/systems/arcane/defs';
 import { composeArcane, COOLDOWN_RANGE, MAX_STACK, splitWordId } from '../src/systems/arcane/grammar';
 import { maxSentenceWords } from '../src/systems/arcane/legal';
+import atlas from '../src/systems/atlas';
 import AscentPanel from '../src/systems/atlas/AscentPanel.svelte';
 import MapCard from '../src/systems/atlas/MapCard.svelte';
-import { lastStanding, noteStanding } from '../src/systems/atlas/standing.svelte';
+import { benchesAt, lastStanding, noteStanding } from '../src/systems/atlas/standing.svelte';
 import { legTime } from '../src/systems/atlas/route';
 import CharacterPanel from '../src/systems/attributes/CharacterPanel.svelte';
 import ActiveSkills, { ACTION_WHEN, BUFF_WIDEST, CLOCK_WHEN, CLOCK_WIDEST, NOT_READY, TECHNIQUE_WHEN } from '../src/systems/combat/ActiveSkills.svelte';
@@ -109,7 +110,7 @@ import SeaReadout from '../src/systems/sea/SeaReadout.svelte';
 import { stayLabel } from '../src/systems/stations';
 import { applyStatus } from '../src/systems/statuses';
 import StationsRow, { STAY_WIDEST, TIME_MARKS, TIME_WIDEST } from '../src/systems/stations/StationsRow.svelte';
-import world, { climb as climbCommand, selectActivity, soleCombatActivity, SPOTS, travelTo, type WorldState, type WorldView } from '../src/systems/world';
+import world, { climb as climbCommand, selectActivity, soleCombatActivity, SPOTS, towerAt, travelTo, type WorldState, type WorldView } from '../src/systems/world';
 import LocationPanel from '../src/systems/world/LocationPanel.svelte';
 import Figure from '../src/ui/components/Figure.svelte';
 import { viewOf } from '../src/ui/game.svelte';
@@ -938,13 +939,13 @@ describe('the Location panel: the Workbenches and the Ascent panel keep their ro
     expect(source).toContain("frame.addEventListener('scroll', giveBack, { passive: true });");
   });
 
-  it('the Ascent panel first of the place’s sections after the clone row (UI ports U9f, U9g), the Workbenches last: at the three ladder places with benches', () => {
+  it('after the clone row the Workbenches, then the Ascent panel (UI port U9i: the old order; U9f to U9h drew the Workbenches last), then the sections that come and go with the place: at the three ladder places with benches', () => {
     const source = readFileSync('src/systems/world/LocationPanel.svelte', 'utf8');
     const markup = source.slice(source.lastIndexOf('</script>'), source.indexOf('<style>'));
-    // The Activities card, the clone row (one height everywhere), the Ascent panel, the sections that come and go with
-    // the place, the benches.
+    // The Activities card, the clone row (one height everywhere), the benches or their room, the Ascent panel, the
+    // sections that come and go with the place.
     expect(markup).toMatch(
-      /\n {6}<\/div>\n {4}<\/div>\n {2}<\/div>\n\n {2}<!--[^]*?-->\n {2}<CloneActivities \/>\n\n {2}<!--[^]*?-->\n {2}<AscentPanel \/>\n\n {2}<SeaPanel \/>\n {2}<FestivalPanel \/>\n {2}<SkyPanel \/>\n\n {2}<!--[^]*?-->\n {2}\{#if keptBenches\.length\}[^]*?\n {2}\{\/if\}\n<\/section>\n/,
+      /\n {6}<\/div>\n {4}<\/div>\n {2}<\/div>\n\n {2}<!--[^]*?-->\n {2}<CloneActivities \/>\n\n {2}<!--[^]*?-->\n {2}\{#if keptBenches\.length \|\| keptLadder\}[^]*?\n {2}\{\/if\}\n\n {2}<!--[^]*?-->\n {2}<AscentPanel \/>\n\n {2}<SeaPanel \/>\n {2}<FestivalPanel \/>\n {2}<SkyPanel \/>\n<\/section>\n/,
     );
     for (const [spot, benches] of [
       ['f15_hall', ['cooking']],
@@ -956,9 +957,8 @@ describe('the Location panel: the Workbenches and the Ascent panel keep their ro
       expect(benchesOf(html)?.buttons, spot).toEqual(benches);
       const ascent = html.indexOf('data-testid="ascent-panel"');
       expect(ascent, spot).toBeGreaterThan(0);
-      expect(html.indexOf('🛠️ Workbenches</h2>'), spot).toBeGreaterThan(ascent);
-      // Nothing after them in the panel.
-      expect(html.slice(html.indexOf('data-testid="location-benches"')), spot).toMatch(/^[^]*?<\/button>\s*<\/div>\s*<\/section>\s*$/);
+      expect(html.indexOf('🛠️ Workbenches</h2>'), spot).toBeLessThan(ascent);
+      expect(html.indexOf('data-testid="location-benches"'), spot).toBeLessThan(ascent);
     }
   });
 
@@ -1782,5 +1782,84 @@ describe('the Ascent panel: the player’s band in a slot, every band on a line 
     expect(ring).toContain('outline: var(--ring-w) solid var(--ring);');
     expect(ring).toContain('outline-offset: var(--ring-offset);');
     expect(ruleOf(css, '.line')).toContain('border: 1px solid var(--edge);');
+  });
+});
+
+describe('the Location panel: the Workbenches above the Ascent panel, their room kept at every ladder place (UI port U9i, the user’s pick of 2026-12-02)', () => {
+  /** The Workbenches as rendered: the heading's tag, the room's copies (their benches) and the list drawn. */
+  const roomOf = (body: string) => {
+    const html = bare(body);
+    const head = /<h2([^>]*)>🛠️ Workbenches<\/h2>/.exec(html);
+    const from = html.indexOf('<div class="bench-room');
+    if (!head || from < 0) return null;
+    const room = html.slice(from, html.indexOf('data-testid="ascent-panel"') > from ? html.indexOf('data-testid="ascent-panel"') : undefined);
+    const cards = [...room.matchAll(/<div class="card benches([^"]*)"([^>]*)>([\s\S]*?)<\/div>/g)].map((m) => ({
+      off: /\boff\b/.test(m[1]),
+      hidden: m[2].includes('aria-hidden="true"'),
+      inert: /\binert\b/.test(m[2]),
+      live: m[2].includes('data-testid="location-benches"'),
+      benches: [...m[3].matchAll(/<button[^>]*>[\s\S]*?<\/button>/g)].map((b) => /data-testid="bench-([^"]+)"/.exec(b[0])?.[1] ?? 'copy'),
+      count: [...m[3].matchAll(/<button/g)].length,
+    }));
+    return { head: head[1], copies: cards.filter((c) => !c.live), live: cards.find((c) => c.live) ?? null };
+  };
+  const LISTS = [['cooking'], ['alchemy', 'forging'], ['forging']];
+
+  it('the ladder places with benches are floor 15’s Hall and Workshop and Kystel’s Anvil; no shutter hides a bench there, so their lists are whole from a run’s start', () => {
+    const places = Object.values(SPOTS).filter((s) => (s.benches?.length ?? 0) > 0 && towerAt(s.id)).map((s) => s.id);
+    expect(places).toEqual(['f15_hall', 'f15_workshop', 'f17_hamlet_forge']);
+    standingAt('ascent_foot');
+    for (const spot of places) expect(benchesAt(viewOf(atlas).features, spot).map((b) => b.bench), spot).toEqual(SPOTS[spot].benches);
+    const css = styleOf('src/systems/world/LocationPanel.svelte');
+    expect(ruleOf(css, '.bench-room')).toContain('display: grid;');
+    expect(ruleOf(css, '.bench-room > .benches')).toContain('grid-area: 1 / 1;');
+    expect(ruleOf(css, '.off')).toContain('visibility: hidden;');
+  });
+
+  it('at a ladder place with no bench: the heading and every ladder place’s list laid out, not drawn, inert, with no test id; nothing drawn', () => {
+    for (const spot of ['ascent_foot', 'f1_landing', 'castle_court', 'f15_dark_room', 'f17_landing', 'f20_river_road']) {
+      standingAt(spot);
+      expect(towerAt(spot), spot).not.toBeNull();
+      const room = roomOf(render(LocationPanel).body);
+      expect(room, spot).not.toBeNull();
+      expect(room!.head, spot).toMatch(/class="[^"]*\boff\b/);
+      expect(room!.head, spot).toMatch(/\binert\b/);
+      expect(room!.live, spot).toBeNull();
+      expect(room!.copies.map((c) => c.count), spot).toEqual(LISTS.map((l) => l.length));
+      for (const c of room!.copies) expect({ off: c.off, hidden: c.hidden, inert: c.inert, ids: c.benches.every((b) => b === 'copy') }, spot).toEqual({ off: true, hidden: true, inert: true, ids: true });
+    }
+  });
+
+  it('at a ladder place with benches: the heading and the place’s list drawn in the cell with every ladder place’s list', () => {
+    for (const [spot, benches] of [
+      ['f15_hall', ['cooking']],
+      ['f15_workshop', ['alchemy', 'forging']],
+      ['f17_hamlet_forge', ['forging']],
+    ] as const) {
+      standingAt(spot);
+      const room = roomOf(render(LocationPanel).body)!;
+      expect(room.head, spot).not.toMatch(/\boff\b|\binert\b|\baway\b/);
+      expect(room.live, spot).toMatchObject({ off: false, hidden: false, inert: false, benches });
+      expect(room.copies.map((c) => c.count), spot).toEqual(LISTS.map((l) => l.length));
+    }
+  });
+
+  it('a city place keeps no room: its own list drawn alone where benches stand, no heading where none stand; a walk from a ladder place keeps the ladder room', () => {
+    standingAt('granary_kitchens');
+    const kitchens = roomOf(render(LocationPanel).body)!;
+    expect(kitchens.copies).toEqual([]);
+    expect(kitchens.live?.benches).toEqual(['cooking']);
+    standingAt('granary_gate');
+    expect(towerAt('granary_gate')).toBeNull();
+    expect(roomOf(render(LocationPanel).body)).toBeNull();
+    // From the tower's foot to the gate: the walk keeps the ladder room, not drawn; the arrival drops it.
+    const k = standingAt('ascent_foot');
+    noteStanding(viewOf);
+    expect(k.dispatch(travelTo({ to: 'granary_gate' })).ok).toBe(true);
+    const walking = roomOf(render(LocationPanel).body)!;
+    expect(walking.head).toMatch(/\baway\b/);
+    expect(walking.copies.map((c) => c.count)).toEqual(LISTS.map((l) => l.length));
+    arrive(k);
+    expect(roomOf(render(LocationPanel).body)).toBeNull();
   });
 });
