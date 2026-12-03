@@ -74,7 +74,17 @@
  * - The Stations row and the Activities box: a focused control's ring whole
  *   above a drawn scrollbar and when its box scrolls.
  *
- * Layout itself is measured in the browser (docs/UI.md, U9b to U9g); these
+ * UI port U9i: the user's two picks of 2026-12-02 (U9h's questions).
+ *
+ * - The Ascent panel: the band the player stands in, in a slot as tall as the
+ *   tallest band; every band on a line under it in the old order, a band not
+ *   reached on a blank line; a line's press shows its band in the slot until
+ *   the next arrival or a press on the player's own band's line.
+ * - The Location panel: the Workbenches above the Ascent panel again (the old
+ *   order; U9f's order taken back), their room kept at every ladder place as
+ *   tall as the tallest ladder place's Workbenches.
+ *
+ * Layout itself is measured in the browser (docs/UI.md, U9b to U9i); these
  * hold the structure that gives it.
  */
 import { readdirSync, readFileSync } from 'node:fs';

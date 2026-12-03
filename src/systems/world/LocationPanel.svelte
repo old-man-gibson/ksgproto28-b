@@ -111,9 +111,11 @@
 
   /**
    * The room the place's sections leave at a change of place (UI port U9f).
-   * The Workbenches close the panel; when they leave at an arrival, a frame
-   * scrolled to the panel's end loses that much height, its scroll is pulled
-   * back, and every box in view is drawn lower. Before a change of place
+   * The place's last sections close the panel (the Ascent panel, the Sea,
+   * Festival and Sky readouts; the Workbenches stand above the Ascent panel
+   * since UI port U9i); when one leaves at an arrival, a frame scrolled to
+   * the panel's end loses that much height, its scroll is pulled back, and
+   * every box in view is drawn lower. Before a change of place
    * reaches the page the panel takes its height as its least height. The
    * room left empty at its end is given back once that cannot pull the
    * frame's scroll back: at once when the frame does not reach it, else when
