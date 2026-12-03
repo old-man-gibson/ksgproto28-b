@@ -3312,7 +3312,9 @@ colour-vision check between bars) is part two's.
 - The verifier takes screenshots at 1440x900. No phone screenshots before
   U10 (D3).
 - Nothing moves when values change: sample the box positions across a
-  fight.
+  fight, with `npm run boxes` (`docs/BOXES.md`: how to run it on the dev
+  server and on the build without the art, how to read its report against
+  the U9i baseline). Section 7 holds the rules that keep a box still.
 - The `speed` test ratios do not drop.
 - No licensed pixels in git and no screenshots of them in git.
 - The branch is merged into `main` on the user's word.
