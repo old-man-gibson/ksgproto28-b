@@ -84,6 +84,13 @@
   const during = $derived(viewOf(tutorial).step !== null);
   const target = $derived(targetNow());
 
+  /**
+   * The spot underfoot, a string of its own: an effect that reads it runs
+   * again only when the player stands somewhere else. The world's view is a
+   * new object at every publish while the world moves (a walk or a ride, the
+   * royale field), and Svelte tracks the object read, not the field.
+   */
+  const hereId = $derived(view.spot.id);
   /** Where the journey under way ends, or null standing. */
   const endId = $derived(chart.journey ? (chart.journey.plan.at(-1) ?? chart.journey.to) : null);
   /** What the map is about: the end of the journey while walking (once known), else the spot underfoot. */
@@ -178,9 +185,11 @@
     areaOverride = areaId;
   }
 
-  // Arriving on another stop shows its plan again.
+  // Arriving on another stop shows its plan again. Keyed on the spot's id: keyed
+  // on the view, the row picked was dropped at the next tick while the world
+  // moved (found in UI port U9h; tests/mapPick.test.ts).
   $effect(() => {
-    void view.spot.id;
+    void hereId;
     untrack(() => {
       areaOverride = null;
       picked = null;

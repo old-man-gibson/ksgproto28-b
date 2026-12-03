@@ -37,8 +37,16 @@
     refused = result.ok ? null : (result.reason ?? 'refused');
   }
 
+  /**
+   * The stop on show, a string of its own. `stop` is a new object at every
+   * publish while the game runs: an effect that read `stop?.key` ran again at
+   * every publish and dropped the refusal at the next tick
+   * (tests/mapPick.test.ts).
+   */
+  const stopKey = $derived(stop?.key ?? null);
+  // Another stop picked: its detail shows no refusal.
   $effect(() => {
-    void stop?.key;
+    void stopKey;
     refused = null;
   });
 
