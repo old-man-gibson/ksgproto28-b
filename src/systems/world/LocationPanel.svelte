@@ -458,14 +458,19 @@
      much padding, so the buttons keep their place and a focus ring is not cut when it scrolls. */
   .acts-box {
     --act-h: max(var(--tap), calc(2 * var(--space-2) + 1.4em + 2px));
+    display: flex;
+    align-items: flex-start;
     box-sizing: content-box;
     height: calc(2 * var(--act-h) + var(--space-2));
     margin: calc(-1 * var(--ring-reach));
     padding: var(--ring-reach);
   }
 
-  /* The row fills the box, its lines from the top: its own box changes only where it is taller and scrolls. */
+  /* The row fills the box, its lines from the top: its own box changes only where it is taller and scrolls. Its width
+     is the box's less a thin scrollbar's room (below). */
   .acts-box > .acts {
+    flex: 1 1 0;
+    min-width: 0;
     min-height: 100%;
     align-content: flex-start;
   }
@@ -500,6 +505,24 @@
        port U9g). */
     scroll-padding-block: calc(var(--ring-reach) + 1px);
     scrollbar-width: thin;
+  }
+
+  /* A thin scrollbar's room at the box's end in every state (UI port U11). While the box does not scroll, an empty box
+     that always has a thin scrollbar keeps the room, laid out and not drawn; while it scrolls, its own scrollbar takes
+     it. The row keeps one width: before, where the browser draws scrollbars, the three cells narrowed by 3.3 px each
+     at a place whose row scrolls and widened back at the next. Where scrollbars are drawn over the content, both are
+     0 px wide. The box itself scrolls only while its row is taller: floor 0's pointer draws its ring past the button. */
+  .acts-box::after {
+    content: '';
+    flex: none;
+    align-self: stretch;
+    overflow-y: scroll;
+    scrollbar-width: thin;
+    visibility: hidden;
+  }
+
+  .acts-box.over::after {
+    content: none;
   }
 
   /* A box that scrolls is a tab stop when it holds no control (Chromium): its

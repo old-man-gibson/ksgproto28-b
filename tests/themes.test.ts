@@ -533,6 +533,16 @@ describe('components: the shared cues (UI port U9b)', () => {
     'src/systems/atlas/MapCard.svelte .regions .tab:focus-visible': "a region tab in the map's one-line strip, which clips and scrolls a focused tab into view",
   };
 
+  /**
+   * Boxes that scroll and are never focused, so they draw no ring: a
+   * pseudo-element, not drawn (visibility hidden). Keyed by file and
+   * selector.
+   */
+  const UNFOCUSED_SCROLLERS: Record<string, string> = {
+    'src/systems/world/LocationPanel.svelte .acts-box::after':
+      "a thin scrollbar's room at the Activities box's end while the box does not scroll, laid out and not drawn (UI port U11)",
+  };
+
   /** The selectors of a component's boxes that scroll (overflow auto or scroll). */
   const scrollersOf = (rules: Rule[]) =>
     rules.filter((r) => /auto|scroll/.test([r.decls.overflow, r.decls['overflow-x'], r.decls['overflow-y']].join(' '))).flatMap((r) => r.selectors);
@@ -541,6 +551,7 @@ describe('components: the shared cues (UI port U9b)', () => {
     const bad: string[] = [];
     for (const { file, rules } of parsed) {
       for (const s of new Set(scrollersOf(rules))) {
+        if (`${file.replace(/\\/g, '/')} ${s}` in UNFOCUSED_SCROLLERS) continue;
         if (!rules.some((r) => r.decls.outline === RING && r.selectors.includes(`${s}:focus-visible`))) bad.push(`${file}: ${s}`);
       }
     }
@@ -685,6 +696,13 @@ describe('components: the shared cues (UI port U9b)', () => {
       const at = key.indexOf(' ');
       const p = byFile.get(key.slice(0, at));
       if (!p?.rules.some((r) => r.selectors.join(', ') === key.slice(at + 1) && r.decls['outline-offset'] === 'var(--ring-inset)')) stale.push(key);
+    }
+    for (const key of Object.keys(UNFOCUSED_SCROLLERS)) {
+      const at = key.indexOf(' ');
+      const selector = key.slice(at + 1);
+      const p = byFile.get(key.slice(0, at));
+      const listed = /::(before|after)$/.test(selector) && p?.rules.some((r) => r.selectors.includes(selector) && r.decls['overflow-y'] === 'scroll' && r.decls.visibility === 'hidden');
+      if (!listed) stale.push(key);
     }
     for (const key of Object.keys(OWN_EDGES)) {
       const [file, ...rest] = key.split(' ');

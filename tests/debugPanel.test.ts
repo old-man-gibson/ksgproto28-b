@@ -110,6 +110,8 @@ describe('the panel', () => {
     expect(rule).toContain('position: fixed;');
     expect(rule).toContain('overflow-y: auto;');
     expect(rule).toContain('scrollbar-gutter: stable;');
+    // A control that Tab scrolls into view keeps its whole ring inside the scroll.
+    expect(rule).toContain('scroll-padding-block: calc(var(--ring-reach) + 1px);');
   });
 
   it("sits above the dev log's button, a tap high, so the footer's switch stays in reach while it is open", () => {

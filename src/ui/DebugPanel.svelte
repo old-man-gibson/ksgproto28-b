@@ -537,6 +537,9 @@
     max-height: 78vh;
     overflow-y: auto;
     scrollbar-gutter: stable;
+    /* Room for a focused control's ring when Tab scrolls it into view, and a pixel more for a control that is not a
+       whole number of pixels tall (the Location panel's rule, U9g): without it 1.3 to 4.1 px of the ring was cut. */
+    scroll-padding-block: calc(var(--ring-reach) + 1px);
     padding: var(--space-3);
     border: 1px solid var(--color-accent);
     border-radius: var(--radius);

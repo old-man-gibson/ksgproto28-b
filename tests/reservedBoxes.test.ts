@@ -1907,6 +1907,24 @@ describe('the boxes U9i found moving (UI port U11)', () => {
     expect(cellsOf(render(LocationPanel).body)).toBeNull();
   });
 
+  it('the Activities row keeps one width whether its box scrolls or not: a thin scrollbar’s room kept at the box’s end', () => {
+    // Before, where the browser draws scrollbars, the three cells narrowed by 3.3 px each at a place whose row scrolls.
+    expect(ruleOf(location, '.acts-box')).toContain('display: flex;');
+    const row = ruleOf(location, '.acts-box > .acts');
+    expect(row).toContain('flex: 1 1 0;');
+    expect(row).toContain('min-width: 0;');
+    // While the box does not scroll: an empty box that always has a thin scrollbar, laid out and not drawn.
+    const gutter = ruleOf(location, '.acts-box::after');
+    for (const decl of ["content: '';", 'flex: none;', 'align-self: stretch;', 'overflow-y: scroll;', 'scrollbar-width: thin;', 'visibility: hidden;']) {
+      expect(gutter, decl).toContain(decl);
+    }
+    // While it scrolls: its own scrollbar, as thin, takes the room.
+    expect(ruleOf(location, '.acts-box.over')).toContain('scrollbar-width: thin;');
+    expect(ruleOf(location, '.acts-box.over::after')).toContain('content: none;');
+    // The box scrolls only while its row is taller: floor 0's pointer draws its ring past the button.
+    expect(ruleOf(location, '.acts-box')).not.toContain('overflow');
+  });
+
   it('the hunt in the first cell and the search of the place in the second wherever they stand; the first cell kept where the search stands without a hunt', () => {
     for (const [spot, cells] of [
       ['f6_great_hall', ['hunt']],
