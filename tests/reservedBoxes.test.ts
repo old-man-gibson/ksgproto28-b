@@ -99,7 +99,7 @@ import { CORE, grantFacet, switchFacet } from '../src/systems/facet';
 import festival, { DARK_FLOOR, ROYALE_FLOOR, type FestivalAttemptView } from '../src/systems/festival';
 import FestivalReadout from '../src/systems/festival/FestivalReadout.svelte';
 import { fmt } from '../src/systems/items';
-import { endNotice, FLOORS, topRung } from '../src/systems/ladder';
+import { BANDS, endNotice, FLOORS, floorsInBand, topRung } from '../src/systems/ladder';
 import { entryPositions, MASTERY_LADDER, MAX_MASTERY_TIER, moveOf, POSITIONS, rungThreshold, TECHNIQUE_LIST } from '../src/systems/martial';
 import { MONSTER_LIST } from '../src/systems/monsters';
 import { PSIONIC } from '../src/systems/psionic/defs';
@@ -1399,7 +1399,7 @@ describe('the Location panel’s sections between the Activities card and the Wo
     expect(source).toMatch(/\{:else if onField && royale && plan\}\n {6}<div class="card" data-testid="festival-field">\n {8}<RoyaleFieldReadout [^\n]*\/>\n {6}<\/div>\n {4}\{\/if\}\n {2}<\/div>\n\{\/if\}\n/);
   });
 
-  it('the Ascent panel: each card and band keeps its least height while the panel is open, a change of floor included; the panel’s box while a section after it is laid out; the player’s own fold gives the room back at once', () => {
+  it('the Ascent panel: each card and band keeps its least height while the panel is open, a change of floor included; the panel’s box while a section after it is laid out; no band folds in the panel (UI port U9i)', () => {
     const source = readFileSync('src/systems/atlas/AscentPanel.svelte', 'utf8');
     expect(source).toContain('for (let n = el.nextElementSibling; n; n = n.nextElementSibling) if (n.getClientRects().length) return true;');
     // Every height read, then every least height written: one layout.
@@ -1415,15 +1415,15 @@ describe('the Location panel’s sections between the Activities card and the Wo
     expect(source).toMatch(
       /\$effect\(\(\) => \{\n {4}void kept;\n {4}untrack\(\(\) => \{\n {6}if \(box\?\.style\.minHeight && !laidOutAfter\(box\)\) box\.style\.minHeight = '';\n {4}\}\);\n {2}\}\);/,
     );
-    // Nothing else gives room back: the box with no section after it, and the player's own fold (the box and the bands).
-    expect(source.match(/\.style\.minHeight = ''/g)).toHaveLength(3);
-    // The player's own fold: the box and the bands take their heights at once.
-    expect(source).toMatch(
-      /if \(box && open !== bandIsOpen\(bandId, foldable\)\) \{\n {6}box\.style\.minHeight = '';\n {6}for \(const el of box\.querySelectorAll<HTMLElement>\('\.band'\)\) el\.style\.minHeight = '';\n {4}\}/,
-    );
-    expect(source).toContain('bind:open={() => g.open, (v) => fold(g.band.id, g.foldable, v)}');
+    // Nothing else gives room back: the box with no section after it. The player's fold of a band gave the box and the
+    // bands their heights at once until UI port U9i; the band lines take its place (a band is shown in the slot or
+    // stands on its line), so no band folds in the panel and no fold gives room back.
+    expect(source.match(/\.style\.minHeight = ''/g)).toHaveLength(1);
+    expect(source).not.toContain('<details');
+    expect(source).not.toContain('bind:open');
+    expect(source).not.toContain('setBandOpen');
     expect(source).toContain('data-testid="ascent-panel" bind:this={box}>');
-    expect(source).toContain('<details class="band" class:fixed={!g.foldable}');
+    expect(source).toContain('<div class="band" class:off={!shown}');
     expect(source).toContain('<div class="rung" class:current={stop.current}');
     // A least height holds the whole card: border box.
     expect(ruleOf(styleOf('src/systems/atlas/AscentPanel.svelte'), '.rung')).toContain('box-sizing: border-box;');
@@ -1593,13 +1593,194 @@ describe('the Ascent panel: a card keeps the room of every term list it can show
     clearBelow(k, top.index + 1);
     expect(lineOf(render(AscentPanel).body)).toEqual({ off: false, hidden: false, text: endNotice(top) });
     const source = readFileSync('src/systems/atlas/AscentPanel.svelte', 'utf8');
-    expect(source).toMatch(/\n {4}\{#if section\.end\}\n {6}<div class="dim">\{section\.end\}<\/div>\n {4}\{:else if endRoom\}\n {6}<div class="dim off" aria-hidden="true">\{endRoom\}<\/div>\n {4}\{\/if\}\n {4}\{#each section\.groups as g/);
+    // Above the bands: the slot follows it (UI port U9i; U9h's bands followed it as one list).
+    expect(source).toMatch(
+      /\n {4}\{#if section\.end\}\n {6}<div class="dim">\{section\.end\}<\/div>\n {4}\{:else if endRoom\}\n {6}<div class="dim off" aria-hidden="true">\{endRoom\}<\/div>\n {4}\{\/if\}\n {4}<!--[^]*?-->\n {4}<div class="slot" data-testid="ascent-slot">/,
+    );
   });
 
   it('the forfeit note at the panel’s end, after the Foot’s card', () => {
     const source = readFileSync('src/systems/atlas/AscentPanel.svelte', 'utf8');
     expect(source).toMatch(
-      /\n {4}<div class="floors">\{@render card\(section\.foot\)\}<\/div>\n {4}<!--[^]*?-->\n {4}\{#if section\.inFestival \|\| noteRoom\}\n {6}<p class="forfeit-note" class:off=\{!section\.inFestival\}>\n[^]*?\n {6}<\/p>\n {4}\{\/if\}\n {2}<\/section>\n\{\/if\}\n/,
+      /\n {4}<div class="floors">\{@render card\(section\.foot, true, true\)\}<\/div>\n {4}<!--[^]*?-->\n {4}\{#if section\.inFestival \|\| noteRoom\}\n {6}<p class="forfeit-note" class:off=\{!section\.inFestival\}>\n[^]*?\n {6}<\/p>\n {4}\{\/if\}\n {2}<\/section>\n\{\/if\}\n/,
     );
+  });
+});
+
+// ---- UI port U9i ----
+
+/** The bands of the Ascent, in the old's order: highest first, "so climbing reads upward". */
+const ASCENT_BANDS = Object.values(BANDS)
+  .filter((b) => b.towerId === FLOORS.ascent_f1.towerId)
+  .sort((a, b) => b.index - a.index);
+
+/** The Ascent panel's slot as rendered: each band's block in order, its marks, its head's words and its cards. */
+function slotOf(body: string) {
+  const html = bare(body);
+  const from = html.indexOf('data-testid="ascent-slot"');
+  const to = html.indexOf('<div class="lines', from);
+  expect(from).toBeGreaterThan(0);
+  expect(to).toBeGreaterThan(from);
+  return html
+    .slice(from, to)
+    .split(/<div class="band(?=[ "])/)
+    .slice(1)
+    .map((chunk) => {
+      const tag = chunk.slice(0, chunk.indexOf('>'));
+      const head = /<div class="band-head[^"]*">([\s\S]*?)<\/div>/.exec(chunk)?.[1] ?? '';
+      return {
+        band: /data-band="([^"]+)"/.exec(tag)?.[1] ?? '',
+        off: /^[^"]*\boff\b/.test(tag),
+        hidden: tag.includes('aria-hidden="true"'),
+        inert: /\binert\b/.test(tag),
+        head: head.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+        text: chunk.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+        // One chunk per card: U9h's cardsOf also splits at each card's rung-name line.
+        cards: cardsOf(chunk).filter((_, i) => i % 2 === 1),
+      };
+    });
+}
+
+/** The Ascent panel's band lines as rendered: their kind, band, marks and words. */
+function linesOf(body: string) {
+  const html = bare(body);
+  const from = html.indexOf('<div class="lines');
+  const to = html.indexOf('<div class="floors', from);
+  expect(from).toBeGreaterThan(0);
+  const inner = html.slice(html.indexOf('>', from) + 1, to);
+  return [...inner.matchAll(/<(button|div) ([^>]*)>([\s\S]*?)<\/\1>/g)].map((m) => ({
+    kind: m[1] === 'button' ? 'button' : /class="line[^"]*\btitle\b/.test(m[2]) ? 'title' : 'blank',
+    off: /class="line[^"]*\boff\b/.test(m[2]),
+    hidden: m[2].includes('aria-hidden="true"'),
+    band: /data-testid="band-line-([^"]+)"/.exec(m[2])?.[1] ?? null,
+    pressed: /aria-pressed="(true|false)"/.exec(m[2])?.[1] ?? null,
+    here: m[2].includes('aria-current="location"'),
+    inner: m[3],
+    text: m[3].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+  }));
+}
+
+/** The band drawn in the slot. */
+const slotted = (body: string) => slotOf(body).filter((b) => !b.off).map((b) => b.band);
+
+describe('the Ascent panel: the player’s band in a slot, every band on a line (UI port U9i, the user’s pick of 2026-12-02)', () => {
+  it('the slot lays out every band of the tower in one cell, the old’s order, and draws one: the cell is as tall as the tallest band', () => {
+    const css = styleOf('src/systems/atlas/AscentPanel.svelte');
+    expect(ruleOf(css, '.slot')).toContain('display: grid;');
+    for (const decl of ['grid-area: 1 / 1;', 'align-self: start;']) expect(ruleOf(css, '.slot > .band')).toContain(decl);
+    expect(ruleOf(css, '.off')).toContain('visibility: hidden;');
+    const k = standingAt('f7_docks');
+    clearBelow(k, 7);
+    const blocks = slotOf(render(AscentPanel).body);
+    expect(blocks.map((b) => b.band)).toEqual(ASCENT_BANDS.map((b) => b.id));
+    for (const b of blocks) {
+      const drawn = b.band === 'ascent_upper';
+      expect({ band: b.band, off: b.off, hidden: b.hidden, inert: b.inert }).toEqual({ band: b.band, off: !drawn, hidden: !drawn, inert: !drawn });
+    }
+  });
+
+  it('each band’s block holds every card it can list this run, each with the term lists U9h keeps, from a run’s start', () => {
+    standingAt('ascent_foot');
+    const blocks = slotOf(render(AscentPanel).body);
+    for (const band of ASCENT_BANDS) {
+      const block = blocks.find((b) => b.band === band.id)!;
+      expect(block.cards, band.id).toHaveLength(floorsInBand(band.id).length + (band.hub ? 1 : 0));
+      // A floor not cleared keeps its other lists (the sealed line, the gate's and the clear terms at their widest).
+      for (const card of block.cards) expect(card.hidden.length, `${band.id} ${card.name}`).toBeGreaterThan(0);
+    }
+  });
+
+  it('the player’s band is in the slot: the band of the floor underfoot or of the band hub here; at the tower’s hub, the highest band listed in full', () => {
+    standingAt('ascent_foot');
+    expect(slotted(render(AscentPanel).body)).toEqual(['ascent_lower']);
+    const k = standingAt('ascent_foot');
+    clearBelow(k, 11);
+    expect(slotted(render(AscentPanel).body)).toEqual(['ascent_harbor']);
+    const j = standingAt('f4_treeline');
+    clearBelow(j, 4);
+    expect(slotted(render(AscentPanel).body)).toEqual(['ascent_middle']);
+    const h = standingAt('castle_court');
+    clearBelow(h, 7);
+    expect(slotted(render(AscentPanel).body)).toEqual(['ascent_upper']);
+    // The line of the band in the slot is pressed; the player's own band's line says where the player is.
+    const lines = linesOf(render(AscentPanel).body);
+    expect(lines.filter((l) => l.pressed === 'true').map((l) => l.band)).toEqual(['ascent_upper']);
+    expect(lines.filter((l) => l.here).map((l) => l.band)).toEqual(['ascent_upper']);
+  });
+
+  it('one line per band in the old’s order: a band listed in full a button, the next band named only, a band above it a blank line that names nothing', () => {
+    const css = styleOf('src/systems/atlas/AscentPanel.svelte');
+    for (const decl of ['box-sizing: border-box;', 'height: 1.75rem;', 'white-space: nowrap;']) expect(ruleOf(css, '.line')).toContain(decl);
+    expect(ruleOf(css, '.lines')).toContain('gap: var(--ring-reach);');
+    // A run's start: the first band in full, the second named, the rest blank.
+    standingAt('ascent_foot');
+    const lines = linesOf(render(AscentPanel).body);
+    expect(lines).toHaveLength(ASCENT_BANDS.length);
+    expect(lines.map((l) => l.kind)).toEqual(['blank', 'blank', 'blank', 'blank', 'blank', 'title', 'button']);
+    expect(lines[5]).toMatchObject({ band: 'ascent_middle', text: BANDS.ascent_middle.name, off: false, pressed: null });
+    expect(lines[6]).toMatchObject({ band: 'ascent_lower', pressed: 'true', here: true, off: false });
+    expect(lines[6].text).toContain(BANDS.ascent_lower.name);
+    for (const blank of lines.slice(0, 5)) expect(blank).toMatchObject({ off: true, hidden: true, band: null, inner: '' });
+  });
+
+  it('a band the old did not list names nothing in the panel: its line blank, its block in the slot without its name or its cards’ names', () => {
+    standingAt('ascent_foot');
+    const body = render(AscentPanel).body;
+    const listed = new Set(['ascent_lower', 'ascent_middle']);
+    for (const block of slotOf(body)) {
+      if (listed.has(block.band)) continue;
+      expect(block.head, block.band).toBe('');
+      expect(block.cards.map((c) => c.name).filter(Boolean), block.band).toEqual([]);
+    }
+    const text = bare(body).replace(/<[^>]+>/g, ' ');
+    for (const band of ASCENT_BANDS) if (!listed.has(band.id)) expect(text, band.id).not.toContain(band.name);
+    // The next band, which the old named only: its name on its line and in its block's head, its cards' names nowhere.
+    const next = slotOf(body).find((b) => b.band === 'ascent_middle')!;
+    expect(next.head).toBe(BANDS.ascent_middle.name);
+    expect(next.cards.map((c) => c.name).filter(Boolean)).toEqual([]);
+  });
+
+  it('a band reached fills its own line: the same lines in the same order at every state of a run, so a new band pushes nothing', () => {
+    const rows: string[][] = [];
+    for (const top of [1, 4, 7, 11, 15, 17, 18, 21]) {
+      const k = standingAt('ascent_foot');
+      clearBelow(k, top);
+      const lines = linesOf(render(AscentPanel).body);
+      expect(lines, String(top)).toHaveLength(ASCENT_BANDS.length);
+      rows.push(lines.map((l, i) => `${ASCENT_BANDS[i].id}:${l.kind}`));
+      // Every line that names a band names its own, at its own place.
+      lines.forEach((l, i) => l.band && expect(l.band, String(top)).toBe(ASCENT_BANDS[i].id));
+    }
+    // Each band's line only moves on: blank, then named, then a button; never back.
+    const rank = { blank: 0, title: 1, button: 2 } as Record<string, number>;
+    for (let i = 1; i < rows.length; i++) {
+      rows[i].forEach((cell, j) => expect(rank[cell.split(':')[1]], cell).toBeGreaterThanOrEqual(rank[rows[i - 1][j].split(':')[1]]));
+    }
+    expect(rows.at(-1)!.every((c) => c.endsWith(':button'))).toBe(true);
+  });
+
+  it('a line’s click shows its band in the slot; the next arrival, or a click on the player’s own band’s line, takes the slot back', () => {
+    // No effect runs in a server render: the rule as written (the browser check clicks it, docs/UI.md U9i).
+    const source = readFileSync('src/systems/atlas/AscentPanel.svelte', 'utf8');
+    expect(source).toContain('let picked = $state<string | null>(null);');
+    expect(source).toContain("const placeKey = $derived(`${input?.here ?? ''}|${away}`);");
+    expect(source).toMatch(/\$effect\.pre\(\(\) => \{\n {4}void placeKey;\n {4}picked = null;\n {2}\}\);/);
+    expect(source).toContain('const slotted = $derived(picked !== null && rooms.some((r) => r.group && r.band.id === picked) ? picked : ownBand);');
+    expect(source).toMatch(/function pick\(bandId: string\) \{\n {4}picked = bandId === ownBand \? null : bandId;\n {2}\}/);
+    expect(source).toContain('onclick={() => pick(g.band.id)}');
+    // Only a band listed in full has a control; the band in the slot is drawn, the rest laid out and inert.
+    expect(source).toMatch(/\{#if room\.group\}\n {10}\{@const g = room\.group\}\n {10}<button\n/);
+    expect(source).toContain('<div class="band" class:off={!shown} aria-hidden={shown ? undefined : \'true\'} inert={!shown} data-band={room.band.id}>');
+  });
+
+  it('the band head and a card’s name keep one line, named or not; a line takes the focus ring whole', () => {
+    const css = styleOf('src/systems/atlas/AscentPanel.svelte');
+    for (const decl of ['overflow: hidden;', 'white-space: nowrap;']) expect(ruleOf(css, '.band-head')).toContain(decl);
+    expect(ruleOf(css, '.band-head > b::before')).toContain("content: '\\200b';");
+    expect(ruleOf(css, '.rung-name b::before')).toContain("content: '\\200b';");
+    const ring = ruleOf(css, 'button:focus-visible');
+    expect(ring).toContain('outline: var(--ring-w) solid var(--ring);');
+    expect(ring).toContain('outline-offset: var(--ring-offset);');
+    expect(ruleOf(css, '.line')).toContain('border: 1px solid var(--edge);');
   });
 });

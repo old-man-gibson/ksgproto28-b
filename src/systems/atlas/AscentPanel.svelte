@@ -3,18 +3,33 @@
   import type { DeepReadonly } from '../../kernel';
   import { viewOf } from '../../ui/game.svelte';
   import festival, { FESTIVAL_BAND, LOCKOUT_TICKS, ROYALE_FLOOR } from '../festival';
-  import ladder, { endNotice, FLOORS, floorsInBand, topRung, type BandDef, type RungView } from '../ladder';
-  import world from '../world';
-  import { bandIsOpen, mapRequest, setBandOpen } from './ladder.svelte';
+  import ladder, { BANDS, endNotice, FLOOR_BY_AREA, FLOORS, floorsInBand, topRung, type BandDef, type RungView } from '../ladder';
+  import world, { SPOTS } from '../world';
+  import { mapRequest } from './ladder.svelte';
   import { lastStanding, noteStanding } from './standing.svelte';
-  import { floorRange, hubTerms, MARK_ICON, regionOfTower, rungTerms, towerSection, type LadderInput, type RungTerm, type StopView } from './stops';
+  import {
+    floorRange,
+    hubStop,
+    hubTerms,
+    MARK_ICON,
+    regionOfTower,
+    rungStop,
+    rungTerms,
+    towerSection,
+    type LadderInput,
+    type RungTerm,
+    type SectionGroup,
+    type StopView,
+  } from './stops';
 
   /**
-   * The ladder where it answers (the tower's hub, a band hub, a floor): every
-   * band with its floors and their terms, the band's level step, the line past
-   * the top rung. The rides start from the map's tower section, so this panel
-   * prints terms only, with "Show in map" (the old wide layout). Port of the
-   * old `ui/panels/AscentPanel.svelte`.
+   * The ladder where it answers (the tower's hub, a band hub, a floor): the
+   * band the player stands in, in a slot of one height, every band on a line
+   * of its own under it, the band's level step, the line past the top rung.
+   * The rides start from the map's tower section, so this panel prints terms
+   * only, with "Show in map" (the old wide layout). Port of the old
+   * `ui/panels/AscentPanel.svelte`; the slot and the lines are the user's
+   * pick of 2026-12-02 (UI port U9i).
    */
   const view = $derived(viewOf(world));
 
@@ -32,7 +47,8 @@
       ? { ladder: viewOf(ladder), here: view.spot.id, towerHere: view.tower, verdicts: view.rideVerdicts, lockoutLeft: viewOf(festival).lockoutLeft }
       : null;
   });
-  const kept = $derived(input?.towerHere ? towerSection(input, input.towerHere, bandIsOpen) : null);
+  // No band folds here (UI port U9i): a band is drawn in the slot or stands on its line.
+  const kept = $derived(input?.towerHere ? towerSection(input, input.towerHere, () => true) : null);
   const away = $derived(!!view.travel);
 
   type Rung = DeepReadonly<RungView>;
@@ -99,21 +115,93 @@
     return top ? endNotice(top) : null;
   });
 
+  /** A band as the slot lays it out. */
+  interface BandRoom {
+    band: BandDef;
+    /** The band as the ladder lists it in full (old `ladderBands`); null for the next band, which the old named only, and every band above it. */
+    group: SectionGroup | null;
+    /** The next band: the old named it and drew nothing else. */
+    titled: boolean;
+    /** Every card the band can list this run, in the ladder's order; `drawn`: the ladder lists it now. */
+    cards: { stop: StopView; drawn: boolean }[];
+  }
+
+  /**
+   * Every band of the tower in the old's order (highest first for a tower
+   * that climbs: "so climbing reads upward"), each with every card it can
+   * list this run (UI port U9i). The slot lays them all out in one cell and
+   * draws one: it is as tall as the tallest band, each card at the room U9h
+   * keeps for it, so a band taking the slot or reached moves nothing.
+   */
+  const rooms = $derived.by((): BandRoom[] => {
+    if (!input || !kept) return [];
+    const towerView = input.ladder.towers.find((t) => t.id === kept.tower.id);
+    if (!towerView) return [];
+    const at = input;
+    const rungOf = new Map(towerView.rungs.map((r) => [r.id, r]));
+    const up = kept.tower.direction !== 'down';
+    const out = Object.values(BANDS)
+      .filter((b) => b.towerId === kept.tower.id)
+      .sort((a, b) => a.index - b.index)
+      .map((band): BandRoom => {
+        const listed = kept.groups.find((g) => g.band.id === band.id);
+        const group = listed && !listed.titleOnly ? listed : null;
+        const floors = floorsInBand(band.id);
+        // The band's hub rides on its first floor's rung (`towerSection`).
+        const hub = band.hub && floors[0] ? rungOf.get(floors[0].id)?.hub : undefined;
+        const stops = [...(hub ? [hubStop(at, hub)] : []), ...floors.flatMap((f) => (rungOf.has(f.id) ? [rungStop(at, rungOf.get(f.id)!)] : []))];
+        const shown = new Set(group?.rows.map((r) => r.key));
+        return { band, group, titled: !!listed?.titleOnly, cards: (up ? stops.reverse() : stops).map((stop) => ({ stop, drawn: shown.has(stop.key) })) };
+      });
+    return up ? out.reverse() : out;
+  });
+
+  /**
+   * The player's band: the band of the floor underfoot or of the band hub
+   * here (old `standingBandId`); at the tower's hub, the highest band listed
+   * in full, where the climb goes on.
+   */
+  const ownBand = $derived.by((): string | null => {
+    if (!input || !kept) return null;
+    const standing = FLOOR_BY_AREA.get(SPOTS[input.here]?.areaId ?? '')?.bandId ?? Object.values(BANDS).find((b) => b.hub === input.here)?.id;
+    if (standing) return standing;
+    let top: SectionGroup | null = null;
+    for (const g of kept.groups) if (!g.titleOnly && (!top || g.band.index > top.band.index)) top = g;
+    return top?.band.id ?? null;
+  });
+
+  /**
+   * The band a line's click put in the slot; null: the player's band. The
+   * slot goes back to the player's band at the next arrival (a change of the
+   * place shown, or of walking) and when the player clicks their own band's
+   * line (UI port U9i).
+   */
+  let picked = $state<string | null>(null);
+  const placeKey = $derived(`${input?.here ?? ''}|${away}`);
+  $effect.pre(() => {
+    void placeKey;
+    picked = null;
+  });
+  const slotted = $derived(picked !== null && rooms.some((r) => r.group && r.band.id === picked) ? picked : ownBand);
+
+  function pick(bandId: string) {
+    picked = bandId === ownBand ? null : bandId;
+  }
+
   /**
    * Least heights (UI port U9g). Before a change of the ladder reaches the
    * page, boxes take their height as their least height, so a term that
    * goes (the dark room's door opening, a floor cleared) leaves its room
    * empty and moves no box after it:
-   * - each card and each band, while the panel is open: at a change of place
-   *   and at a change of floor too (a ride draws the panel again on arrival,
-   *   and giving the room back there moved the bands under it), and a band
-   *   that folds by itself (its lockout's line gone) keeps its room. The
-   *   panel opened again starts from the ladder's own heights;
+   * - each card and each band of the slot, while the panel is open: at a
+   *   change of place and at a change of floor too (a ride draws the panel
+   *   again on arrival, and giving the room back there moved the boxes
+   *   under it). The panel opened again starts from the ladder's own
+   *   heights;
    * - the panel's box, while a section after it is laid out (a kept section
    *   is; the Sky readout at desktop width is not), so the Sea and Festival
-   *   readouts and the Workbenches under it keep their place.
-   * The player's own fold of a band is not held: the panel takes the band's
-   * height at once. A box that grows still moves the boxes after it.
+   *   readouts under it keep their place.
+   * A box that grows still moves the boxes after it.
    */
   let box = $state<HTMLElement | null>(null);
 
@@ -146,15 +234,6 @@
       if (box?.style.minHeight && !laidOutAfter(box)) box.style.minHeight = '';
     });
   });
-
-  /** A band's fold reported a toggle. The player's own fold is not held: the bands and the panel take their heights at once. */
-  function fold(bandId: string, foldable: boolean, open: boolean) {
-    if (box && open !== bandIsOpen(bandId, foldable)) {
-      box.style.minHeight = '';
-      for (const el of box.querySelectorAll<HTMLElement>('.band')) el.style.minHeight = '';
-    }
-    setBandOpen(bandId, foldable, open);
-  }
 
   /**
    * The tower the forfeit note was drawn in (UI port U9g): when the attempt
@@ -202,16 +281,17 @@
   {/each}
 {/snippet}
 
-{#snippet card(stop: StopView)}
-  <div class="rung" class:current={stop.current} class:sealed={stop.mark === 'sealed'}>
+<!-- `named`: the band is listed in full. A card of a band the old did not list names nothing; its terms keep its room. -->
+{#snippet card(stop: StopView, drawn: boolean, named: boolean)}
+  <div class="rung" class:current={stop.current} class:sealed={stop.mark === 'sealed'} class:off={!drawn}>
     <div class="rung-name">
       <span class="mark">{stop.kind === 'foot' ? '' : MARK_ICON[stop.mark]}</span>
-      <b>{stop.kind === 'floor' ? (stop.name ?? `Floor ${stop.number}`) : `${stop.icon} ${stop.name}`}</b>
+      <b>{named ? (stop.kind === 'floor' ? (stop.name ?? `Floor ${stop.number}`) : `${stop.icon} ${stop.name}`) : ''}</b>
     </div>
     <!-- One line at every state, empty or not: a floor reached or the player standing here adds no line (UI port U9h). -->
     <div class="sub dim">
-      {stop.kind === 'floor' ? (stop.name ? `Floor ${stop.number}` : '') : stop.kind === 'bandHub' ? 'Hub' : ''}
-      {#if stop.current}<span class="here">you are here</span>{/if}
+      {named ? (stop.kind === 'floor' ? (stop.name ? `Floor ${stop.number}` : '') : stop.kind === 'bandHub' ? 'Hub' : '') : ''}
+      {#if stop.current && named}<span class="here">you are here</span>{/if}
     </div>
     <!-- The card's terms, then every list it can show later this run, laid out and not drawn (UI port U9h). -->
     <div class="terms">
@@ -238,32 +318,55 @@
     {:else if endRoom}
       <div class="dim off" aria-hidden="true">{endRoom}</div>
     {/if}
-    {#each section.groups as g (g.band.id)}
-      {#if g.titleOnly}
-        <div class="band-head title-only"><b>{g.band.name}</b></div>
-      {:else}
-        {@const step = stepLine(g.band)}
-        <details class="band" class:fixed={!g.foldable} bind:open={() => g.open, (v) => fold(g.band.id, g.foldable, v)}>
-          <summary
-            class="band-head"
-            onclick={(e) => {
-              if (!g.foldable) e.preventDefault();
-            }}
-          >
-            <b>{g.band.name}</b>
-            {#if bandSub(g.band)}<span class="dim">{bandSub(g.band)}</span>{/if}
-            <span class="dim">{g.cleared} of {g.total} cleared</span>
-            {#if step && g.open}<span>⚖️ {step}</span>{/if}
-          </summary>
+    <!-- The slot (UI port U9i): every band laid out in one cell, the band in the slot drawn, the rest not drawn and inert.
+         A band the old did not list names nothing here. -->
+    <div class="slot" data-testid="ascent-slot">
+      {#each rooms as room (room.band.id)}
+        {@const shown = room.band.id === slotted}
+        {@const step = stepLine(room.band)}
+        <div class="band" class:off={!shown} aria-hidden={shown ? undefined : 'true'} inert={!shown} data-band={room.band.id}>
+          <div class="band-head">
+            <b>{room.group || room.titled ? room.band.name : ''}</b>
+            {#if room.group}
+              {#if bandSub(room.band)}<span class="dim">{bandSub(room.band)}</span>{/if}
+              <span class="dim">{room.group.cleared} of {room.group.total} cleared</span>
+              {#if step}<span>⚖️ {step}</span>{/if}
+            {/if}
+          </div>
           <div class="floors">
-            {#each [...g.rows].reverse() as stop (stop.key)}
-              {@render card(stop)}
+            {#each room.cards as c (c.stop.key)}
+              {@render card(c.stop, c.drawn, !!room.group)}
             {/each}
           </div>
-        </details>
-      {/if}
-    {/each}
-    <div class="floors">{@render card(section.foot)}</div>
+        </div>
+      {/each}
+    </div>
+    <!-- One line per band in the old's order (UI port U9i): a click shows the band in the slot. The next band is named, as
+         the old named it; a band above it keeps a blank line, laid out, not drawn, naming nothing. -->
+    <div class="lines">
+      {#each rooms as room (room.band.id)}
+        {#if room.group}
+          {@const g = room.group}
+          <button
+            type="button"
+            class="line"
+            aria-pressed={g.band.id === slotted}
+            aria-current={g.band.id === ownBand ? 'location' : undefined}
+            data-testid="band-line-{g.band.id}"
+            onclick={() => pick(g.band.id)}
+          >
+            <b class="name">{g.band.name}</b>
+            <span class="dim">{bandSub(g.band)}</span>
+            <span class="dim count">{g.cleared} of {g.total} cleared</span>
+          </button>
+        {:else if room.titled}
+          <div class="line title" data-testid="band-line-{room.band.id}"><span class="name">{room.band.name}</span></div>
+        {:else}
+          <div class="line off" aria-hidden="true"></div>
+        {/if}
+      {/each}
+    </div>
+    <div class="floors">{@render card(section.foot, true, true)}</div>
     <!-- At the panel's end (UI port U9h; the old drew it under the ride hint): the attempt starts on arrival on floor 15,
          and only the Festival readout, drawn from the same arrival, stands after it. -->
     {#if section.inFestival || noteRoom}
@@ -326,19 +429,39 @@
     font-size: var(--text-sm);
   }
 
-  .band-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-1) var(--space-3);
-    padding-bottom: var(--space-1);
-    border-bottom: var(--border);
-    cursor: pointer;
+  /* One cell for every band: the tallest sets its height (UI port U9i). */
+  .slot {
+    display: grid;
   }
 
-  .band.fixed > .band-head,
-  .band-head.title-only {
-    cursor: default;
+  .slot > .band {
+    grid-area: 1 / 1;
+    align-self: start;
+  }
+
+  /* One line, whatever the band (UI port U9i): a band named or not, its level step or none, holds one height. */
+  .band-head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    padding-bottom: var(--space-1);
+    border-bottom: var(--border);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .band-head > b {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .band-head > b::before {
+    content: '\200b';
+  }
+
+  .band-head > span {
+    flex: none;
   }
 
   .floors {
@@ -346,6 +469,69 @@
     grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
     gap: var(--space-2);
     margin-top: var(--space-2);
+  }
+
+  /* One line per band, the gap a focus ring's reach: a ring never falls on the next line (UI port U9i). */
+  .lines {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ring-reach);
+  }
+
+  .line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    box-sizing: border-box;
+    height: 1.75rem;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-sm);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  button.line {
+    cursor: pointer;
+  }
+
+  /* The line whose band is in the slot. */
+  .line[aria-pressed='true'] {
+    background: var(--pressed-fill);
+    color: var(--pressed-ink);
+    box-shadow:
+      inset 3px 0 0 var(--color-accent),
+      var(--pressed-mark);
+  }
+
+  .line[aria-pressed='true'] .dim {
+    color: var(--pressed-ink);
+  }
+
+  .line .name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .line > span {
+    flex: none;
+  }
+
+  .line .count {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The next band, named only, as the old drew it: no edge, the name dimmed; not a control. */
+  .line.title {
+    border-color: transparent;
+    background: none;
+    color: var(--color-text-dim);
   }
 
   /* Border box: a least height holds the whole card (UI port U9g). */
@@ -371,12 +557,17 @@
     gap: var(--space-1);
   }
 
-  /* One line: a floor's name in place of its number adds no line (UI port U9h). A name longer than the card is cut. */
+  /* One line: a floor's name in place of its number adds no line (UI port U9h). A name longer than the card is cut; a
+     card that names nothing keeps the line (UI port U9i). */
   .rung-name b {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .rung-name b::before {
+    content: '\200b';
   }
 
   /* One line, empty or not (UI port U9h): the zero-width space holds the line with no words in it. */
@@ -399,7 +590,8 @@
     grid-area: 1 / 1;
   }
 
-  /* Laid out, not drawn: a list the card does not show now; the line past the top rung before its clear; the forfeit note after the attempt ended, while the panel is open. */
+  /* Laid out, not drawn: a list the card does not show now; a band not in the slot; a blank line; the line past the
+     top rung before its clear; the forfeit note after the attempt ended, while the panel is open. */
   .off {
     visibility: hidden;
   }
@@ -415,8 +607,7 @@
   }
 
   /* The focus ring (the old shared cue; docs/UI.md, U9b). */
-  button:focus-visible,
-  summary:focus-visible {
+  button:focus-visible {
     outline: var(--ring-w) solid var(--ring);
     outline-offset: var(--ring-offset);
   }
