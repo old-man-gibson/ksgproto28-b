@@ -1,3 +1,14 @@
+<script module lang="ts">
+  import { viewOf } from '../../ui/game.svelte';
+  import { watchArm } from './ladder.svelte';
+
+  // A forfeit's first press belongs to the spot it was made on and to standing still (`ladder.svelte.ts`): the
+  // watch clears it once the player walks or rides, at every publish from the page's start, the detail drawn or
+  // not, so walking away and back does not bring it back. The page loads this module at its start (through the
+  // Location panel's map card).
+  watchArm(viewOf);
+</script>
+
 <script lang="ts">
   import { send } from '../../ui/game.svelte';
   import { climb, climbHub } from '../world';
