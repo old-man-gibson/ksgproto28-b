@@ -46,6 +46,8 @@ tablet layout (skipped for now).
    read-only for you. Its history was rewritten on 2026-12-04: never push
    from a clone of it made before that date (`docs/HANDOVER.md` section
    3.1).
+8. **Saves.** The save starts at version 1 here. There is no importer from
+   the old build's save, by decision.
 
 ## Working with the owner
 

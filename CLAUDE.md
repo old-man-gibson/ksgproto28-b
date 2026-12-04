@@ -1,7 +1,9 @@
 # ksgproto28-b
 
-Rebuild of the idle RPG in the old build (GitHub old-man-gibson/ksgproto28,
-frozen for features). Svelte 5, TypeScript, Vite, vitest.
+Rule-for-rule rebuild of an idle RPG. The old build (GitHub
+`old-man-gibson/ksgproto28`) is frozen for features. Svelte 5, TypeScript,
+Vite, vitest. Gemini-based agents read `GEMINI.md`, which carries the same
+hard rules: change both files together.
 
 Start with `docs/HANDOVER.md` (state, rules, backlog) and `README.md` (setup,
 scripts, documentation map). Read `docs/REBUILD.md` (the plan and the owner's
@@ -15,11 +17,17 @@ record, and its section 7 holds the rules that keep a box still.
   free third-party pixels, and no screenshots that show them. All such files
   live under `src/assets/licensed/`, which is ignored. See `.gitignore`. A
   checkout without that folder must still run.
+- **The Clockwork Raven icons** (`src/assets/licensed/packs/clockwork-raven/`)
+  never go to an image generator and are never reference or style input for
+  any AI tool (licence section 3f; `docs/HANDOVER.md` section 8).
 - **The old build is read-only** (on the owner's machine: `D:\ksgproto28`).
   It is the reference for every game rule it implements. Never edit it. Never
   start a server on port 5173 and never touch its localStorage: the owner's
-  real save of the old build is served there.
-- **Game rules and numbers change only on the owner's word.**
+  real save of the old build is served there. Its history was rewritten on
+  2026-12-04: never push from a clone of it made before that date
+  (`docs/HANDOVER.md` section 3.1).
+- **Game rules and numbers change only on the owner's word.** Merge into
+  `main` and push only when the owner says so.
 - **The save starts at version 1 here.** There is no importer from the old
   save.
 
