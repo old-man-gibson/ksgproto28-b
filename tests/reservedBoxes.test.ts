@@ -98,7 +98,7 @@ import atlas from '../src/systems/atlas';
 import AscentPanel from '../src/systems/atlas/AscentPanel.svelte';
 import MapCard from '../src/systems/atlas/MapCard.svelte';
 import { benchesAt, lastStanding, noteStanding } from '../src/systems/atlas/standing.svelte';
-import { legTime, ticksToTime } from '../src/systems/atlas/route';
+import { legTime } from '../src/systems/atlas/route';
 import { SIDE_WIDEST } from '../src/systems/atlas/TowerSection.svelte';
 import CharacterPanel from '../src/systems/attributes/CharacterPanel.svelte';
 import ActiveSkills, { ACTION_WHEN, BUFF_WIDEST, CLOCK_WHEN, CLOCK_WIDEST, NOT_READY, TECHNIQUE_WHEN } from '../src/systems/combat/ActiveSkills.svelte';
