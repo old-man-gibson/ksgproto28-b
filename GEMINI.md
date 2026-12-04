@@ -43,7 +43,9 @@ tablet layout (skipped for now).
    merge. For UI changes, also run `npm run boxes` and check the screen
    with a screenshot or an `elementFromPoint` hit-test.
 7. **The old repository** (`D:\ksgproto28` on the owner's machine) is
-   read-only for you.
+   read-only for you. Its history was rewritten on 2026-12-04: never push
+   from a clone of it made before that date (`docs/HANDOVER.md` section
+   3.1).
 
 ## Working with the owner
 

@@ -66,7 +66,7 @@ docs call the owner "the user".
 | What | Where | Notes |
 |---|---|---|
 | This build (live) | GitHub `old-man-gibson/ksgproto28-b`, public. Owner's machine: `D:\ksgproto28-b` | All new work happens here. |
-| The old build (reference) | GitHub `old-man-gibson/ksgproto28`, public. Owner's machine: `D:\ksgproto28` | Frozen. Its `docs/` holds the design history and most of the backlog (section 7). On the owner's machine its dev server on port 5173 holds the owner's real save. |
+| The old build (reference) | GitHub `old-man-gibson/ksgproto28`, public. Owner's machine: `D:\ksgproto28` | Frozen. Its `docs/` holds the design history and most of the backlog (section 7). On the owner's machine its dev server on port 5173 holds the owner's real save. History rewritten on 2026-12-04 (section 3.1). |
 | The Facet repository | Owner's machine only; no git remote | Source of the optional Facet core (section 9) and of the ability bank. |
 | Licensed art and fonts | Owner's machine only | Section 8. |
 
@@ -74,7 +74,26 @@ Links to the old repository in these docs use paths on its `main`, for
 example `docs/COMPLETABILITY.md` means
 <https://github.com/old-man-gibson/ksgproto28/blob/main/docs/COMPLETABILITY.md>.
 
-### 3.1 Local branches and worktrees on the owner's machine
+### 3.1 The old repository's history rewrite (2026-12-04)
+
+The first commits of the old repository contained third-party icon files
+that may not be redistributed. On 2026-12-04 every branch's history was
+rewritten without them and force-pushed. Every tree is otherwise
+unchanged; the tip of `main` is byte-for-byte the same.
+
+- Commit ids of the old repository cited in this repository's docs
+  predate the rewrite. `7c1267b`, its `main` until then, is now `2f89f9c`.
+  To find another, search by subject and date:
+  `git log --all --format='%h %ad %s' --date=short`. On the owner's
+  machine, `D:\ksgproto28-history-backup-2026-12-04.commit-map.txt` maps
+  all 593 old ids to new ones.
+- A clone made before 2026-12-04 holds the old history. Never push from
+  it. `D:\ksgproto28` was moved onto the rewritten history, and a pre-push
+  hook there refuses the old one.
+- The pre-rewrite history is kept on the owner's machine only
+  (`D:\ksgproto28-history-backup-2026-12-04.git`, no remote).
+
+### 3.2 Local branches and worktrees on the owner's machine
 
 This repository has only `main` on GitHub. Local leftovers:
 
@@ -396,8 +415,11 @@ and `MANIFEST.json`) are not in git; they install into
   (`--any-version` overrides). Restart the dev server after installing.
 - **Without it:** the build, the tests and the game run with Facet off.
   `?facet=on` and the command `facet/switch` answer "Facet core not
-  installed". Core-dependent tests are skipped, and `npm run boxes` skips
-  the clone windows. CI runs this way.
+  installed". Core-dependent tests are skipped. CI runs this way.
+- **Boxes harness.** Its baseline is a build without the licensed art and
+  with the Facet core. Without the core, the 20 windows on the clone seeds
+  draw no clone row and do not match the baseline (`docs/BOXES.md`
+  section 4.2).
 - **The Facet repository** is shared with a second game (InfiniteGacha).
   Edit the core there, then sync. `node tools/sync.mjs --check` checks
   drift, and `node test/run.js` runs the core cases. It has no git remote:
@@ -465,7 +487,19 @@ and `MANIFEST.json`) are not in git; they install into
   Android build. Not ported because no content reaches them: seven old
   combat rules (`docs/UI.md`, U5b row).
 
-## 12. Files for Claude Code
+## 12. Open actions for the owner
+
+- **GitHub Support.** Ask GitHub Support to remove cached views and the
+  pull-request references (PRs 1 to 32) to the pre-rewrite history of
+  `old-man-gibson/ksgproto28` (section 3.1).
+- **Facet backup.** Back up the Facet repository; it has no remote.
+- **Licence terms.** Record the missing terms in section 8: the Iron
+  Threshold frame and ground images, and the EPIC RPG World tilesets
+  (author and wording).
+- **Code licence.** Decide whether the public repositories get a licence
+  file. Without one, all rights are reserved.
+
+## 13. Files for Claude Code
 
 `CLAUDE.md` and `.claude/launch.json` belong to Claude Code. `GEMINI.md`
 carries the same hard rules for Gemini-based agents. When a hard rule
