@@ -1,10 +1,13 @@
 # ksgproto28-b
 
-Rebuild of the idle RPG in `D:\ksgproto28`. Svelte 5, TypeScript, Vite,
-vitest. Read `docs/REBUILD.md` (the plan and the user's decisions) and
-`docs/KERNEL.md` (the contract and the "how to add a system" checklist)
-before changing anything. UI work also reads `docs/UI.md` (the UI step's
-decisions and ports).
+Rebuild of the idle RPG in the old build (GitHub old-man-gibson/ksgproto28,
+frozen for features). Svelte 5, TypeScript, Vite, vitest.
+
+Start with `docs/HANDOVER.md` (state, rules, backlog) and `README.md` (setup,
+scripts, documentation map). Read `docs/REBUILD.md` (the plan and the owner's
+decisions) and `docs/KERNEL.md` (the contract and the "how to add a system"
+checklist) before changing anything. The UI step is done: `docs/UI.md` is its
+record, and its section 7 holds the rules that keep a box still.
 
 ## Hard rules
 
@@ -12,11 +15,11 @@ decisions and ports).
   free third-party pixels, and no screenshots that show them. All such files
   live under `src/assets/licensed/`, which is ignored. See `.gitignore`. A
   checkout without that folder must still run.
-- **`D:\ksgproto28` is read-only.** It is the reference for every game rule.
-  Never edit it, never start a server on port 5173, never touch its
-  localStorage.
-- **Strict port.** No game-rule changes and no redesign while porting. A rule
-  question is answered by the old code and the old tests.
+- **The old build is read-only** (on the owner's machine: `D:\ksgproto28`).
+  It is the reference for every game rule it implements. Never edit it. Never
+  start a server on port 5173 and never touch its localStorage: the owner's
+  real save of the old build is served there.
+- **Game rules and numbers change only on the owner's word.**
 - **The save starts at version 1 here.** There is no importer from the old
   save.
 
@@ -28,16 +31,19 @@ decisions and ports).
 - `npm test`: vitest only (projects `unit`, `budget`, `budget-world`,
   `speed`, `john`). `speed` holds catch-up to half the old build's time
   (`docs/PERFORMANCE.md` section 5).
-- `npm run pacing`: John's climb of floors 0 to 6, a per-floor table.
-- `.claude/launch.json` holds the dev server entry `ksgb-dev` and the build
-  preview entry `ksgb-preview` (port 5601, needs `npm run build` first) for
-  the browser preview tool.
+- `npm run pacing`: John's climb, a per-floor table. Floors 0 to 6 by
+  default; `-- --through 20` climbs to floor 20 (`scripts/pacing.ts`, header
+  comment).
+- `.claude/launch.json` holds the dev server entry `ksgb-dev`, the build
+  preview entry `ksgb-preview` (port 5601, needs `npm run build` first) and
+  `ksgb-dev-5602` (vite on port 5602, strict) for the browser preview tool.
 
 ## Environment
 
-- Windows 11. PowerShell and Git Bash are both available.
-- If `node` is not found in a tool shell, prefix PATH with the Node.js folder,
-  usually `C:\Program Files\nodejs`.
+- The owner's machine is Windows 11 with PowerShell and Git Bash. Node 22 is
+  required (`docs/SETUP.md`).
+- Windows only: if `node` is not found in a tool shell, prefix PATH with the
+  Node.js folder, usually `C:\Program Files\nodejs`.
 - Git Bash `sed -i` rewrites line endings. Use the Edit tool for file edits.
 - Keep only the tail of long command output.
 - The dev server saves to `ksgb:development:save` in localStorage. A build
@@ -62,7 +68,7 @@ decisions and ports).
   component-scoped. No `:global`.
 - Check every panel in a browser at desktop width and at phone width.
   During the UI step the phone width check waits until U10 is taken up
-  (`docs/UI.md`, decision D3). U10 is skipped for now (the user,
+  (`docs/UI.md`, decision D3). U10 is skipped for now (the owner,
   2026-12-02: desktop first), so U0 to U11 were checked at desktop width
   only.
 

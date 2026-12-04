@@ -1,3 +1,4 @@
+# One-shot port tool; reads a checkout of the old repository (OLD_REPO).
 """Port the grammar half of the old arcane.ts: copy the code of the named
 line ranges, drop the old comments, and apply the import and text changes.
 The old file is read only."""

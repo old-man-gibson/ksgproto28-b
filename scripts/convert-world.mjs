@@ -1,4 +1,6 @@
 /**
+ * One-shot port tool; reads a checkout of the old repository (OLD_REPO).
+ *
  * One-off content conversion for the world port (spine port 6): reads the
  * location, tower and climate registries of the old repository (read-only)
  * and writes them as JSON under src/systems/<system>/content/.

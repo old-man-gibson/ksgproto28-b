@@ -10,7 +10,7 @@ Port of the old `systems/psionic.ts`, the psionic part of
 `PSI_RECOGNITIONS`, `PSI_STARTING_AXES`) and of `systems/spellcraft.ts`
 (`shapePsionic`, the psionic case of `specForSource`, `spellKey` and
 `resolveSpellFor`), and the psionic tab of `ui/panels/SpellcraftPanel.svelte`.
-Design spec of the old build: `D:\ksgproto28\docs\PSIONIC.md`.
+Design spec of the old build: `docs/PSIONIC.md` in the old repository.
 
 ## Inventory of old `main`
 

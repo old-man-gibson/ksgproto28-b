@@ -3,7 +3,8 @@
 Step 2 of `docs/REBUILD.md`. The spine is the smallest set of systems and
 content that lets a new character play from the start to the first prestige.
 
-Surveyed on old `main` (`D:\ksgproto28`) at `7c1267b`, 2026-11-17.
+Surveyed on old `main` (the old repository; on the owner's machine
+`D:\ksgproto28`) at `7c1267b`, 2026-11-17.
 
 ## 1. Extent
 
@@ -940,6 +941,9 @@ need no rack pick, and the 2 `it.todo` of `tests/band2.test.ts`.
 
 ### 8.12 Waits
 
+History: every wait below is done (step 3 in sections 10 to 22, step 4 in
+`docs/CONTENT.md`, the UI step in `docs/UI.md`).
+
 - Step 3: the system NPCs and their talk-gated quests, teaching, crafting
   objectives (`craft`), favour rewards (`r.favor`, `grantFavorAll`), the
   stance and spell steps, the cookbook carry, bestiary and achievement
@@ -952,13 +956,16 @@ need no rack pick, and the 2 `it.todo` of `tests/band2.test.ts`.
 
 ## 9. Parity and spine status
 
-Measured 2026-11-17 on the same machine.
+Measured 2026-11-17 on the same machine. These are the floor 0 to 6
+measurements of the spine. The parity of floors 0 to 20 is in
+`docs/CONTENT.md` section 15.5. The "inherits" lists of section 9.3 are
+history: step 3, step 4 and the UI step are done.
 
 ### 9.1 John, old and new
 
 Both builds: John skipping floor 0 (rusty sword left in the pack, no
 stance, no spell), seeds 42, 7 and 1234, floors 0 to 6. Old: `npm run
-pacing -- --through 6 --seeds 42,7,1234 --weapons skip` in `D:\ksgproto28`
+pacing -- --through 6 --seeds 42,7,1234 --weapons skip` in the old repository
 at `7c1267b`, nothing edited. New: `npm run pacing`. Game time per segment
 (the time the segment took, m:ss), as the old pacing table names them:
 
@@ -981,8 +988,7 @@ Knockouts over the climb: old 26, 20, 21; new 24, 23, 24. Character level at
 the warchief: old 9, 8, 8; new 9, 8, 9. Gold earned: old 17,118, 10,357,
 9,498; new 8,905, 8,400, 10,250. Every new climb ends in the first
 prestige (harvest 10, 10 and 11 points) and the next run stands at the Foot.
-The full tables: `side-session-notes` of this session group,
-`spine-7-old-john-pacing.txt` and `spine-7-new-john-pacing.txt`.
+The full tables were not kept in the repository.
 
 The two boss segments are slower here: the bureaucrat of floor 3 (new
 tries/lost 2/1, 4/3, 3/2; old 2/1, 1/0, 1/0) and the warchief (new 1/1,
@@ -1534,10 +1540,10 @@ collector for 80 ticks; the rebuild holds nothing from the working but
 collector's attacks. Over the 10 old fights it is on the collector for at
 least 80 ticks in every one; in the rebuild it never appears.
 
-- Old: `D:\ksgproto28\src\core\systems\combat.ts:3405` (`reactTollGolem` in
+- Old (in the old repository): `src/core/systems/combat.ts:3405` (`reactTollGolem` in
   the strike loop of `castCraftedAttack`), `:3237` and `:2282`
   (`noteTollSpell`), the rule in
-  `D:\ksgproto28\src\core\systems\floodedFloor.ts:57-69`.
+  `src/core/systems/floodedFloor.ts:57-69`.
 - Rebuild: `src/systems/spellcraft/cast.ts`, the strike loop of
   `castCraftedAttack` (`ctx.emit(strikeLanded, ...)`): the event was the
   placeholder, nothing listened. `docs/SPINE.md` port 4 notes and
@@ -1919,7 +1925,8 @@ the split draws the generator even at 0%; a forged piece has no rune slots.
 ## 20. Step 3: Facet abilities (tentative)
 
 Done 2026-11-20 on branch `step3-facet`, from `main` at `079e602`. Not
-merged, not pushed. The full account: `src/systems/facet/README.md`
+merged, not pushed. Merged into main and pushed later (main 6dbb821,
+2026-12-04). The full account: `src/systems/facet/README.md`
 (licensing, the switch, every line outside the folder, ported, left
 behind, differences, old rules ported as they are).
 
@@ -2048,7 +2055,9 @@ host keeps `spendPool` though no document spends.
 ## 21. Step 3 gap: super-attribute fusion
 
 Done 2026-11-22 on branch `step3-superattrs`, from `main` at `ba2ff37`.
-Not merged, not pushed. The full account: `src/systems/superattrs/README.md`.
+Not merged, not pushed. Merged into main and pushed later (main 6dbb821,
+2026-12-04). The full account:
+`src/systems/superattrs/README.md`.
 
 The gap: the spine ported the sum of a fused pair (`fuseFact` and the
 fusion read of the `stats` pipeline) with no system to state it, and step 3
@@ -2117,7 +2126,7 @@ styled.
 ### 21.1 John
 
 `npm run pacing -- --through 15 [--side navy]`, seeds 42, 7 and 1234,
-against the old build at `7c1267b` (D:\ksgproto28, nothing edited), run
+against the old build at `7c1267b` (the old repository, nothing edited), run
 the same day; the fusion's tick from scratch scripts that add a listener to
 each build's John (the old build's modules imported read-only). No wall on
 any seed or side. Runs 1 and 2 and `f1-10 again` are unchanged from
@@ -2195,7 +2204,7 @@ game). The handler builds one condition reader and reads, per unfused
 super-attribute, its first condition: an attribute from the cached stat
 table. One modifier source, touched only on a fusion.
 
-Against `main` (`ba2ff37`, the worktree `D:\ksgproto28-b-main`), both
+Against `main` (`ba2ff37`, a worktree), both
 builds' modules in one process, alternating, ms (minimum / median). The
 machine carried outside load all session (processor 54% at the start of
 the first batch, 62% at the start of the speed batch, 82% after it; the
@@ -2287,7 +2296,8 @@ system's README or code, in whole or in the parts each README lists.
 ## 22. Step 3 gaps: training, practice shaping, wuxin
 
 Done 2026-11-22 on branch `step3-gaps`, from `main` at `16804f3`. Not
-merged, not pushed. The three modules section 21.4 found with no
+merged, not pushed. Merged into main and pushed later (main 6dbb821,
+2026-12-04). The three modules section 21.4 found with no
 counterpart and no scheduled port, ported before port C5 so C5's John table
 is not skewed. The full accounts: `src/systems/practice/README.md`,
 `src/systems/training/README.md`, `src/systems/wuxin/README.md`.
@@ -2394,9 +2404,9 @@ Differences from the old build:
 ### 22.1 John
 
 New John through floor 15 (`tests/john.ts`, `through: 15`, the merchants and
-`side: 'navy'`), seeds 42, 7 and 1234, on the branch and on `main` (the
-worktree `D:\ksgproto28-b-main` at `16804f3`), and the old John at
-`7c1267b` (D:\ksgproto28, nothing edited; its modules imported read-only),
+`side: 'navy'`), seeds 42, 7 and 1234, on the branch and on `main` (a
+worktree at `16804f3`), and the old John at
+`7c1267b` (the old repository, nothing edited; its modules imported read-only),
 the same day, from scratch scripts that add a kill counter and a tally of
 the ported features to each build's John. No wall on any seed or side. The
 branch ran twice, before K2 and on the final code, with the same result.
@@ -2476,7 +2486,7 @@ and in catch-up in `catchUpHeld`, each reading the training slice object to
 check the kept boolean. No other slice is read per tick. `wuxin` and
 `training` have no tick hook.
 
-Against `main` (`16804f3`, the worktree `D:\ksgproto28-b-main`), both
+Against `main` (`16804f3`, a worktree), both
 builds' modules in one process, alternating rounds. Wall time and processor
 time of the process (`process.cpuUsage`; the median of the per-round
 differences), because other programs loaded the machine through most of

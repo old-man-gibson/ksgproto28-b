@@ -15,8 +15,8 @@ old test `shadowClone`. Source of truth: old KSG `main` (`7c1267b`), old
 ## The core is not in git
 
 The FACET core (`facet.*.js`, `MANIFEST.json`) comes from the Facet
-repository (`C:\Users\mersi\Documents\Facet`, private, no remote). This
-repository is public, so the core is never committed: it lives in
+repository (a separate checkout on the owner's machine; it has no git
+remote). This repository is public, so the core is never committed: it lives in
 `src/systems/facet/core/`, which `.gitignore` names, and `npm run
 facet:install -- <source>` copies it in (docs/SETUP.md). No commit of this
 repository holds a core file.
@@ -400,3 +400,104 @@ rung tests (in `tests/martial.test.ts`); `nav.test.ts` parts for the tab
 - The debug panel's "Unique ability" list reads `bank` of the view and
   sends `facet/grant`. Without the core the bank is empty and the panel
   says so.
+
+## Ability bank rules (owner)
+
+Source: the owner's decisions, 2026-09-26 to 2026-11-04. Eight abilities are
+built; the rest of the bank is design only. These are the owner's rules for
+writing, choosing and changing abilities, not documentation of the code above.
+
+### Built (checked against "Ported" above and this folder, 2026-12-04)
+
+Solar Charge (with its four tiers and Sun Blast), Zenkai, Little Moons,
+Bramble, Basilisk Hide (with its evolution), Weakest Weapon Master, Calorie
+Burn, Shadow Clone. A held ability is a copy of the bank document made at
+grant time: after the bank changes, grant the ability again to get the change.
+
+### Where the bank lives
+
+- The bank, the core and the spec are in the Facet repository (a separate
+  checkout on the owner's machine; it has no git remote). One bank serves this
+  game and InfiniteGacha, the owner's other game: an ability is written once
+  and runs in both. The core is copied into `core/` here (`docs/SETUP.md`); the
+  bank documents come with it. None of it is in this repository.
+- The approved list is the Facet repository's `docs/ABILITY_IDEAS_APPROVED.md`:
+  186 ideas approved by the owner on 2026-11-01, from the first three of
+  seven review lists of candidates. The four later lists are not copied into
+  it. The owner's notes on each built ability are in the Facet repository's
+  `docs/ABILITY_IDEAS.md`.
+- The owner reworks the evolution designs of the seven abilities other than
+  Basilisk Hide personally (2026-11-04). Do not build an evolution for them
+  and do not rebalance an ability for evolution until the owner hands the
+  designs over.
+
+### Content rules
+
+Standing rules from the owner's review of the candidate lists (2026-10-31 to
+2026-11-01), in the owner's words:
+
+- No vore. Cannibalism is fine.
+- No companions or hirelings.
+- Nothing that needs the player to die first.
+- Evolve and branch.
+- Programmable triggers.
+- No metagaming.
+- Growth is not farmable on trivial fights.
+- Stone is not an element.
+- Esoteric loses.
+
+Other rules:
+
+- Ability text is "Label: fact" lines only, no descriptive prose (2026-11-03).
+  This is the repository's writing rule applied to the bank.
+- One ability per run: a single roll, found early, kept for the run. No draft
+  and no swap (2026-10-27). Ability documents reset on prestige.
+- Monsters never wear unique abilities (2026-09-26). Genes are their
+  equivalent, and unique monsters have their own specials. This is a
+  deliberate break of the rule that every player-facing subsystem is
+  data-expressible from the monster side; it is the only one.
+- Classes stay a separate system from abilities (2026-09-26).
+- Mortality invariant (2026-10-29): it binds generated abilities only
+  (Facet spec: at least 35% of damage leaks; added evade is capped at 0.5).
+  A hand-written ability may carry a written exemption. Weakest Weapon Master's
+  Flowing and Heavy stances carry one, approved 2026-09-26 with proportional
+  endpoints.
+- Abilities are expected to grow into a real share of the damage (2026-11-01).
+  An ability that grows only when the player is hit reads as passive.
+- A mana drain on a base ability feels unfun to use (2026-11-03: Little Moons
+  no longer drains mana). A mana drain can be the feature of an evolution.
+- Calorie Burn's 90% collapse is a knockout (2026-11-03). It replaced the
+  2026-09-26 ruling that produced a `dead` fight outcome; no bank document
+  uses `dead` now.
+- Basilisk Hide's evolution rules (2026-11-02), the pattern for the others: a
+  plain count with no decay; only enemies at or above 85% of the player's level
+  (or attribute total) count; one split, no tree for now; all three branches
+  kept (Gorgon's Gaze, Rubble, Stoneskin; Stoneskin's statues stay standing and
+  the player's targeting ignores them). Stone slows at 0.5% per point of Stone.
+
+### Parked
+
+- The rolled-ability generator. The owner rejected the generated examples
+  (2026-10-31) and writes ability entries by hand. Do not propose a generator
+  or new ability ideas unless asked; a later system must build the owner's
+  entries. While the generator was planned (2026-10-27), the three abilities
+  the owner wrote (Calorie Burn, Solar Charge, Weakest Weapon Master) were its
+  acceptance tests: a grammar that cannot express them is wrong.
+- Music abilities: all 15 are held while music is on hold (2026-11-01).
+
+### Open
+
+- A later bought option keeps one ability across a prestige, with carry
+  bonuses (efficiency, caps, power) (2026-09-26). Not built. Open: whether the
+  ledger carries, whether it is the same ability each run, and the rates.
+- "Keep boon versus one-per-run" (2026-10-27, the owner's wording), the moment
+  an ability is discovered, and the rarity odds.
+- The Basilisk evolution's threshold of 100 counted statues was a placeholder
+  when set (2026-11-02; about 100 minutes for a Constitution build). The owner
+  has not ruled on it.
+- The owner's play notes (2026-11-04), to steer evolutions and any rebalance.
+  Solar Charge: could be buffed, a bit lackluster (the four tiers were built
+  the same day). Calorie Burn: very powerful. Little Moons: little visual
+  feedback, but fun. Bramble: hard to gauge. Weakest Weapon Master:
+  interesting. Shadow Clone: very strong even without active benefits. No note
+  on Zenkai or Basilisk Hide.

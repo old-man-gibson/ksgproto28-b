@@ -1,4 +1,6 @@
 /**
+ * One-shot port tool; reads a checkout of the old repository (OLD_REPO).
+ *
  * One-off content conversion for spine port 7: reads the NPC, quest, tutorial
  * and prestige registries of the old repository (read-only) and writes them
  * as JSON under src/systems/<system>/content/.

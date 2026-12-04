@@ -5,7 +5,7 @@ a seed save, drives it through 102 windows a theme (a walk, a ride, a fight,
 a clear, a press on a control) and samples every box on the page every
 200 ms. It counts the boxes that moved, puts each in a class, and compares
 the counts with the baseline of UI port U9i. UI ports U9b to U9i built it in
-their scratchpads; U11b moved it here. `docs/UI.md` section 2 holds each
+local scratch folders (not in the repository); U11b moved it here. `docs/UI.md` section 2 holds each
 port's findings; section 7 there holds the rules that keep a box still.
 
 ## 1. What it measures

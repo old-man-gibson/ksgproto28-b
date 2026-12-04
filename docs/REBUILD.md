@@ -5,6 +5,9 @@ and TypeScript idle RPG). Goal: the same mechanics and feature extent on a
 skeleton where adding a system touches one folder.
 
 Written 2026-11-16. The old repository is the reference for every rule.
+The state at handover is section 8. In this file, and in `docs/UI.md`,
+`docs/SPINE.md` and `docs/CONTENT.md`, "the user" is the owner of the
+repository.
 
 ## 1. Decisions (user, 2026-11-16)
 
@@ -61,7 +64,9 @@ Each rule below removes one row of the table.
   data, not syntax trees.
 - **Failures.** A skipped action returns a reason. A dev overlay lists them.
 - **CSS.** Global design tokens only. Every other style is component-scoped.
-  Themes and the phone layout exist from the first panel.
+  Themes and the phone layout exist from the first panel. (The phone layout
+  waits: `docs/UI.md` decision D3 leaves it out of the UI ports until U10,
+  which is skipped for now. Themes were built: `docs/UI.md` U9.)
 
 Unchanged from the old build: Svelte 5, TypeScript, Vite, vitest, 10 ticks
 per second, the forge as the authoring path, Facet as an external runtime,
@@ -91,18 +96,34 @@ One system is ported when all of these hold:
 - The old test files for that system pass here, changed only where the
   skeleton changed the call shape.
 - `npm run verify` passes.
-- The panel is checked in a browser at desktop and phone width.
+- The panel is checked in a browser at desktop and phone width. (Phone-width
+  checks are suspended by `docs/UI.md` decision D3 until U10.)
 
 ## 6. Parity check
 
 - The 175 old test files are the specification.
 - A headless climb run on both builds reaches each floor in similar game
-  time. The tolerance is set when the spine runs.
+  time. The tolerance was set in `docs/CONTENT.md` section 3.4 (2026-11-20).
 
 ## 7. Risks
 
 - **Size.** Combat is the largest single port.
 - **Divergence.** The freeze on the old repository is "for now". Any feature
-  added there after the spine runs here is owed twice.
+  added there after the spine runs here is owed twice. Nothing was added
+  there after 2026-11-15.
 - **Redesign creep.** A port that also changes rules has no test to pass.
   Section 1 forbids it.
+
+## 8. State at handover (2026-12-04)
+
+- Steps 1 to 4 are done: kernel, spine, the systems, the content (floors 0 to
+  20, the festival, weather and moons, the sea).
+- The UI step, U0 to U11, is done (`docs/UI.md`).
+- Step 5, music, is on hold. Nothing of it is started.
+- U10, the phone and tablet layout, is skipped for now: the owner, 2026-12-02,
+  desktop first. Phone-width checks stay suspended (`docs/UI.md` decision D3).
+- Parity was measured against the tolerance of `docs/CONTENT.md` section 3.4.
+  The results are in `docs/CONTENT.md` section 15.5: the run totals hold; a
+  few keeper, boss and convoy rows are outside the tolerance and section 15.5
+  gives the reason for each.
+- `main` is at `6dbb821`; continuous integration is green.

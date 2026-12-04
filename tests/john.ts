@@ -1,6 +1,6 @@
 /**
  * JOHN: the headless climb driver of the old build (`tests/john.ts` of
- * `D:\ksgproto28` at `7c1267b`), ported to the kernel for floors 0 to 6.
+ * the old repository at `7c1267b`), ported to the kernel for floors 0 to 6.
  *
  * John is the most plain build there is: Skip tutorial (the rusty sword stays
  * in the pack, no stance, no spell), no optional system. He walks the floors

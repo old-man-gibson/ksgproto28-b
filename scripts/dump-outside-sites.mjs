@@ -1,4 +1,6 @@
 /**
+ * One-shot port tool; reads a checkout of the old repository (OLD_REPO).
+ *
  * One-off: writes tests/sitesOutside.json, the encounter tables of the old
  * spots that ported combat tests stand on and that are not in this
  * repository's content yet: the shelved countryside, the hold and floor 17.

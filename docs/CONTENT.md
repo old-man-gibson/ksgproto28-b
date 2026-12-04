@@ -1,10 +1,13 @@
 # Content
 
 Step 4 of `docs/REBUILD.md`: bands 3 to 7 (floors 7 to 20), the festival,
-weather and moons, the sea. This file is the port plan. No game code is
-written by it.
+weather and moons, the sea. This file is the port plan and the port log:
+the plan is sections 1 to 6, the log is sections 7 to 16, one section a port.
+A status line in the log was written when its port was done; a note after it
+says where it is out of date.
 
-Surveyed on old `main` (`D:\ksgproto28`) at `7c1267b`, 2026-11-20. New
+Surveyed on old `main` (the old repository; on the owner's machine
+`D:\ksgproto28`) at `7c1267b`, 2026-11-20. New
 repository at `fbf9360`. Line counts are `wc -l` of old files; ranges are
 old line numbers.
 
@@ -252,9 +255,9 @@ otherwise sends player commands only.
 ### 3.3 Target: the old build's times
 
 Old: `npm run pacing -- --through 20 --seeds 42,7,1234 --weapons skip` in
-`D:\ksgproto28` at `7c1267b`, nothing edited, run 2026-11-20. No wall on any
-seed. The full output is in the session notes folder as
-`step4-plan-old-john-pacing-20.txt`. Time on each segment (h:mm:ss) and
+the old repository at `7c1267b`, nothing edited, run 2026-11-20. No wall on any
+seed. The full output was not kept in the repository; the table below is the
+record. Time on each segment (h:mm:ss) and
 knockouts:
 
 | Segment | Run | Old 42 | Old 7 | Old 1234 | Old mean | KO 42/7/1234 |
@@ -584,7 +587,8 @@ user on 2026-11-20: all ten defaults accepted as written below.
 ## 7. Port L: Threshold leftovers (done)
 
 Done 2026-11-20 on branch `step4-L`, from `main` at `e7bb9a7`. Not merged,
-not pushed. The full account: `src/systems/bestiary/README.md`,
+not pushed. Merged into main and pushed later (main 6dbb821,
+2026-12-04). The full account: `src/systems/bestiary/README.md`,
 `src/systems/achievements/README.md`, and the "Step 4 port L" sections of
 the `quests`, `npcs` and `prestige` READMEs.
 
@@ -726,7 +730,8 @@ Not checked in a browser: the Warden's two quests in the Quests panel
 ## 8. Port C1: band 3, the City (done)
 
 Done 2026-11-20 on branch `step4-C1`, from `main` at `5b61195`. Not merged,
-not pushed. The full account: `src/systems/wards/README.md` and the "Step 4
+not pushed. Merged into main and pushed later (main 6dbb821,
+2026-12-04). The full account: `src/systems/wards/README.md` and the "Step 4
 port C1" sections of the `ladder`, `world` and `prestige` READMEs;
 docs/KERNEL.md decision 34.
 
@@ -806,7 +811,7 @@ Default order (7, 8, 9, 10), segment time and knockouts, seeds 42/7/1234:
 | f10 (keeper) | 0:00:11 / 0:12:42 / 0:00:15 | 0:06:30 / 0:00:14 / 0:12:42 | 0:04:23 | 0:06:29 | +48.0% | 0/2/0 | 3/0/5 |
 | Run 2 to f10 | 0:45:46 / 0:54:16 / 0:46:48 | 0:44:55 / 0:38:52 / 0:52:25 | 0:48:57 | 0:45:24 | -7.2% | | |
 
-`--wards 10,9,8,7`, old run on `D:\ksgproto28` at `7c1267b`, nothing
+`--wards 10,9,8,7`, old run in the old repository at `7c1267b`, nothing
 edited, the same day:
 
 | Segment | Old | New | Old mean | New mean | Change | KO old | KO new |
@@ -879,7 +884,8 @@ window opening or lapsing, the demon fight (tested headless).
 ## 9. Port C2: the stronghold and the hold (done)
 
 Done 2026-11-20 on branch `step4-C2`, from `main` at `edbe69b`. Not merged,
-not pushed. The full account: `src/systems/bonus/README.md` and the "Step 4
+not pushed. Merged into main and pushed later (main 6dbb821,
+2026-12-04). The full account: `src/systems/bonus/README.md` and the "Step 4
 port C2" sections of the `prestige`, `ladder`, `world`, `quests` and `npcs`
 READMEs.
 
@@ -1019,7 +1025,8 @@ Not checked in a browser: the wave on the wall and the automatic prestige
 ## 10. Port C3: the harbor and the sea (done)
 
 Done 2026-11-21 on branch `step4-C3`, from `main` at `a72b168`. Not merged,
-not pushed. The full account: `src/systems/sea/README.md` and the "Step 4
+not pushed. Merged into main and pushed later (main 6dbb821,
+2026-12-04). The full account: `src/systems/sea/README.md` and the "Step 4
 port C3" sections of the `world`, `combat`, `ladder`, `quests`, `npcs`,
 `counters` and `crafting` READMEs.
 
@@ -1153,7 +1160,7 @@ Merchants (the default), seeds 42 / 7 / 1234, old at `7c1267b` (section
 | Run 3 to f14 | 2:59:13 / 3:05:14 / 2:53:12 | 3:11:13 / 3:17:12 / 2:59:17 | 2:59:13 | 3:09:14 | +5.6% | | |
 | Floor 0 to f14 | 4:19:09 / 4:29:15 / 4:11:16 | 4:30:45 / 4:30:41 / 4:25:02 | 4:19:53 | 4:28:49 | +3.4% | | |
 
-`--side navy`, old run on `D:\ksgproto28` at `7c1267b`, nothing edited,
+`--side navy`, old run in the old repository at `7c1267b`, nothing edited,
 the same day (runs 1 and 2 and `f1-10 again` are the merchants' rows):
 
 | Segment | Old | New | Old mean | New mean | Change | KO old | KO new |
@@ -1231,8 +1238,8 @@ against 1,717 / 1,735, with the branch less the sea system at 1,677 /
 the cache saves, so this A/B does not resolve the cache's gain; the
 in-process rows above do.
 
-`scripts/budget-runs.ts`, alternating `main` (`a72b168`, the worktree
-`D:\ksgproto28-b-main`) and this branch before the cache, the same hour,
+`scripts/budget-runs.ts`, alternating `main` (`a72b168`, a worktree) and this
+branch before the cache, the same hour,
 CPU 4% at the start, ms:
 
 | Run of 8 hours | `main` | `step4-C3` |
@@ -1300,7 +1307,8 @@ three seeds and two sides).
 ## 11. Port C4: the festival run and floor 15 (done)
 
 Done 2026-11-22 on branch `step4-C4`, from `main` at `d75aaee`. Not merged,
-not pushed. The full account: `src/systems/festival/README.md` and the "Step
+not pushed. Merged into main and pushed later (main 6dbb821,
+2026-12-04). The full account: `src/systems/festival/README.md` and the "Step
 4 port C4" sections of the `world`, `ladder`, `items`, `martial`,
 `alchemy`, `materials`, `knockout`, `prestige` and `titles` READMEs.
 
@@ -1452,7 +1460,7 @@ Merchants (the default), seeds 42 / 7 / 1234, old at `7c1267b` (section
 | Run 3 to f15 | 2:59:34 / 3:05:39 / 2:53:35 | 3:11:40 / 3:17:39 / 4:12:48 | 2:59:36 | 3:34:02 | | | | |
 | Floor 0 to f15 | 4:19:30 / 4:29:40 / 4:11:40 | 4:31:12 / 4:31:08 / 5:38:34 | 4:20:17 | 4:53:38 | | | | |
 
-`--side navy`, old run on `D:\ksgproto28` at `7c1267b`, nothing edited,
+`--side navy`, old run in the old repository at `7c1267b`, nothing edited,
 the same day (runs 1 and 2 and `f1-10 again` are the merchants' rows):
 
 | Segment | Old | New | Old mean | New mean | KO old | KO new | Kills old | Kills new |
@@ -1506,7 +1514,7 @@ weapon family started as run counters, as in the old build: two events per
 kill. Moved into the slice; one process A/B of the fight runs moved by less
 than its spread between sessions either way, so the gain is not resolved.
 
-Against `main` (`d75aaee`, the worktree `D:\ksgproto28-b-main`), both
+Against `main` (`d75aaee`, a worktree), both
 builds' modules imported in one process, alternating, ms (minimum /
 median). The idle run, 15 rounds:
 
@@ -1654,7 +1662,8 @@ slices.
 ## 12. Port C5: the royale and floor 16 (done)
 
 Done 2026-11-22 on branch `step4-C5`, from `main` at `96a0032`. Not merged,
-not pushed. Split in two commits, as 5.6 allowed:
+not pushed. Merged into main and pushed later (main 6dbb821,
+2026-12-04). Split in two commits, as 5.6 allowed:
 
 1. `98dd825`, part 1: the generator, the map and the field. Every pure
    module of the royale with its old test file, and the royale's
@@ -1793,7 +1802,7 @@ lockout. A try at the boss is a fight with `ph_survivor_champion` in it.
 [--side navy]`. No wall on any seed or side. The John smoke case of
 `tests/john.test.ts` runs at 16.
 
-New John and old John at `7c1267b` (`D:\ksgproto28`, nothing edited; its
+New John and old John at `7c1267b` (the old repository, nothing edited; its
 modules imported read-only by a scratch script with a kill counter and a
 tally of the royale's events), the same day, seeds 42, 7 and 1234. Runs 1
 and 2, `f1-10 again` and floors 11 to 15 are the rows of docs/SPINE.md
@@ -1890,9 +1899,11 @@ hold is C4's; the royale's registries are validated at kernel creation
 only, which catch-up skips. Floor 16 adds one floor, one area and one spot
 to the content every per-kill and per-spot read walks.
 
-Against `main` (`96a0032`, the worktree `D:\ksgproto28-b-main`), both
+Against `main` (`96a0032`, a worktree), both
 builds' modules in one process, alternating rounds (`.scratch-c5/ab.ts`,
-`abspeed.ts`, the scripts of section 22.2 of docs/SPINE.md). Wall time
+`abspeed.ts`, the scripts of section 22.2 of docs/SPINE.md;
+`.scratch-*` folders are local and gitignored, their files are not in the
+repository). Wall time
 (minimum / median) and processor time of the process, the median of the
 per-round differences.
 
@@ -1992,7 +2003,8 @@ royale" label of the ladder card's climb from the hall, day ten's ride.
 ## 13. Port W: Weathersense, Chronosense, the sky lint (done)
 
 Done 2026-11-23 on branch `step4-W`, from `main` at `ec83015`. Not merged,
-not pushed. Commits:
+not pushed. Merged into main and pushed later (main 6dbb821,
+2026-12-04). Commits:
 
 1. `1677910`, the port.
 2. `e3944b0`, the outcome digests recorded again.
@@ -2109,7 +2121,7 @@ the harvest:
   differs from `main` on every seed (scratch `.scratch-w/diff.txt`).
 
 New John against `main` (`ec83015`) and old John at `7c1267b`
-(`D:\ksgproto28`, nothing edited; its modules imported read-only), the same
+(the old repository, nothing edited; its modules imported read-only), the same
 day, seeds 42, 7 and 1234, `--through 16`, the scripts of 12.1. `main`'s
 results equal port C5's branch runs on every seed and side, and the old
 results equal C5's old runs. Runs 1 and 2 are the same for both sides.
@@ -2247,7 +2259,7 @@ weather tick reads the skills slice once per game minute. Both reads are
 needed for the same outcome, and the event is the kernel's rule for a
 change to another system: nothing cheap is left on that path.
 
-Against `main` (`ec83015`, the worktree `D:\ksgproto28-b-main`), both
+Against `main` (`ec83015`, a worktree), both
 builds' modules in one process, alternating rounds (the scripts of 12.3),
 on the final code. Idle and poison: three processes of 5 rounds, machine
 load 45, 38 and 19% at their starts; fights: three processes of 1 round
@@ -2336,7 +2348,8 @@ Not checked in a browser: a sense manifesting or levelling in live play
 ## 14. Port C6: the Malgeri Crossing, floor 17 (done)
 
 Done 2026-11-24 on branch `step4-C6`, from `main` at `0653c3c`. Not merged,
-not pushed. Commits:
+not pushed. Merged into main and pushed later (main 6dbb821,
+2026-12-04). Commits:
 
 1. `b51d28c`, the port.
 2. This account.
@@ -2450,7 +2463,7 @@ next calm as he sets out and makes the open east ridge his den at the peak.
 old floor 17 line (the two bosses told apart, the calm minutes, the
 fights against calm lines). No wall on any seed, side or option.
 
-Old John at `7c1267b` (`D:\ksgproto28`, nothing edited; its modules
+Old John at `7c1267b` (the old repository, nothing edited; its modules
 imported read-only by a scratch script), `main` (`0653c3c`, through 16)
 and the branch, the same day, seeds 42, 7 and 1234. On every seed and side
 the branch equals `main` through floor 16: the same tick each segment
@@ -2563,7 +2576,7 @@ peak. Microseconds per tick (minimum / median):
 
 ### 14.3 Offline budgets and the speed project
 
-Against `main` (`0653c3c`, the worktree `D:\ksgproto28-b-main`), both
+Against `main` (`0653c3c`, a worktree), both
 builds' modules in one process, alternating rounds (the scripts of 12.3).
 Wall time (minimum / median) and processor time of the process, the median
 of the per-round differences. Idle and poison: one process of 15 rounds,
@@ -2659,7 +2672,8 @@ opening, the peak gate on the map, the dev server on 5600.
 ## 15. Port C7: the desert, floors 18 to 20 (done)
 
 Done 2026-11-25 on branch `step4-C7`, from `main` at `68fdfc1`. Not merged,
-not pushed. Commits:
+not pushed. Merged into main and pushed later (main 6dbb821,
+2026-12-04). Commits:
 
 1. `5e94827`, the port.
 2. This account.
@@ -2767,7 +2781,7 @@ den; floor 20, its gate's 150 at the Valley Temples, then the Quay and the
 Roadstead's one fight, the River Road as the den. `npm run pacing --
 --through 20 [--side navy]`. No wall on any seed or side, in either build.
 
-Old John at `7c1267b` (`D:\ksgproto28`, nothing edited; its modules
+Old John at `7c1267b` (the old repository, nothing edited; its modules
 imported read-only by a scratch script), `main` (`68fdfc1`, through 17)
 and the branch (through 20), the same day, seeds 42, 7 and 1234. On every
 seed and side the branch equals `main` through floor 17 (the same tick each
@@ -2935,7 +2949,7 @@ median) and kills in the first round:
 
 ### 15.3 Offline budgets and the speed project
 
-Against `main` (`68fdfc1`, the worktree `D:\ksgproto28-b-main`), both
+Against `main` (`68fdfc1`, a worktree), both
 builds' modules in one process, alternating rounds (the scripts of 12.3).
 Another agent application ran a test loop of a different project for much
 of this time (a `node tests/model.test.mjs` loop, about 1.4 processor
@@ -2982,7 +2996,7 @@ build's); john 14; build. Every outcome digest equal to the recorded ones.
 ### 15.4 Browser check
 
 Port 5600 was held by another agent application's dev server (a different
-checkout, `D:\ksgproto28-ui-gemini`, "Frontier Idle") for the whole
+project's checkout, "Frontier Idle") for the whole
 session, so the check ran on the build preview, port 5601 (`ksgb-preview`,
 the build of the port's code), at 1024 px and 375 px. The preview's slot
 (`ksgb:production:save`) held a new game (4,487 bytes); it was backed up at
@@ -3069,7 +3083,8 @@ still under the old build's (docs/SPINE.md section 9.1, not traced).
 ## 16. Port F: Facet leftovers (done)
 
 Done 2026-11-25 on branch `step4-F`, from `main` at `a096cbe`. Not merged,
-not pushed. Commits:
+not pushed. Merged into main and pushed later (main 6dbb821,
+2026-12-04). Commits:
 
 1. `52bfa16`, the port.
 2. `722afbb`, the kernel's play holds pushed (docs/KERNEL.md decision 37).
@@ -3199,8 +3214,8 @@ Noticed, older than this port:
 ### 16.1 John
 
 No John segment changes with Facet off. `npm run pacing -- --through 20
---seeds 42,7,1234` and with `--side navy`, on `main` (`a096cbe`, the
-worktree `D:\ksgproto28-b-main`) and on the branch after each commit: the
+--seeds 42,7,1234` and with `--side navy`, on `main` (`a096cbe`, a
+worktree) and on the branch after each commit: the
 output of the branch equals `main`'s line for line on both sides, every
 seed and segment (the wall-clock lines aside). Every outcome digest of
 `tests/outcome.test.ts` and of the budget runs is unchanged.

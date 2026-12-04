@@ -2,6 +2,7 @@ node_modules/
 dist/
 *.local
 .claude/settings.local.json
+.claude/worktrees/
 .forge-backups/
 .scratch-*/
 
@@ -20,7 +21,9 @@ src/assets/enemies/
 src/assets/tilemaps/
 src/assets/packs/
 
-# The art pack zip for the Import art pack button, and any other archive.
+# Art pack zips, and any other archive. The old build's Import art pack button
+# is not ported here: it is U10 work (docs/UI.md), so nothing reads art-pack/
+# yet.
 art-pack/
 *.zip
 
@@ -28,7 +31,8 @@ art-pack/
 docs/**/*.png
 docs/**/*.jpg
 
-# The Facet core (globalThis.Facet) comes from a private repository. It is
-# copied in by `npm run facet:install` (docs/SETUP.md) and never committed.
+# The Facet core (globalThis.Facet) comes from the Facet repository (a separate
+# checkout on the owner's machine; it has no git remote). It is copied in by
+# `npm run facet:install` (docs/SETUP.md) and never committed.
 # A checkout without it runs with Facet abilities unavailable.
 src/systems/facet/core/

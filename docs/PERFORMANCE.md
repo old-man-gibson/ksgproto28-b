@@ -186,7 +186,7 @@ whole page (`Runtime.getHeapUsage`).
 
 - Rebuild: this repository at `edbe69b`, a worktree, `npm ci`.
 - Old build: `git archive 7c1267b` of the old repository extracted to a
-  folder outside both repositories (`D:\ksgproto28-perf-old`), `npm ci`. A
+  folder outside both repositories (a sibling of both checkouts), `npm ci`. A
   worktree of the old repository was not created: the old repository stays
   untouched.
 - Neither checkout had licensed art. The rebuild had no Facet core; the old
@@ -256,10 +256,11 @@ build and 1.2 s in the rebuild.
   minutes while it was above 30%. It was 1 to 7% at every round start but
   one (17%, the first round of the cold dev server). No other program held
   the processor during the measurement.
-- Scratch scripts, not committed (`.scratch-perf/` is ignored): the hooked
-  John copies, `make-saves.ts` and `measure.ts` per build, a batch driver, a
-  DevTools-protocol driver for the browser, a profile summary. Copies are with
-  the session notes of this work.
+- Scratch scripts, not committed (`.scratch-perf/` is ignored; `.scratch-*`
+  folders are local and gitignored, their files are not in the repository):
+  the hooked John copies, `make-saves.ts` and `measure.ts` per build, a batch
+  driver, a DevTools-protocol driver for the browser, a profile summary. The
+  scripts were not kept in the repository.
 
 ## 3. Where the time goes: 8 hours on floor 6
 
@@ -588,7 +589,7 @@ one machine:
    `record`, then the set-up of section 2.2) and measure as in section 2:
    one fresh process per run, five rounds, the builds alternating, the
    processor below 30% at each round start. The scripts of the 2026-11-20
-   measurement are kept with the session notes of that work.
+   measurement were not kept in the repository.
 3. In the same session, idle: the yardstick (`workload` of
    `tests/reference.ts`), one warm-up and five timed passes, in three
    processes. The median of the three medians is `OLD_YARDSTICK_MS`.

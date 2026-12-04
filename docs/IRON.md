@@ -1,9 +1,10 @@
 # Iron Threshold
 
 A theme and a shell layout. Built from the "Iron Threshold x Resurrect 64"
-design pack as a trial on branch `ui-iron-r64`. The layout applies to every
-theme; the Iron Threshold theme adds the colours, the frame art, the ground
-texture and the fonts.
+design pack as a trial on branch `ui-iron-r64`; the trial's four commits are
+on `main` (UI step U0, `docs/UI.md` decision D1) and the branch is a
+leftover. The layout applies to every theme; the Iron Threshold theme adds
+the colours, the frame art, the ground texture and the fonts.
 
 ## Third-party files
 
@@ -162,7 +163,7 @@ panels; the tabs of the nav bar share the width, so more sections shrink
 them and never add a row.
 
 Sections now: World (Location, Shop), Combat (Combat, Martial), Character
-(Character, Chromosome, Ability), Magic (Arcane, Divine, Psionic, Wuxin),
+(Character, Skills, Chromosome, Ability), Magic (Arcane, Divine, Psionic, Wuxin),
 Craft (Alchemy, Kitchen, Anvil, Runes), Gear (Equipment, Inventory,
 Provisions), Records (Quests, Titles, Achievements, Bestiary, Prestige), More
 (Counter). Ability and Wuxin are listed only while their `shown` says so.
@@ -194,10 +195,7 @@ forecast rows Weathersense opens (UI port U2).
 
 ## Not built
 
-- Pause, 1x and +1s controls: the old header's Pause, +1, +1s and Next are
-  built since UI port U4b (`src/ui/Transport.svelte`, docs/KERNEL.md
-  decision 40), under the double speed control.
-- The pack's per-screen layouts (hunt, equipment, skills and so on): the 24
+- The pack's per-screen layouts (hunt, equipment, skills and so on): the
   panels keep their own content and are composed through the rails and the
   title-bar tabs instead.
 - Pixelify Sans headings inside panels: panel headings use the body font.
