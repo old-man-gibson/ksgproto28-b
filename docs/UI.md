@@ -3394,8 +3394,8 @@ colour-vision check between bars) is part two's.
   20. A wrong value, a pair not listed and a stale entry each fail the
   check.
 - Found, not fixed:
-  1. The action bar's colour, the user's pick. The old build drew the
-     action bar, the job strip's fill and the stage's action meter in
+  1. The action bar's colour: kept as now (the user, 2026-12-04). The old
+     build drew the action bar, the job strip's fill and the stage's action meter in
      `--action` (old `src/app.css`; `#f2d024` in the base theme, `#d2b042`
      in gothic). The rebuild has no `--action`: the action bar
      (`src/ui/Vitals.svelte:286`)
@@ -3414,7 +3414,8 @@ colour-vision check between bars) is part two's.
   2. The ability cells' bars in the Vitals box
      (`src/ui/Vitals.svelte:309`) read `--color-accent`; the old read
      `--accent-fill` (old `src/ui/panels/ResourceBars.svelte:452`). Not
-     among the old check's seven bars; not checked.
+     among the old check's seven bars; not checked. Kept as now (the user,
+     2026-12-04).
   3. `docs/UI.md:1512` (U9d): "10.00K" from 9,995. `fmt(9995)` is
      "9.99K"; the edge is 9,996 (section 7.1). Corrected in the merge of
      2026-12-03.
